@@ -309,7 +309,7 @@ export function mount(root, { difficulty = 0 } = {}) {
     ctx.fillStyle = '#9a6235'; ctx.fillRect(0, GY + 1.2, V, WH - GY);
     // walls
     WALLS.forEach((wl, i) => {
-      const w = walls[i], left = wl.h * (w.hp / w.max);
+      const w = walls[i];
       if (w.hp <= 0) {
         ctx.fillStyle = '#8d8a85';
         for (let k = 0; k < 5; k++) { ctx.beginPath(); ctx.arc(wl.x0 + 1 + k * 2, GY - 1, 1.3 + (k % 2) * 0.5, 0, TAU); ctx.fill(); }
@@ -332,7 +332,6 @@ export function mount(root, { difficulty = 0 } = {}) {
       ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.fillRect(wl.x0, GY + 2.5, wl.x1 - wl.x0 - 0.5, 1.4);
       ctx.fillStyle = w.hp / w.max > 0.5 ? '#2fb24a' : w.hp / w.max > 0.25 ? '#ffbe0b' : '#e63946';
       ctx.fillRect(wl.x0, GY + 2.5, (wl.x1 - wl.x0 - 0.5) * (w.hp / w.max), 1.4);
-      void left;
     });
     // archers
     for (const a of archers) {
