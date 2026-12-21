@@ -28,7 +28,7 @@ const ENEMIES = {
 const G = 22, TAU = Math.PI * 2;
 
 const CSS = `
-.mw{position:absolute;inset:0;display:flex;flex-direction:column;overflow:hidden;font-family:Nunito,system-ui,sans-serif;user-select:none;-webkit-user-select:none;touch-action:manipulation;background:#f3e7c9}
+.mw{position:absolute;inset:0;display:flex;flex-direction:column;overflow:hidden;overscroll-behavior:none;font-family:Nunito,system-ui,sans-serif;user-select:none;-webkit-user-select:none;touch-action:manipulation;background:#f3e7c9}
 .mw-field{position:relative;flex:1;min-height:0}
 .mw-field canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
 .mw-hud{position:absolute;top:8px;left:10px;right:10px;display:flex;justify-content:space-between;align-items:center;pointer-events:none;font:900 16px Nunito,sans-serif;color:#2b2213}
@@ -447,6 +447,10 @@ export function mount(root, { difficulty = 0 } = {}) {
     if (paused || over || aimPtr !== null) return;
     wakeAudio(); aimPtr = e.pointerId; aimY = e.clientY; aimStart = aimDeg; cv.setPointerCapture?.(e.pointerId);
   });
+  // keep the page itself still while swiping to aim (iPad would otherwise scroll or bounce)
+  cv.style.touchAction = 'none';
+  const noScroll = (e) => e.preventDefault();
+  cv.addEventListener('touchmove', noScroll, { passive: false });
   cv.addEventListener('pointermove', (e) => { if (e.pointerId === aimPtr) setAim(aimStart + (aimY - e.clientY) * 0.3); });
   const endAim = (e) => { if (e.pointerId === aimPtr) aimPtr = null; };
   cv.addEventListener('pointerup', endAim);
