@@ -272,7 +272,7 @@ export function mount(root, { difficulty = 0 } = {}) {
   // input ---------------------------------------------------------------
   let dragX = null;
   const down = (e) => { wakeAudio(); dragX = e.clientX; cv.setPointerCapture?.(e.pointerId); if (!touched) { touched = true; tipEl.style.opacity = '0'; } };
-  const move = (e) => { if (dragX == null || state !== 'play') { dragX = e.clientX; return; } theta += ((e.clientX - dragX) / Math.max(200, W)) * 4.2; dragX = e.clientX; };
+  const move = (e) => { if (dragX == null || state !== 'play') { dragX = e.clientX; return; } theta -= ((e.clientX - dragX) / Math.max(200, W)) * 4.2; dragX = e.clientX; };
   const up = () => { dragX = null; };
   cv.addEventListener('pointerdown', down);
   cv.addEventListener('pointermove', move);
