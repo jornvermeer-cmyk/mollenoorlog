@@ -212,8 +212,10 @@ export function mount(root, { difficulty = 0 } = {}) {
   }
 
   function drawBear(x, gy, s) {
-    const sw = swingT >= 0 ? clamp(swingT / 0.12, 0, 1) : 0;
-    const batAng = -2.3 + sw * 2.9; // from raised behind to swept forward
+    // horizontal swing seen from the side: the bat sweeps from behind the bear, past the viewer, to the front
+    let phi = Math.PI;
+    if (swingT >= 0) phi = swingT <= 0.07 ? Math.PI * (1 - swingT / 0.07) : -Math.min(1, (swingT - 0.07) / 0.08) * 0.9;
+    const reach = Math.cos(phi), toward = Math.sin(phi);
     ctx.save(); ctx.translate(x, gy);
     // legs + body
     ctx.fillStyle = '#f4f8fb';
@@ -232,11 +234,17 @@ export function mount(root, { difficulty = 0 } = {}) {
     ctx.strokeStyle = '#1b1b1b'; ctx.lineWidth = Math.max(1, s * 0.05); ctx.lineCap = 'round';
     ctx.beginPath(); ctx.arc(s * 0.55, -s * 2.4, s * 0.14, 0.3, 1.6); ctx.stroke();
     // bat + arm
-    ctx.save(); ctx.translate(s * 0.2, -s * 1.7); ctx.rotate(batAng);
+    ctx.save(); ctx.translate(s * 0.15, -s * 1.7 + toward * s * 0.12); ctx.rotate(-0.06);
     ctx.fillStyle = '#9b5d2e'; ctx.strokeStyle = '#6b3a14'; ctx.lineWidth = Math.max(1, s * 0.05);
-    ctx.beginPath(); ctx.moveTo(0, -s * 0.08); ctx.lineTo(s * 1.9, -s * 0.2); ctx.quadraticCurveTo(s * 2.15, 0, s * 1.9, s * 0.2); ctx.lineTo(0, s * 0.08); ctx.closePath(); ctx.fill(); ctx.stroke();
+    const L = s * 2.1 * reach, w0 = s * 0.08, w1 = s * (0.2 + 0.08 * Math.max(0, toward));
+    ctx.beginPath(); ctx.moveTo(0, -w0); ctx.lineTo(L, -w1); ctx.lineTo(L, w1); ctx.lineTo(0, w0); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.ellipse(L, 0, Math.max(s * 0.05, Math.abs(toward) * w1), w1, 0, 0, TAU); ctx.fill(); ctx.stroke();
+    if (swingT >= 0 && swingT < 0.12) { // motion lines
+      ctx.strokeStyle = 'rgba(18,58,99,.35)'; ctx.lineWidth = Math.max(1, s * 0.04);
+      for (let k = 1; k <= 3; k++) { ctx.beginPath(); ctx.moveTo(-s * 0.3, -s * 0.3 + k * s * 0.15); ctx.lineTo(L * 0.9, -s * 0.3 + k * s * 0.15); ctx.stroke(); }
+    }
     ctx.fillStyle = '#f4f8fb'; ctx.strokeStyle = '#c9d8e4';
-    ctx.beginPath(); ctx.ellipse(s * 0.15, 0, s * 0.32, s * 0.22, 0, 0, TAU); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.ellipse(0, 0, s * 0.32, s * 0.22, 0, 0, TAU); ctx.fill(); ctx.stroke();
     ctx.restore();
     ctx.restore();
   }

@@ -12,7 +12,7 @@ const WALLS = [
   { x0: 10, x1: 18, h: 24 },
   { x0: 18, x1: 26, h: 15 },
 ];
-const WALL_HP = 60;
+const WALL_HP = 90;
 const TIERS = [
   { label: 'Schutter op de middelste muur', cost: 40, per: [1, 1, 0] },
   { label: 'Schutter op de onderste muur', cost: 90, per: [1, 1, 1] },
@@ -20,12 +20,12 @@ const TIERS = [
   { label: '3 schutters op elke muur', cost: 480, per: [3, 3, 3] },
 ];
 const ENEMIES = {
-  loper: { hp: 3, speed: 5, dmg: 2, reward: 5, color: '#3a3a3a', size: 1 },
-  renner: { hp: 2, speed: 9, dmg: 1, reward: 6, color: '#7a2e8c', size: 0.9 },
-  schild: { hp: 9, speed: 3.6, dmg: 3, reward: 12, color: '#2f5aa8', size: 1.05, shield: true },
-  reus: { hp: 30, speed: 2.4, dmg: 8, reward: 35, color: '#8b2d2d', size: 1.6 },
+  loper: { hp: 2, speed: 5, dmg: 2, reward: 5, color: '#3a3a3a', size: 1 },
+  renner: { hp: 1.5, speed: 9, dmg: 1, reward: 6, color: '#7a2e8c', size: 0.9 },
+  schild: { hp: 6, speed: 3.6, dmg: 3, reward: 12, color: '#2f5aa8', size: 1.05, shield: true },
+  reus: { hp: 22, speed: 2.4, dmg: 8, reward: 35, color: '#8b2d2d', size: 1.6 },
 };
-const G = 40, TAU = Math.PI * 2;
+const G = 22, TAU = Math.PI * 2;
 
 const CSS = `
 .mw{position:absolute;inset:0;display:flex;flex-direction:column;overflow:hidden;font-family:Nunito,system-ui,sans-serif;user-select:none;-webkit-user-select:none;touch-action:manipulation;background:#f3e7c9}
@@ -35,6 +35,17 @@ const CSS = `
 .mw-hud .coins{font:24px Bungee,system-ui,sans-serif;color:#b37800;display:flex;align-items:center;gap:6px;background:rgba(255,255,255,.75);padding:2px 12px;border-radius:14px}
 .mw-hud .wave{background:rgba(255,255,255,.75);padding:4px 12px;border-radius:14px}
 .mw-go{position:absolute;left:50%;top:42%;transform:translate(-50%,-50%);border:0;border-radius:20px;min-height:64px;padding:0 28px;background:#e63946;color:#fff;font:20px Bungee,system-ui,sans-serif;box-shadow:0 6px 0 #8d1b24;cursor:pointer}
+.mw-ctl{position:absolute;bottom:10px;display:flex;gap:8px;align-items:flex-end}
+.mw-ctl.l{right:132px;flex-direction:column;align-items:center}.mw-ctl.r{right:10px}
+.mw-ctl button{border:0;border-radius:18px;background:rgba(255,255,255,.88);color:#2b2213;font:900 26px Nunito,sans-serif;width:64px;height:56px;box-shadow:0 4px 0 rgba(0,0,0,.25);cursor:pointer;touch-action:none}
+.mw-ctl button.fire{width:110px;height:110px;border-radius:50%;background:#e63946;color:#fff;font:18px Bungee,system-ui,sans-serif;box-shadow:0 6px 0 #8d1b24}
+.mw-ctl button.fire.on{transform:translateY(4px);box-shadow:0 2px 0 #8d1b24}
+.mw-ctl .deg{font:900 16px Nunito,sans-serif;color:#2b2213;background:rgba(255,255,255,.75);border-radius:10px;padding:2px 8px;text-align:center}
+.mw-pause{position:absolute;top:8px;left:50%;transform:translateX(-50%);border:0;border-radius:14px;width:52px;height:44px;background:rgba(255,255,255,.85);font:900 20px Nunito,sans-serif;cursor:pointer;z-index:3}
+.mw-cover{position:absolute;inset:0;z-index:30;display:grid;place-items:center;background:rgba(20,20,30,.7);color:#fff;text-align:center;font:900 20px Nunito,sans-serif;padding:20px}
+.mw-cover h2{font:30px Bungee,system-ui,sans-serif;margin:0 0 10px}
+.mw-cover .rot{font-size:70px;display:block;animation:mwrot 2s ease-in-out infinite}
+@keyframes mwrot{0%,30%{transform:rotate(0)}60%,100%{transform:rotate(-90deg)}}
 .mw-go:active{transform:translate(-50%,calc(-50% + 3px));box-shadow:0 3px 0 #8d1b24}
 .mw-shop{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding:8px 8px calc(8px + env(safe-area-inset-bottom));background:#3b2a1a}
 .mw-shop button{border:0;border-radius:16px;min-height:72px;padding:6px 8px;background:#fff6e0;color:#2b2213;font:900 13px/1.15 Nunito,sans-serif;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;cursor:pointer;box-shadow:0 4px 0 #c9a86a;text-align:center}
@@ -56,7 +67,12 @@ export function mount(root, { difficulty = 0 } = {}) {
     <div class="mw-field"><canvas></canvas>
       <div class="mw-hud"><span class="coins">🪙 <span class="cn">0</span></span><span class="wave"></span></div>
       <button class="mw-go">Golf 1 starten</button>
+      <button class="mw-pause" aria-label="Pauze">⏸</button>
+      <div class="mw-ctl l"><button class="up" aria-label="Hoger mikken">▲</button><span class="deg"></span><button class="down" aria-label="Lager mikken">▼</button></div>
+      <div class="mw-ctl r"><button class="fire">Schiet</button></div>
     </div>
+    <div class="mw-cover pz" style="display:none"><div><h2>Pauze</h2><button class="sd-btn go-on">Verder spelen</button></div></div>
+    <div class="mw-cover rotate" style="display:none"><div><span class="rot">📱</span><h2>Draai je iPad</h2>Muurwacht speel je liggend.</div></div>
     <div class="mw-shop">
       <button data-b="archer"></button>
       <button data-b="dmg"></button>
@@ -71,15 +87,15 @@ export function mount(root, { difficulty = 0 } = {}) {
 
   let W = 300, H = 400, dpr = 1, sc = 3, WH = 100, GY = 80, V = 100;
   // portrait screens zoom in: the visible width V shrinks so the walls stay big
-  const stopFit = fitCanvas(cv, (w, h, d) => { W = w; H = h; dpr = d; sc = Math.max(W / 100, Math.min(H / 62, W / 75)); V = W / sc; WH = H / sc; GY = WH - 7; });
+  const stopFit = fitCanvas(cv, (w, h, d) => { W = w; H = h; dpr = d; sc = Math.min(W / 100, H / 58); V = W / sc; WH = H / sc; GY = WH - 7; });
 
-  let coins, wave, tier, dmgLv, rateLv, bombLv, multi, walls, enemies, arrows, booms, archers, spawnQ, spawnT, inWave, over, raf = 0, last = 0, closeDlg = null, floaters;
+  let aimDeg = 10, firing = false, paused = false, nextT = -1, coins, wave, tier, dmgLv, rateLv, bombLv, multi, walls, enemies, arrows, booms, archers, spawnQ, spawnT, inWave, over, raf = 0, last = 0, closeDlg = null, floaters;
 
   function reset() {
     closeDlg && closeDlg(); closeDlg = null;
     coins = 30; wave = 0; tier = -1; dmgLv = 0; rateLv = 0; bombLv = 0; multi = 1;
     walls = WALLS.map(() => ({ hp: WALL_HP * mode.wall, max: WALL_HP * mode.wall }));
-    enemies = []; arrows = []; booms = []; floaters = []; spawnQ = []; spawnT = 0; inWave = false; over = false;
+    enemies = []; arrows = []; booms = []; floaters = []; spawnQ = []; spawnT = 0; inWave = false; over = false; nextT = -1; firing = false;
     buildArchers();
     goBtn.style.display = ''; goBtn.textContent = 'Golf 1 starten';
     updateUI();
@@ -151,7 +167,7 @@ export function mount(root, { difficulty = 0 } = {}) {
   // ---- waves ----
   function startWave() {
     wakeAudio();
-    wave++; inWave = true; goBtn.style.display = 'none';
+    wave++; inWave = true; nextT = -1; goBtn.style.display = 'none';
     const n = 3 + wave * 2;
     spawnQ = [];
     for (let i = 0; i < n; i++) {
@@ -176,13 +192,12 @@ export function mount(root, { difficulty = 0 } = {}) {
   const frontWall = () => { for (let i = WALLS.length - 1; i >= 0; i--) if (walls[i].hp > 0) return i; return -1; };
 
   // ---- shooting ----
-  function shoot(a, target, spread) {
-    const p = archerPos(a), sy = p.y - 5.4, sx = p.x + 0.8;
-    const ty = GY - 3 * target.size, T = clamp(Math.hypot(target.x - sx, ty - sy) / 45, 0.35, 1.3);
-    const tx = target.x - (target.hit > 0 ? 0 : target.speed) * T + spread;
-    const vx = (tx - sx) / T, vy = (ty - sy - 0.5 * G * T * T) / T;
-    arrows.push({ x: sx, y: sy, vx, vy, dmg: 1.5 + dmgLv * 0.9, bomb: bombLv });
-    a.aim = Math.atan2(vy, vx);
+  // every arrow leaves with the same speed; you only choose the angle
+  const SPEED = 44;
+  const launch = (a) => { const p = archerPos(a); return { x: p.x + 0.8, y: p.y - 5.4 }; };
+  function shoot(a, deg) {
+    const o = launch(a), r = (deg * Math.PI) / 180;
+    arrows.push({ x: o.x, y: o.y, vx: Math.cos(r) * SPEED, vy: -Math.sin(r) * SPEED, dmg: 1.5 + dmgLv * 0.9, bomb: bombLv });
   }
 
   function step(dt) {
@@ -212,18 +227,20 @@ export function mount(root, { difficulty = 0 } = {}) {
       }
     }
     // archers (only on standing walls)
-    const fireCd = 1.25 * Math.pow(0.82, rateLv);
-    const targets = enemies.filter((e) => e.hp > 0 && e.x < V + 1).sort((a, b) => a.x - b.x);
+    const fireCd = 0.8 * Math.pow(0.84, rateLv);
+    let shot = false;
     for (const a of archers) {
+      a.aim = -(aimDeg * Math.PI) / 180;
       if (walls[a.w].hp <= 0) continue;
       a.cd -= dt;
-      if (a.cd <= 0 && targets.length) {
-        a.cd = fireCd * (0.9 + Math.random() * 0.2);
-        const pick = targets[0]; // always the closest enemy
-        for (let m = 0; m < multi; m++) shoot(a, m === 0 ? pick : targets[Math.min(targets.length - 1, m)] || pick, m ? (m % 2 ? 1.5 : -1.5) : 0);
-        tone(700 + Math.random() * 100, 0.04, 'triangle', 0.03);
+      if (a.cd <= 0 && firing) {
+        a.cd = fireCd * (0.92 + Math.random() * 0.16);
+        const spread = [0, 4, -4];
+        for (let m = 0; m < multi; m++) shoot(a, aimDeg + spread[m]);
+        shot = true;
       }
     }
+    if (shot) tone(700 + Math.random() * 100, 0.04, 'triangle', 0.03);
     // arrows
     for (const ar of arrows) {
       ar.vy += G * dt; ar.x += ar.vx * dt; ar.y += ar.vy * dt;
@@ -260,8 +277,13 @@ export function mount(root, { difficulty = 0 } = {}) {
       coins += bonus; sfx.win();
       floaters.push({ x: V * 0.6, y: GY - 40, text: `Golf ${wave} gehaald! +${bonus}`, t: 2.2, big: true });
       if (wave > store.get(bestKey, 0)) store.set(bestKey, wave);
-      goBtn.style.display = ''; goBtn.textContent = `Golf ${wave + 1} starten`;
+      nextT = 6; goBtn.style.display = '';
       updateUI();
+    }
+    if (nextT > 0) {
+      nextT -= dt;
+      goBtn.textContent = `Golf ${wave + 1} begint over ${Math.ceil(nextT)}… (nu starten)`;
+      if (nextT <= 0) startWave();
     }
   }
 
@@ -274,7 +296,7 @@ export function mount(root, { difficulty = 0 } = {}) {
   }
 
   function lose() {
-    over = true; inWave = false; sfx.lose();
+    over = true; inWave = false; firing = false; sfx.lose();
     const best = store.get(bestKey, 0);
     closeDlg = dialog(field, {
       title: 'De toren is gevallen!',
@@ -343,6 +365,21 @@ export function mount(root, { difficulty = 0 } = {}) {
       ctx.strokeStyle = '#8a5a2b'; ctx.lineWidth = 0.35; ctx.beginPath(); ctx.arc(0, 0, 1.8, -1.2, 1.2); ctx.stroke();
       ctx.restore();
     }
+    // aim preview from the highest standing archer
+    {
+      const top = archers.find((a) => walls[a.w].hp > 0);
+      if (top && !over) {
+        const o = launch(top), r = (aimDeg * Math.PI) / 180;
+        let x = o.x, y = o.y, vx = Math.cos(r) * SPEED, vy = -Math.sin(r) * SPEED;
+        const n = difficulty === 0 ? 26 : difficulty === 1 ? 14 : 7;
+        ctx.fillStyle = 'rgba(43,34,19,.35)';
+        for (let i = 0; i < n; i++) {
+          for (let k = 0; k < 3; k++) { const d = 1 / 60; vy += G * d; x += vx * d; y += vy * d; }
+          if (y > GY) break;
+          ctx.beginPath(); ctx.arc(x, y, 0.35, 0, TAU); ctx.fill();
+        }
+      }
+    }
     // enemies
     for (const e of enemies) {
       const col = e.hit > 0 ? '#ff5d5d' : e.color;
@@ -391,10 +428,70 @@ export function mount(root, { difficulty = 0 } = {}) {
   function frame(now) {
     raf = requestAnimationFrame(frame);
     const dt = Math.min(0.033, (now - (last || now)) / 1000); last = now;
-    step(dt); draw();
+    if (!paused && !closeDlg) step(dt);
+    draw();
   }
+
+  // ---- controls: aim with ▲▼ / arrow keys / dragging, shoot with the button / space ----
+  const degEl = el.querySelector('.deg'), fireBtn = el.querySelector('.fire'), pzCover = el.querySelector('.pz'), rotCover = el.querySelector('.rotate');
+  const setAim = (d) => { aimDeg = clamp(Math.round(d), -70, 80); degEl.textContent = aimDeg + '°'; };
+  setAim(aimDeg);
+  const setFire = (on) => { firing = on && !over && !paused; fireBtn.classList.toggle('on', firing); if (on) wakeAudio(); };
+  function hold(btn, fn) {
+    let iv = null;
+    const stop = () => { clearInterval(iv); iv = null; };
+    btn.addEventListener('pointerdown', (e) => { e.preventDefault(); wakeAudio(); fn(); stop(); iv = setInterval(fn, 90); btn.setPointerCapture?.(e.pointerId); });
+    btn.addEventListener('pointerup', stop); btn.addEventListener('pointercancel', stop); btn.addEventListener('lostpointercapture', stop);
+    return stop;
+  }
+  const stopUp = hold(el.querySelector('.up'), () => setAim(aimDeg + 2));
+  const stopDown = hold(el.querySelector('.down'), () => setAim(aimDeg - 2));
+  fireBtn.addEventListener('pointerdown', (e) => { e.preventDefault(); fireBtn.setPointerCapture?.(e.pointerId); setFire(true); });
+  fireBtn.addEventListener('pointerup', () => setFire(false));
+  fireBtn.addEventListener('pointercancel', () => setFire(false));
+  // drag on the battlefield to point the bows
+  let aiming = false;
+  const aimAt = (e) => {
+    const b = cv.getBoundingClientRect(), x = (e.clientX - b.left) / sc, y = (e.clientY - b.top) / sc;
+    const top = archers.find((a) => walls[a.w].hp > 0) || archers[0], o = launch(top);
+    // pick the low arc that passes through the tapped point, so tapping an enemy aims at it
+    const dx = Math.max(1, x - o.x), h = o.y - y, S2 = SPEED * SPEED;
+    const disc = S2 * S2 - G * (G * dx * dx + 2 * h * S2);
+    const ang = disc < 0 ? Math.PI / 4 : Math.atan((S2 - Math.sqrt(disc)) / (G * dx));
+    setAim((ang * 180) / Math.PI);
+  };
+  cv.addEventListener('pointerdown', (e) => { if (paused || over) return; aiming = true; cv.setPointerCapture?.(e.pointerId); aimAt(e); });
+  cv.addEventListener('pointermove', (e) => { if (aiming) aimAt(e); });
+  cv.addEventListener('pointerup', () => { aiming = false; });
+  cv.addEventListener('pointercancel', () => { aiming = false; });
+  function setPause(on) {
+    paused = on; setFire(false);
+    pzCover.style.display = on && rotCover.style.display === 'none' ? '' : 'none';
+  }
+  el.querySelector('.mw-pause').onclick = () => { wakeAudio(); setPause(true); };
+  el.querySelector('.go-on').onclick = () => { wakeAudio(); setPause(false); };
+  const onKey = (e) => {
+    if (e.target && /INPUT|TEXTAREA/.test(e.target.tagName)) return;
+    const down = e.type === 'keydown';
+    if (e.code === 'Space') { e.preventDefault(); if (!e.repeat) setFire(down); }
+    else if (down && (e.code === 'ArrowUp' || e.code === 'ArrowLeft')) { e.preventDefault(); setAim(aimDeg + 2); }
+    else if (down && (e.code === 'ArrowDown' || e.code === 'ArrowRight')) { e.preventDefault(); setAim(aimDeg - 2); }
+    else if (down && (e.code === 'KeyP' || e.code === 'Escape')) setPause(!paused);
+    else if (down && e.code === 'Enter' && !inWave && !over && goBtn.style.display !== 'none') startWave();
+  };
+  window.addEventListener('keydown', onKey); window.addEventListener('keyup', onKey);
+  const onHide = () => { if (document.hidden) setPause(true); };
+  document.addEventListener('visibilitychange', onHide);
+  // landscape only: cover the game and pause while the iPad is upright
+  const ro = new ResizeObserver(() => {
+    const upright = el.clientHeight > el.clientWidth * 1.05;
+    rotCover.style.display = upright ? '' : 'none';
+    if (upright) setPause(true);
+    else if (paused && pzCover.style.display === 'none') setPause(true);
+  });
+  ro.observe(el);
 
   reset();
   raf = requestAnimationFrame(frame);
-  return { destroy() { cancelAnimationFrame(raf); stopFit(); closeDlg && closeDlg(); el.remove(); } };
+  return { destroy() { cancelAnimationFrame(raf); stopFit(); ro.disconnect(); stopUp(); stopDown(); window.removeEventListener('keydown', onKey); window.removeEventListener('keyup', onKey); document.removeEventListener('visibilitychange', onHide); closeDlg && closeDlg(); el.remove(); } };
 }
