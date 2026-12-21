@@ -40,7 +40,8 @@ const CSS = `
 .mw-ctl button{border:0;border-radius:18px;background:rgba(255,255,255,.88);color:#2b2213;font:900 26px Nunito,sans-serif;width:64px;height:56px;box-shadow:0 4px 0 rgba(0,0,0,.25);cursor:pointer;touch-action:none}
 .mw-ctl button.fire{width:110px;height:110px;border-radius:50%;background:#e63946;color:#fff;font:18px Bungee,system-ui,sans-serif;box-shadow:0 6px 0 #8d1b24}
 .mw-ctl button.fire.on{transform:translateY(4px);box-shadow:0 2px 0 #8d1b24}
-.mw-ctl .deg{font:900 16px Nunito,sans-serif;color:#2b2213;background:rgba(255,255,255,.75);border-radius:10px;padding:2px 8px;text-align:center}
+.mw-ctl .hint{font:900 12px Nunito,sans-serif;color:#2b2213;background:rgba(255,255,255,.6);border-radius:10px;padding:2px 8px;white-space:nowrap}
+.mw-ctl .deg{font-size:22px!important;font:900 16px Nunito,sans-serif;color:#2b2213;background:rgba(255,255,255,.75);border-radius:10px;padding:2px 8px;text-align:center}
 .mw-pause{position:absolute;top:8px;left:50%;transform:translateX(-50%);border:0;border-radius:14px;width:52px;height:44px;background:rgba(255,255,255,.85);font:900 20px Nunito,sans-serif;cursor:pointer;z-index:3}
 .mw-cover{position:absolute;inset:0;z-index:30;display:grid;place-items:center;background:rgba(20,20,30,.7);color:#fff;text-align:center;font:900 20px Nunito,sans-serif;padding:20px}
 .mw-cover h2{font:30px Bungee,system-ui,sans-serif;margin:0 0 10px}
@@ -68,7 +69,7 @@ export function mount(root, { difficulty = 0 } = {}) {
       <div class="mw-hud"><span class="coins">🪙 <span class="cn">0</span></span><span class="wave"></span></div>
       <button class="mw-go">Golf 1 starten</button>
       <button class="mw-pause" aria-label="Pauze">⏸</button>
-      <div class="mw-ctl l"><button class="up" aria-label="Hoger mikken">▲</button><span class="deg"></span><button class="down" aria-label="Lager mikken">▼</button></div>
+      <div class="mw-ctl l"><span class="deg"></span><span class="hint">↕ veeg om te mikken</span></div>
       <div class="mw-ctl r"><button class="fire">Schiet</button></div>
     </div>
     <div class="mw-cover pz" style="display:none"><div><h2>Pauze</h2><button class="sd-btn go-on">Verder spelen</button></div></div>
@@ -437,33 +438,19 @@ export function mount(root, { difficulty = 0 } = {}) {
   const setAim = (d) => { aimDeg = clamp(Math.round(d), -70, 80); degEl.textContent = aimDeg + '°'; };
   setAim(aimDeg);
   const setFire = (on) => { firing = on && !over && !paused; fireBtn.classList.toggle('on', firing); if (on) wakeAudio(); };
-  function hold(btn, fn) {
-    let iv = null;
-    const stop = () => { clearInterval(iv); iv = null; };
-    btn.addEventListener('pointerdown', (e) => { e.preventDefault(); wakeAudio(); fn(); stop(); iv = setInterval(fn, 90); btn.setPointerCapture?.(e.pointerId); });
-    btn.addEventListener('pointerup', stop); btn.addEventListener('pointercancel', stop); btn.addEventListener('lostpointercapture', stop);
-    return stop;
-  }
-  const stopUp = hold(el.querySelector('.up'), () => setAim(aimDeg + 2));
-  const stopDown = hold(el.querySelector('.down'), () => setAim(aimDeg - 2));
   fireBtn.addEventListener('pointerdown', (e) => { e.preventDefault(); fireBtn.setPointerCapture?.(e.pointerId); setFire(true); });
   fireBtn.addEventListener('pointerup', () => setFire(false));
   fireBtn.addEventListener('pointercancel', () => setFire(false));
-  // drag on the battlefield to point the bows
-  let aiming = false;
-  const aimAt = (e) => {
-    const b = cv.getBoundingClientRect(), x = (e.clientX - b.left) / sc, y = (e.clientY - b.top) / sc;
-    const top = archers.find((a) => walls[a.w].hp > 0) || archers[0], o = launch(top);
-    // pick the low arc that passes through the tapped point, so tapping an enemy aims at it
-    const dx = Math.max(1, x - o.x), h = o.y - y, S2 = SPEED * SPEED;
-    const disc = S2 * S2 - G * (G * dx * dx + 2 * h * S2);
-    const ang = disc < 0 ? Math.PI / 4 : Math.atan((S2 - Math.sqrt(disc)) / (G * dx));
-    setAim((ang * 180) / Math.PI);
-  };
-  cv.addEventListener('pointerdown', (e) => { if (paused || over) return; aiming = true; cv.setPointerCapture?.(e.pointerId); aimAt(e); });
-  cv.addEventListener('pointermove', (e) => { if (aiming) aimAt(e); });
-  cv.addEventListener('pointerup', () => { aiming = false; });
-  cv.addEventListener('pointercancel', () => { aiming = false; });
+  // swipe a finger up or down anywhere on the battlefield to raise or lower the bows
+  let aimPtr = null, aimY = 0, aimStart = 0;
+  cv.addEventListener('pointerdown', (e) => {
+    if (paused || over || aimPtr !== null) return;
+    wakeAudio(); aimPtr = e.pointerId; aimY = e.clientY; aimStart = aimDeg; cv.setPointerCapture?.(e.pointerId);
+  });
+  cv.addEventListener('pointermove', (e) => { if (e.pointerId === aimPtr) setAim(aimStart + (aimY - e.clientY) * 0.3); });
+  const endAim = (e) => { if (e.pointerId === aimPtr) aimPtr = null; };
+  cv.addEventListener('pointerup', endAim);
+  cv.addEventListener('pointercancel', endAim);
   function setPause(on) {
     paused = on; setFire(false);
     pzCover.style.display = on && rotCover.style.display === 'none' ? '' : 'none';
@@ -493,5 +480,5 @@ export function mount(root, { difficulty = 0 } = {}) {
 
   reset();
   raf = requestAnimationFrame(frame);
-  return { destroy() { cancelAnimationFrame(raf); stopFit(); ro.disconnect(); stopUp(); stopDown(); window.removeEventListener('keydown', onKey); window.removeEventListener('keyup', onKey); document.removeEventListener('visibilitychange', onHide); closeDlg && closeDlg(); el.remove(); } };
+  return { destroy() { cancelAnimationFrame(raf); stopFit(); ro.disconnect(); window.removeEventListener('keydown', onKey); window.removeEventListener('keyup', onKey); document.removeEventListener('visibilitychange', onHide); closeDlg && closeDlg(); el.remove(); } };
 }
