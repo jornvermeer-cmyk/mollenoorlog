@@ -7,7 +7,7 @@ import { clamp, dialog, fitCanvas, injectCss, sfx, store, tone, wakeAudio } from
 const BAT_Y = 1.7, G = 9.8, TAU = Math.PI * 2, WIN = 1.0, FALL = 0.9, CANYON = 4.5;
 
 const MODES = {
-  klassiek: { name: 'Klassiek', emoji: '🐧', color: '#1f6fb2', unit: 'm ver', how: 'Tik als de pinguïn bij de knuppel is. Daarna vliegt hij vanzelf. Land niet te steil, anders zit je snavel in de sneeuw!' },
+  klassiek: { name: 'Klassiek', emoji: '🐧', color: '#1f6fb2', unit: 'm ver', how: 'Tik om de pinguïn te laten springen en tik nog een keer als hij bij de knuppel is. Daarna vliegt hij vanzelf. Land niet te steil, anders zit je snavel in de sneeuw!' },
   albatros: { name: 'Albatros-vlucht', emoji: '🕊️', color: '#0f8a8a', unit: 'm ver', how: 'Mep, dan grijpt de pinguïn een albatros. Tik rustig om te klapperen. Te snel tikken maakt de vogel moe!' },
   zeehond: { name: 'Zeehonden-stuiter', emoji: '🦭', color: '#5b4bb7', unit: 'm hoog', how: 'Mep omhoog de ijskloof in. Stuur met ◀ ▶ (of houd links/rechts ingedrukt) en stuiter op de zeehondenkoppen.' },
   mijnen: { name: 'Mijnenveld', emoji: '💥', color: '#d63b3b', unit: 'm ver', how: 'Een klassieke mep, maar de sneeuw ligt vol knalmijnen en veren. Elke knal schiet je verder. Pas op voor een steile landing!' },
@@ -102,7 +102,7 @@ export function mount(root) {
     stamWrap.hidden = mode !== 'albatros'; stamBar.style.width = '100%';
     steerL.hidden = steerR.hidden = mode !== 'zeehond';
     tipEl.style.opacity = '1';
-    tipEl.textContent = 'Tik op het scherm als de pinguïn bij de knuppel is!';
+    tipEl.textContent = 'Tik om de pinguïn te laten springen, tik nog een keer om te meppen!';
   }
   function say(text, ms = 1400) {
     msgEl.textContent = text; msgEl.style.opacity = '1';
@@ -113,6 +113,7 @@ export function mount(root) {
   function press(x) {
     wakeAudio();
     if (closeDlg || !mode) return;
+    if (phase === 'wait') { phase = 'fall'; p.vx = 0.9; p.vy = 2.5; tipEl.textContent = 'Tik nog een keer om te meppen!'; tone(500, 0.1, 'triangle', 0.08, 200); return; }
     if (phase === 'fall' && swingT < 0) { swingT = 0; tone(220, 0.12, 'sawtooth', 0.06, 300); return; }
     if (phase === 'bird') flap();
     if (mode === 'zeehond' && phase === 'climb' && x != null) setSteer(x < W / 2 ? -1 : 1);
@@ -151,6 +152,7 @@ export function mount(root) {
     const ang = clamp(40 + d * 30 + (Math.random() - 0.5) * 4, 12, 76) * (Math.PI / 180);
     p.vx = speed * Math.cos(ang); p.vy = speed * Math.sin(ang); p.spin = -6 - 10 * q;
     phase = 'fly';
+    if (mode === 'mijnen') springAhead(0.7);
     return true;
   }
 
@@ -203,16 +205,25 @@ export function mount(root) {
   function fillMines() {
     while (mineTop < camX + 120) {
       mineTop += 10 + Math.random() * 14;
-      mines.push({ x: mineTop, kind: Math.random() < 0.14 ? 'veer' : 'mijn', used: false, sq: 0 });
+      if (mines.some((m) => m.kind === 'veer' && Math.abs(m.x - mineTop) < 2.2)) continue;
+      mines.push({ x: mineTop, kind: Math.random() < 0.3 ? 'veer' : 'mijn', used: false, sq: 0 });
     }
+  }
+  // often put a spring close to where the penguin will come down, so a good run can keep going
+  function springAhead(chance) {
+    if (Math.random() > chance) return;
+    const h = Math.max(0, p.y - 0.45), tl = (p.vy + Math.sqrt(p.vy * p.vy + 2 * G * h)) / G;
+    const x = p.x + p.vx * tl + (Math.random() * 3.5 - 1.2);
+    mines = mines.filter((m) => m.used || Math.abs(m.x - x) > 2.2);
+    mines.push({ x, kind: 'veer', used: false, sq: 0 });
   }
   function checkMines() {
     for (const m of mines) {
       if (m.used || Math.abs(p.x - m.x) > 0.8) continue;
       if (m.kind === 'mijn') {
         m.used = true;
-        p.vy = 7 + Math.random() * 4; p.vx = Math.max(p.vx * 0.5, 3) + 3 + Math.random() * 3; p.spin = -10; p.soot = 1.6;
-        phase = 'fly';
+        p.vy = 6.5 + Math.random() * 2.5; p.vx = Math.max(p.vx * 0.6, 4) + 5 + Math.random() * 3; p.spin = -10; p.soot = 1.6;
+        phase = 'fly'; springAhead(0.45);
         for (let k = 0; k < 22; k++) {
           const a = Math.random() * Math.PI;
           puffs.push({ x: m.x, y: 0.4, vx: Math.cos(a) * (1 + Math.random() * 3), vy: Math.sin(a) * (1 + Math.random() * 3), r: 0.3 + Math.random() * 0.4, life: 1 + Math.random() * 0.8, col: k < 5 ? '#ffb000' : '#3b3b3b', g: -0.2 });
@@ -220,7 +231,7 @@ export function mount(root) {
         tone(80, 0.35, 'sawtooth', 0.2, -40); tone(200, 0.2, 'square', 0.1, -150);
         say(['KABOEM!', 'BOEM!', 'PATS!'][Math.floor(Math.random() * 3)], 900);
       } else {
-        m.used = true; m.sq = 0.3; p.vy = 12; p.vx = Math.max(p.vx * 0.6, 4) + 3; phase = 'fly'; p.spin = -8;
+        m.used = true; m.sq = 0.3; p.vy = 12; p.vx = Math.max(p.vx * 0.8, 6) + 4.5; phase = 'fly'; p.spin = -8; springAhead(0.5);
         tone(300, 0.25, 'triangle', 0.12, 600);
         say('Boing!', 800);
       }
@@ -255,7 +266,6 @@ export function mount(root) {
 
     if (phase === 'wait') {
       p.rot = Math.sin(t * 8) * 0.12;
-      if (t > 1.3) { phase = 'fall'; p.vx = 0.9; p.vy = 2.5; }
     } else if (phase === 'fall') {
       p.vy -= G * FALL * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.rot += dt * 2;
       if (p.y <= 0.45) { p.y = 0.45; phase = 'miss'; t = 0; sfx.bad(); say('Mis!', 1000); }

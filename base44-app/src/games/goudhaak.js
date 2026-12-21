@@ -1,4 +1,4 @@
-// Goudhaak: a mole on a cart swings a hook. Tap to shoot it down, haul up gold and diamonds before time runs out.
+// Goudgraai: a mole on a cart swings a grabber. Tap to shoot it down, haul up gold and diamonds before time runs out.
 import { clamp, dialog, fitCanvas, injectCss, sfx, store, tone, wakeAudio } from './common.js';
 
 const MODES = [
@@ -14,6 +14,7 @@ const KINDS = {
   stoneL: { r: 7, v: 40, w: 7 },
   diamond: { r: 2.6, v: 600, w: 0.9 },
   bag: { r: 3.6, v: 0, w: 1.6 },
+  wing: { r: 1.7, v: 1000, w: 0.2 }, // a tiny golden ball with wings that flutters about
 };
 const TOP = 20, ORX = 50, ORY = 15, TAU = Math.PI * 2;
 
@@ -42,7 +43,7 @@ export function mount(root, { difficulty = 0 } = {}) {
   let W = 300, H = 500, dpr = 1, sc = 3, WH = 140; // world is 100 wide, WH high
   const stopFit = fitCanvas(cv, (w, h, d) => { W = w; H = h; dpr = d; sc = W / 100; WH = H / sc; });
 
-  let level = store.get(lvKey, 1), money, goal, timeLeft, items, hook, t = 0, raf = 0, last = 0, playing = false, closeDlg = null;
+  let grunt = 0, level = store.get(lvKey, 1), money, goal, timeLeft, items, hook, t = 0, raf = 0, last = 0, playing = false, closeDlg = null;
 
   function lump(r, n = 9) { return Array.from({ length: n }, () => r * (0.8 + Math.random() * 0.3)); }
 
@@ -55,18 +56,19 @@ export function mount(root, { difficulty = 0 } = {}) {
     add('goldS', 4 + (level % 3)); add('goldM', 3); add('goldL', 1 + Math.floor(level / 3));
     add('stoneS', mode.stones); add('stoneL', Math.ceil(mode.stones / 2));
     add('diamond', Math.min(3, Math.floor(level / 2))); add('bag', 2);
+    if (level >= 2 && Math.random() < 0.6) add('wing', 1);
     for (const k of list) {
       const K = KINDS[k];
       for (let tries = 0; tries < 80; tries++) {
         const x = K.r + 3 + Math.random() * (94 - 2 * K.r);
         const y = TOP + 10 + K.r + Math.random() * Math.max(10, WH - TOP - 16 - 2 * K.r);
         if (items.every((o) => Math.hypot(o.x - x, o.y - y) > o.r + K.r + 2)) {
-          items.push({ k, x, y, r: K.r, w: K.w, v: k === 'bag' ? [30, 80, 150, 300, 700][Math.floor(Math.random() * 5)] : K.v, shape: lump(K.r), rot: Math.random() * TAU });
+          items.push({ k, x, y, r: K.r, w: K.w, v: k === 'bag' ? [30, 80, 150, 300, 700][Math.floor(Math.random() * 5)] : K.v, shape: lump(K.r), rot: Math.random() * TAU, vx: (Math.random() < 0.5 ? -1 : 1) * 14, ph: Math.random() * TAU });
           break;
         }
       }
     }
-    hook = { a: 0, L: 6, state: 'swing', item: null };
+    hook = { a: 0, L: 6, state: 'swing', item: null }; grunt = 0;
     t = 0; playing = true; hud();
   }
 
@@ -98,6 +100,15 @@ export function mount(root, { difficulty = 0 } = {}) {
     t += dt;
     timeLeft -= dt;
     if (timeLeft <= 0) { timeLeft = 0; hud(); return endLevel(); }
+    for (const it of items) {
+      if (it.k !== 'wing') continue;
+      it.ph += dt * 3;
+      it.x += it.vx * dt * (0.6 + 0.5 * Math.sin(it.ph * 1.7));
+      it.y += Math.sin(it.ph * 2.3) * 9 * dt;
+      if (it.x < 4 || it.x > 96) { it.vx = -it.vx; it.x = clamp(it.x, 4, 96); }
+      it.y = clamp(it.y, TOP + 8, WH - 5);
+      if (Math.random() < dt * 0.6) it.vx = -it.vx;
+    }
     if (hook.state === 'swing') {
       hook.a = Math.sin(t * mode.swing) * 1.25;
     } else if (hook.state === 'out') {
@@ -113,13 +124,17 @@ export function mount(root, { difficulty = 0 } = {}) {
       if (hook.state === 'out' && (p.x < 1 || p.x > 99 || p.y > WH - 1)) hook.state = 'back';
     } else if (hook.state === 'back') {
       const w = hook.item ? hook.item.w : 0;
-      hook.L -= (75 / (1 + w * 0.9)) * dt;
+      const strain = clamp((w - 2.5) / 4.5, 0, 1);
+      // heavy loads come up in tired, jerky pulls
+      hook.L -= (75 / (1 + w * 0.9)) * dt * (1 - strain * 0.55 + strain * 0.9 * Math.abs(Math.sin(t * 5)));
+      if (strain > 0) { grunt -= dt; if (grunt <= 0) { grunt = 0.42; tone(95 + Math.random() * 20, 0.16, 'sawtooth', 0.05 + strain * 0.04, -30); } }
       if (hook.item) { const p = tip(); hook.item.x = p.x + Math.sin(hook.a) * hook.item.r * 0.8; hook.item.y = p.y + Math.cos(hook.a) * hook.item.r * 0.8; }
       if (hook.L <= 6) {
         hook.L = 6;
         if (hook.item) {
           const v = hook.item.v;
           money += v; popText('+' + v, ORX, ORY - 2);
+          if (hook.item.k === 'wing') popText('Gevangen!', ORX, ORY + 6);
           if (v >= 300) sfx.win(); else if (hook.item.k.startsWith('stone')) sfx.tap(); else sfx.good();
           hook.item = null;
         }
@@ -163,6 +178,14 @@ export function mount(root, { difficulty = 0 } = {}) {
       ctx.fillStyle = '#7ff3ff'; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 0.35;
       ctx.beginPath(); ctx.moveTo(-r, -r * 0.3); ctx.lineTo(-r * 0.5, -r * 0.9); ctx.lineTo(r * 0.5, -r * 0.9); ctx.lineTo(r, -r * 0.3); ctx.lineTo(0, r); ctx.closePath(); ctx.fill(); ctx.stroke();
       ctx.beginPath(); ctx.moveTo(-r, -r * 0.3); ctx.lineTo(r, -r * 0.3); ctx.moveTo(-r * 0.3, -r * 0.3); ctx.lineTo(0, r); ctx.lineTo(r * 0.3, -r * 0.3); ctx.stroke();
+    } else if (it.k === 'wing') {
+      ctx.rotate(-it.rot);
+      const flap = Math.sin(t * 40) * 0.6;
+      ctx.fillStyle = 'rgba(255,255,255,.9)';
+      for (const sd of [-1, 1]) { ctx.save(); ctx.scale(sd, 1); ctx.rotate(-0.3 + flap); ctx.beginPath(); ctx.ellipse(it.r + 1.6, -0.6, 2.2, 0.8, -0.2, 0, TAU); ctx.fill(); ctx.restore(); }
+      const g = ctx.createRadialGradient(-0.5, -0.5, 0, 0, 0, it.r);
+      g.addColorStop(0, '#fff6b0'); g.addColorStop(0.5, '#ffd23f'); g.addColorStop(1, '#b8860b');
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, it.r, 0, TAU); ctx.fill();
     } else if (it.k === 'bag') {
       ctx.rotate(-it.rot);
       ctx.fillStyle = '#b07a45'; ctx.beginPath(); ctx.ellipse(0, it.r * 0.2, it.r, it.r * 0.85, 0, 0, TAU); ctx.fill();
@@ -173,7 +196,8 @@ export function mount(root, { difficulty = 0 } = {}) {
   }
 
   function drawMole() {
-    const x = ORX, y = ORY;
+    const strain = hook.state === 'back' && hook.item ? clamp((hook.item.w - 2.5) / 4.5, 0, 1) : 0;
+    const x = ORX + (strain ? Math.sin(t * 45) * 0.35 * strain : 0), y = ORY;
     // cart
     ctx.fillStyle = '#6b4a2b'; ctx.fillRect(x - 9, y - 4, 18, 6);
     ctx.fillStyle = '#3b2414'; ctx.beginPath(); ctx.arc(x - 6, y + 2.5, 2.2, 0, TAU); ctx.arc(x + 6, y + 2.5, 2.2, 0, TAU); ctx.fill();
@@ -181,14 +205,25 @@ export function mount(root, { difficulty = 0 } = {}) {
     ctx.fillStyle = '#5d4a43'; ctx.beginPath(); ctx.ellipse(x + 4, y - 8, 5, 5.5, 0, 0, TAU); ctx.fill();
     ctx.fillStyle = '#8f7569'; ctx.beginPath(); ctx.ellipse(x + 4.6, y - 6.5, 3, 3.5, 0, 0, TAU); ctx.fill();
     ctx.fillStyle = '#ff8fa3'; ctx.beginPath(); ctx.arc(x + 8.8, y - 9, 1.4, 0, TAU); ctx.fill();
-    ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(x + 5.6, y - 10.8, 1.2, 0, TAU); ctx.fill();
-    ctx.fillStyle = '#111'; ctx.beginPath(); ctx.arc(x + 6, y - 10.8, 0.7, 0, TAU); ctx.fill();
+    if (strain) {
+      // squeezed eyes, red cheeks and sweat
+      ctx.strokeStyle = '#111'; ctx.lineWidth = 0.45; ctx.beginPath(); ctx.moveTo(x + 4.6, y - 11.4); ctx.lineTo(x + 6.6, y - 10.6); ctx.lineTo(x + 4.6, y - 10); ctx.stroke();
+      ctx.fillStyle = `rgba(255,70,70,${0.35 + 0.4 * strain})`; ctx.beginPath(); ctx.arc(x + 6.8, y - 7.6, 1.3, 0, TAU); ctx.fill();
+      ctx.fillStyle = '#7fd3ff';
+      for (let k = 0; k < 3; k++) { const f = (t * 1.6 + k / 3) % 1; ctx.beginPath(); ctx.arc(x + 1 - f * 3 + k, y - 14 + f * 5, 0.45, 0, TAU); ctx.fill(); }
+    } else {
+      ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(x + 5.6, y - 10.8, 1.2, 0, TAU); ctx.fill();
+      ctx.fillStyle = '#111'; ctx.beginPath(); ctx.arc(x + 6, y - 10.8, 0.7, 0, TAU); ctx.fill();
+    }
+    // small round glasses
+    ctx.strokeStyle = '#2b1a0e'; ctx.lineWidth = 0.3; ctx.beginPath(); ctx.arc(x + 5.7, y - 10.8, 1.45, 0, TAU); ctx.moveTo(x + 4.25, y - 10.9); ctx.lineTo(x + 2.4, y - 11.3); ctx.stroke();
     // helmet + lamp
     ctx.fillStyle = '#ffbe0b'; ctx.beginPath(); ctx.ellipse(x + 3.6, y - 12.6, 4.6, 2.6, 0, Math.PI, TAU); ctx.fill(); ctx.fillRect(x - 1.4, y - 12.9, 10, 1);
     ctx.fillStyle = '#fff6c2'; ctx.beginPath(); ctx.arc(x + 4, y - 14.4, 1.1, 0, TAU); ctx.fill();
     // winch
     ctx.fillStyle = '#9aa3b2'; ctx.beginPath(); ctx.arc(x - 4, y - 6, 2.6, 0, TAU); ctx.fill();
-    ctx.strokeStyle = '#555'; ctx.lineWidth = 0.6; ctx.beginPath(); ctx.arc(x - 4, y - 6, 1.6, t * 6, t * 6 + 4); ctx.stroke();
+    const spin = t * (strain ? 2 : 6);
+    ctx.strokeStyle = '#555'; ctx.lineWidth = 0.6; ctx.beginPath(); ctx.arc(x - 4, y - 6, 1.6, spin, spin + 4); ctx.stroke();
   }
 
   function draw() {
@@ -205,6 +240,13 @@ export function mount(root, { difficulty = 0 } = {}) {
     // dirt specks (stable pattern)
     ctx.fillStyle = 'rgba(0,0,0,.08)';
     for (let i = 0; i < 70; i++) { const x = (i * 37.3) % 100, y = TOP + 4 + ((i * 53.7) % (WH - TOP - 6)); ctx.beginPath(); ctx.arc(x, y, 0.5 + (i % 3) * 0.4, 0, TAU); ctx.fill(); }
+    // an old vault door deep in the mine
+    ctx.save(); ctx.globalAlpha = 0.35; ctx.translate(90, WH - 9);
+    ctx.fillStyle = '#6d6a66'; ctx.beginPath(); ctx.arc(0, 0, 7, 0, TAU); ctx.fill();
+    ctx.strokeStyle = '#3b3a38'; ctx.lineWidth = 0.6; ctx.beginPath(); ctx.arc(0, 0, 5.4, 0, TAU); ctx.stroke();
+    for (let k = 0; k < 6; k++) { const a = (k / 6) * TAU; ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(Math.cos(a) * 3.2, Math.sin(a) * 3.2); ctx.stroke(); }
+    ctx.fillStyle = '#3b3a38'; ctx.font = '900 2.2px Nunito, sans-serif'; ctx.textAlign = 'center'; ctx.fillText('713', 0, -5.6);
+    ctx.restore();
     items.forEach(drawItem);
     drawMole();
     // rope + claw

@@ -212,7 +212,7 @@ const GAMES = [
   { to: "/dierdoku", name: "Dierdoku", text: "Sudoku met dieren. Elk dier één keer per rij, kolom en blok.", bg: "from-[#8ee6c4] to-[#13876a]", Art: DokuArt },
   { to: "/kleurkaart", name: "Kleurkaart", text: "Leg dezelfde kleur of hetzelfde teken. Wie het eerst geen kaarten meer heeft wint.", bg: "from-[#45c486] to-[#14724a]", Art: CardsArt },
   { to: "/muurwacht", name: "Muurwacht", text: "Boogschutters op drie muren houden de vijand tegen. Verdien munten en koop meer schutters en betere pijlen!", bg: "from-[#d9b98a] to-[#6b4a2b]", Art: WallArt },
-  { to: "/goudhaak", name: "Goudhaak", text: "Laat de haak zakken en vis goud en diamanten op. Haal het doel voor de tijd op is!", bg: "from-[#f0b04a] to-[#8a5228]", Art: MinerArt },
+  { to: "/goudhaak", name: "Goudgraai", text: "Laat de grijper zakken en graai goud en diamanten uit de diepe mijn. Haal het doel voor de tijd op is!", bg: "from-[#f0b04a] to-[#8a5228]", Art: MinerArt },
   { to: "/knikkerkikker", name: "Knikkerkikker", text: "Schiet knikkers in de rij. Drie dezelfde verdwijnen, voor ze in het gat rollen!", bg: "from-[#6fd08a] to-[#1b5430]", Art: MarbleArt },
   { to: "/boogschieter", name: "Boogschieter", text: "Trek je boog naar achteren en schiet. Tegen de computer of met z'n tweeën.", bg: "from-[#9fdcff] to-[#1f6fb2]", Art: BowArt },
   { to: "/sleelijn", name: "Sleelijn", text: "Teken een baan met je vinger en kijk hoe het sleetje naar beneden racet.", bg: "from-[#c2c9ff] to-[#3b4a8f]", Art: SledArt },

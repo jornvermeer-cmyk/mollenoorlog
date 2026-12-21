@@ -8,9 +8,9 @@ const MODES = [
 ];
 // walls from left (highest) to right (lowest, first to be hit)
 const WALLS = [
-  { x0: 2, x1: 10, h: 34 },
-  { x0: 10, x1: 18, h: 24 },
-  { x0: 18, x1: 26, h: 15 },
+  { x0: 2, x1: 10, h: 27 },
+  { x0: 10, x1: 18, h: 19 },
+  { x0: 18, x1: 26, h: 12 },
 ];
 const WALL_HP = 90;
 const TIERS = [
@@ -42,20 +42,23 @@ const CSS = `
 .mw-ctl button.fire.on{transform:translateY(4px);box-shadow:0 2px 0 #8d1b24}
 .mw-ctl .hint{font:900 12px Nunito,sans-serif;color:#2b2213;background:rgba(255,255,255,.6);border-radius:10px;padding:2px 8px;white-space:nowrap}
 .mw-ctl .deg{font-size:22px!important;font:900 16px Nunito,sans-serif;color:#2b2213;background:rgba(255,255,255,.75);border-radius:10px;padding:2px 8px;text-align:center}
-.mw-pause{position:absolute;top:8px;left:50%;transform:translateX(-50%);border:0;border-radius:14px;width:52px;height:44px;background:rgba(255,255,255,.85);font:900 20px Nunito,sans-serif;cursor:pointer;z-index:3}
+.mw-pause{position:absolute;top:50px;right:10px;border:0;border-radius:14px;width:52px;height:44px;background:rgba(255,255,255,.85);font:900 20px Nunito,sans-serif;cursor:pointer;z-index:3}
 .mw-cover{position:absolute;inset:0;z-index:30;display:grid;place-items:center;background:rgba(20,20,30,.7);color:#fff;text-align:center;font:900 20px Nunito,sans-serif;padding:20px}
 .mw-cover h2{font:30px Bungee,system-ui,sans-serif;margin:0 0 10px}
 .mw-cover .rot{font-size:70px;display:block;animation:mwrot 2s ease-in-out infinite}
 @keyframes mwrot{0%,30%{transform:rotate(0)}60%,100%{transform:rotate(-90deg)}}
 .mw-go:active{transform:translate(-50%,calc(-50% + 3px));box-shadow:0 3px 0 #8d1b24}
-.mw-shop{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding:8px 8px calc(8px + env(safe-area-inset-bottom));background:#3b2a1a}
-.mw-shop button{border:0;border-radius:16px;min-height:72px;padding:6px 8px;background:#fff6e0;color:#2b2213;font:900 13px/1.15 Nunito,sans-serif;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;cursor:pointer;box-shadow:0 4px 0 #c9a86a;text-align:center}
-.mw-shop button b{font:900 14px Nunito,sans-serif}
-.mw-shop button .c{color:#b37800;font:900 15px Nunito,sans-serif}
-.mw-shop button:disabled{opacity:.45;box-shadow:none}
+.mw-shop{position:absolute;top:8px;left:50%;transform:translateX(-50%);display:flex;gap:6px;z-index:2}
+.mw-shop button{position:relative;border:0;border-radius:16px;width:58px;height:58px;padding:0;background:rgba(255,246,224,.92);color:#2b2213;display:flex;flex-direction:column;align-items:center;justify-content:center;cursor:pointer;box-shadow:0 4px 0 #c9a86a;font:900 11px Nunito,sans-serif}
+.mw-shop button .i{font-size:24px;line-height:1}
+.mw-shop button .c{color:#8a5a00;font:900 11px Nunito,sans-serif;line-height:1.1}
+.mw-shop button .pips{position:absolute;top:3px;right:4px;display:flex;flex-direction:column;gap:1px}
+.mw-shop button .pips i{display:block;width:5px;height:5px;border-radius:50%;background:#c9a86a}
+.mw-shop button .pips i.on{background:#2fb24a}
+.mw-shop button .x{position:absolute;top:2px;left:4px;font-size:11px}
+.mw-shop button:disabled{opacity:.5;box-shadow:none}
 .mw-shop button.afford{background:#fff;box-shadow:0 4px 0 #2fb24a,0 0 0 2px #2fb24a}
 .mw-shop button:active:not(:disabled){transform:translateY(3px);box-shadow:0 1px 0 #c9a86a}
-@media (min-width:700px){.mw-shop{grid-template-columns:repeat(6,1fr)}}
 `;
 
 export function mount(root, { difficulty = 0 } = {}) {
@@ -68,27 +71,27 @@ export function mount(root, { difficulty = 0 } = {}) {
     <div class="mw-field"><canvas></canvas>
       <div class="mw-hud"><span class="coins">🪙 <span class="cn">0</span></span><span class="wave"></span></div>
       <button class="mw-go">Golf 1 starten</button>
+      <div class="mw-shop">
+        <button data-b="archer"></button>
+        <button data-b="dmg"></button>
+        <button data-b="rate"></button>
+        <button data-b="bomb"></button>
+        <button data-b="multi"></button>
+        <button data-b="repair"></button>
+      </div>
       <button class="mw-pause" aria-label="Pauze">⏸</button>
       <div class="mw-ctl l"><span class="deg"></span><span class="hint">↕ veeg om te mikken</span></div>
       <div class="mw-ctl r"><button class="fire">Schiet</button></div>
     </div>
     <div class="mw-cover pz" style="display:none"><div><h2>Pauze</h2><button class="sd-btn go-on">Verder spelen</button></div></div>
-    <div class="mw-cover rotate" style="display:none"><div><span class="rot">📱</span><h2>Draai je iPad</h2>Muurwacht speel je liggend.</div></div>
-    <div class="mw-shop">
-      <button data-b="archer"></button>
-      <button data-b="dmg"></button>
-      <button data-b="rate"></button>
-      <button data-b="bomb"></button>
-      <button data-b="multi"></button>
-      <button data-b="repair"></button>
-    </div>`);
+    <div class="mw-cover rotate" style="display:none"><div><span class="rot">📱</span><h2>Draai je iPad</h2>Muurwacht speel je liggend.</div></div>`);
   const field = el.querySelector('.mw-field'), cv = el.querySelector('canvas'), ctx = cv.getContext('2d');
   const goBtn = el.querySelector('.mw-go'), cnEl = el.querySelector('.cn'), waveEl = el.querySelector('.wave');
   const bestKey = 'mw-best-' + difficulty;
 
   let W = 300, H = 400, dpr = 1, sc = 3, WH = 100, GY = 80, V = 100;
   // portrait screens zoom in: the visible width V shrinks so the walls stay big
-  const stopFit = fitCanvas(cv, (w, h, d) => { W = w; H = h; dpr = d; sc = Math.min(W / 100, H / 58); V = W / sc; WH = H / sc; GY = WH - 7; });
+  const stopFit = fitCanvas(cv, (w, h, d) => { W = w; H = h; dpr = d; sc = Math.min(W / 72, H / 48); V = W / sc; WH = H / sc; GY = WH - 7; });
 
   let aimDeg = 10, firing = false, paused = false, nextT = -1, coins, wave, tier, dmgLv, rateLv, bombLv, multi, walls, enemies, arrows, booms, archers, spawnQ, spawnT, inWave, over, raf = 0, last = 0, closeDlg = null, floaters;
 
@@ -123,19 +126,19 @@ export function mount(root, { difficulty = 0 } = {}) {
   const shop = {
     archer: () => {
       const t = TIERS[tier + 1];
-      return t ? { title: '🏹 ' + t.label, cost: t.cost, ok: true } : { title: '🏹 Alle muren vol', cost: null, ok: false };
+      return t ? { title: t.label, icon: '🏹', lv: tier + 1, max: TIERS.length, cost: t.cost, ok: true } : { title: 'Alle muren vol', icon: '🏹', lv: TIERS.length, max: TIERS.length, cost: null, ok: false };
     },
-    dmg: () => (dmgLv < 5 ? { title: `🗡️ Scherpere pijlen ${dmgLv + 1}/5`, cost: 50 + dmgLv * 60, ok: true } : { title: '🗡️ Scherpste pijlen', cost: null, ok: false }),
-    rate: () => (rateLv < 5 ? { title: `⚡ Sneller schieten ${rateLv + 1}/5`, cost: 60 + rateLv * 70, ok: true } : { title: '⚡ Supersnel', cost: null, ok: false }),
-    bomb: () => (bombLv < 3 ? { title: bombLv ? `💣 Grotere bommen ${bombLv + 1}/3` : '💣 Bompijlen', cost: 220 + bombLv * 200, ok: true } : { title: '💣 Mega-bommen', cost: null, ok: false }),
+    dmg: () => ({ title: 'Scherpere pijlen', icon: '🗡️', lv: dmgLv, max: 5, cost: dmgLv < 5 ? 50 + dmgLv * 60 : null, ok: dmgLv < 5 }),
+    rate: () => ({ title: 'Sneller schieten', icon: '⚡', lv: rateLv, max: 5, cost: rateLv < 5 ? 60 + rateLv * 70 : null, ok: rateLv < 5 }),
+    bomb: () => ({ title: 'Bompijlen', icon: '💣', lv: bombLv, max: 3, cost: bombLv < 3 ? 220 + bombLv * 200 : null, ok: bombLv < 3 }),
     multi: () => {
-      if (multi >= 3) return { title: '➶ 3 pijlen tegelijk', cost: null, ok: false };
-      if (tier < 3) return { title: `➶ ${multi + 1} pijlen tegelijk`, cost: null, ok: false, note: 'Eerst 3×3 schutters' };
-      return { title: `➶ ${multi + 1} pijlen tegelijk`, cost: multi === 1 ? 500 : 900, ok: true };
+      if (multi >= 3) return { title: '3 pijlen tegelijk', icon: '➶', lv: 2, max: 2, cost: null, ok: false };
+      if (tier < 3) return { title: 'Eerst 3 schutters op elke muur', icon: '➶', lock: true, lv: multi - 1, max: 2, cost: null, ok: false };
+      return { title: `${multi + 1} pijlen tegelijk`, icon: '➶', lv: multi - 1, max: 2, cost: multi === 1 ? 500 : 900, ok: true };
     },
     repair: () => {
       const dmg = walls.reduce((s, w) => s + (w.max - w.hp), 0);
-      return dmg < 1 ? { title: '🧱 Muren zijn heel', cost: null, ok: false } : { title: '🧱 Muren repareren', cost: 40 + wave * 15, ok: true };
+      return { title: dmg < 1 ? 'Muren zijn heel' : 'Muren repareren', icon: '🧱', fix: true, cost: dmg < 1 ? null : 40 + wave * 15, ok: dmg >= 1 };
     },
   };
   const buy = {
@@ -159,7 +162,9 @@ export function mount(root, { difficulty = 0 } = {}) {
     waveEl.textContent = wave ? `Golf ${wave}` : 'Klaar voor de strijd';
     el.querySelectorAll('.mw-shop button').forEach((b) => {
       const s = shop[b.dataset.b]();
-      b.innerHTML = `<b>${s.title}</b>${s.cost != null ? `<span class="c">🪙 ${s.cost}</span>` : `<span>${s.note || '✓'}</span>`}`;
+      const pips = s.max ? `<span class="pips">${Array.from({ length: s.max }, (_, i) => `<i class="${i < s.lv ? 'on' : ''}"></i>`).join('')}</span>` : '';
+      b.innerHTML = `${s.lock ? '<span class="x">🔒</span>' : s.fix ? '<span class="x">🔧</span>' : ''}${pips}<span class="i">${s.icon}</span><span class="c">${s.cost != null ? '🪙' + s.cost : s.lock ? '' : '✓'}</span>`;
+      b.title = s.title; b.setAttribute('aria-label', s.title);
       b.disabled = !s.ok || s.cost == null;
       b.classList.toggle('afford', s.ok && s.cost != null && coins >= s.cost);
     });
@@ -276,9 +281,9 @@ export function mount(root, { difficulty = 0 } = {}) {
       inWave = false;
       const bonus = 10 + wave * 5;
       coins += bonus; sfx.win();
-      floaters.push({ x: V * 0.6, y: GY - 40, text: `Golf ${wave} gehaald! +${bonus}`, t: 2.2, big: true });
+      floaters.push({ x: V * 0.6, y: GY - 32, text: `Golf ${wave} gehaald! +${bonus}`, t: 2.2, big: true });
       if (wave > store.get(bestKey, 0)) store.set(bestKey, wave);
-      nextT = 6; goBtn.style.display = '';
+      nextT = 3; goBtn.style.display = '';
       updateUI();
     }
     if (nextT > 0) {

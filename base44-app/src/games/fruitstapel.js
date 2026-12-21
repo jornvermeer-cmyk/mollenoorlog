@@ -19,7 +19,7 @@ const MODES = [
   { w: 100, spawn: 5, grace: 2.2 },
   { w: 92, spawn: 5, grace: 1.6 },
 ];
-const BOX_H = 146, LINE_Y = 26, HOLD_Y = 12, G = 260;
+const BOX_H = 146, LINE_Y = 26, HOLD_Y = 12, G = 640;
 
 const CSS = `
 .fs{position:absolute;inset:0;overflow:hidden;background:linear-gradient(180deg,#ffe8b8 0%,#ffcf8a 100%);font-family:Nunito,system-ui,sans-serif;touch-action:none;user-select:none;-webkit-user-select:none}
@@ -136,7 +136,8 @@ export function mount(root, { difficulty = 0 } = {}) {
   function physics(dt) {
     for (const f of fruits) {
       f.vy += G * dt; f.x += f.vx * dt; f.y += f.vy * dt; f.age += dt;
-      f.vx *= 0.995; f.vy *= 0.998;
+      // light air drag, per second rather than per step
+      const drag = 1 - 0.25 * dt; f.vx *= drag; f.vy *= drag; f.floor = false;
     }
     for (let it = 0; it < 4; it++) {
       for (let i = 0; i < fruits.length; i++) {
@@ -156,7 +157,7 @@ export function mount(root, { difficulty = 0 } = {}) {
             a.vx -= nx * imp * ta; a.vy -= ny * imp * ta; b.vx += nx * imp * tb; b.vy += ny * imp * tb;
             // a bit of friction along the contact
             const tx = -ny, ty = nx, rt = (b.vx - a.vx) * tx + (b.vy - a.vy) * ty;
-            a.vx += tx * rt * 0.05; a.vy += ty * rt * 0.05; b.vx -= tx * rt * 0.05; b.vy -= ty * rt * 0.05;
+            a.vx += tx * rt * 0.015; a.vy += ty * rt * 0.015; b.vx -= tx * rt * 0.015; b.vy -= ty * rt * 0.015;
           }
         }
       }
@@ -164,10 +165,13 @@ export function mount(root, { difficulty = 0 } = {}) {
       for (const f of fruits) {
         if (f.x < f.r) { f.x = f.r; f.vx = Math.abs(f.vx) * 0.2; }
         if (f.x > BW - f.r) { f.x = BW - f.r; f.vx = -Math.abs(f.vx) * 0.2; }
-        if (f.y > BOX_H - f.r) { f.y = BOX_H - f.r; f.vy = -Math.abs(f.vy) * 0.15; f.vx *= 0.96; }
+        if (f.y > BOX_H - f.r) { f.y = BOX_H - f.r; f.vy = -Math.abs(f.vy) * 0.15; f.floor = true; }
       }
     }
   }
+
+  // rolling friction on the floor, so fruit rolls on but slowly comes to rest
+  function floorFriction(dt) { for (const f of fruits) if (f.floor) f.vx *= 1 - 1.2 * dt; }
 
   function merge(a, b) {
     a.dead = b.dead = true;
@@ -184,7 +188,7 @@ export function mount(root, { difficulty = 0 } = {}) {
   function update(dt) {
     if (over) return;
     cooldown -= dt;
-    for (let s = 0; s < 4; s++) physics(dt / 4);
+    for (let s = 0; s < 4; s++) { physics(dt / 4); floorFriction(dt / 4); }
     for (const f of fruits) if (f.grow != null) { f.grow = Math.min(1, f.grow + dt * 6); if (f.grow >= 1) delete f.grow; }
     const risky = fruits.some((f) => f.age > 1.2 && f.y - f.r < LINE_Y && Math.abs(f.vy) < 40);
     danger = risky ? danger + dt : Math.max(0, danger - dt * 2);

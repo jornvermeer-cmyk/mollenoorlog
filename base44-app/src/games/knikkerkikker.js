@@ -25,7 +25,7 @@ export function mount(root, { difficulty = 0 } = {}) {
   injectCss(el, CSS);
   el.insertAdjacentHTML('beforeend', `<canvas></canvas>
     <div class="kn-hud"><div>Punten: <b class="sc">0</b></div><div>Niveau <b class="lv"></b></div></div>
-    <div class="kn-tip">Tik waar de knikker heen moet · tik op de kikker om te wisselen</div>`);
+    <div class="kn-tip">Houd je vinger achter de kikker en draai · loslaten = schieten · tik op de kikker om te wisselen</div>`);
   const cv = el.querySelector('canvas'), ctx = cv.getContext('2d');
   const scEl = el.querySelector('.sc'), lvEl = el.querySelector('.lv'), tipEl = el.querySelector('.kn-tip');
   const lvKey = 'kn-level-' + difficulty;
@@ -129,10 +129,8 @@ export function mount(root, { difficulty = 0 } = {}) {
     const inFront = Math.hypot(front[0] - sh.x, front[1] - sh.y) < Math.hypot(back[0] - sh.x, back[1] - sh.y);
     const idx = inFront ? i : i + 1;
     const s = inFront ? chain[i].s + 1 : chain[i].s;
-    if (!inFront) for (let k = 0; k <= i; k++) chain[k].s += 1; // make room
-    else for (let k = 0; k < i; k++) if (chain[k].s < s + (i - k)) chain[k].s = s + (i - k);
     chain.splice(idx, 0, { s, c: sh.c });
-    // push the front part forward if it now overlaps
+    // make room: only the balls that now overlap move forward, so a loose group further ahead stays put
     for (let k = idx - 1; k >= 0; k--) if (chain[k].s < chain[k + 1].s + 1) chain[k].s = chain[k + 1].s + 1;
     sfx.tap();
     checkMatch(idx, false);
@@ -156,9 +154,8 @@ export function mount(root, { difficulty = 0 } = {}) {
     }
   }
 
-  function shoot(x, y) {
+  function shoot() {
     if (shot || cool > 0 || state !== 'play') return;
-    aim = Math.atan2(y - CY, x - CX);
     const v = D * 28;
     shot = { x: CX + Math.cos(aim) * D * 1.4, y: CY + Math.sin(aim) * D * 1.4, vx: Math.cos(aim) * v, vy: Math.sin(aim) * v, c: cur };
     cur = next; next = chainColor(); cool = 0.18;
@@ -174,19 +171,26 @@ export function mount(root, { difficulty = 0 } = {}) {
     closeDlg = dialog(el, { title: 'Alles weg!', text: `${score} punten. Op naar niveau ${level}!`, stars: 3, color: '#1d7a30', buttons: [{ label: 'Volgend niveau', onClick: newLevel }] });
   }
 
-  // input
+  // input: hold a finger on the screen "behind" the frog and turn it around; let go to shoot.
+  // The frog looks away from your finger, so to shoot at 3 o'clock your finger is at 9 o'clock.
+  let aimId = null;
+  const local = (e) => { const b = cv.getBoundingClientRect(); return [e.clientX - b.left, e.clientY - b.top]; };
+  const aimAt = (x, y) => { if (Math.hypot(x - CX, y - CY) > 4) aim = Math.atan2(CY - y, CX - x); };
   el.addEventListener('pointerdown', (e) => {
     wakeAudio();
+    if (aimId !== null || state !== 'play') return;
     tipEl.style.opacity = '0';
-    const b = cv.getBoundingClientRect(), x = e.clientX - b.left, y = e.clientY - b.top;
+    const [x, y] = local(e);
     if (Math.hypot(x - CX, y - CY) < D * 1.6) { [cur, next] = [next, cur]; sfx.tap(); return; }
-    shoot(x, y);
+    aimId = e.pointerId; el.setPointerCapture?.(e.pointerId); aimAt(x, y);
   });
-  el.addEventListener('pointermove', (e) => {
-    if (e.pointerType !== 'mouse') return;
-    const b = cv.getBoundingClientRect();
-    aim = Math.atan2(e.clientY - b.top - CY, e.clientX - b.left - CX);
-  });
+  el.addEventListener('pointermove', (e) => { if (e.pointerId === aimId) aimAt(...local(e)); });
+  const letGo = (e) => {
+    if (e.pointerId !== aimId) return;
+    aimId = null;
+    if (e.type === 'pointerup') { aimAt(...local(e)); shoot(); }
+  };
+  el.addEventListener('pointerup', letGo); el.addEventListener('pointercancel', letGo);
 
   // drawing
   function ball(x, y, c, r = D / 2) {
@@ -216,15 +220,31 @@ export function mount(root, { difficulty = 0 } = {}) {
     if (shot) ball(shot.x, shot.y, shot.c);
     for (const p of pops) { ctx.globalAlpha = p.life / 0.4; ctx.strokeStyle = p.c; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(p.x, p.y, D * (1.3 - p.life), 0, TAU); ctx.stroke(); }
     ctx.globalAlpha = 1;
+    drawAim();
     drawFrog();
+  }
+
+  // dotted line from the frog's mouth to the first marble (or the edge) it would hit
+  function drawAim() {
+    const dx = Math.cos(aim), dy = Math.sin(aim), step = D * 0.6;
+    const held = aimId !== null;
+    ctx.fillStyle = held ? 'rgba(255,255,255,.9)' : 'rgba(255,255,255,.35)';
+    let hit = null;
+    for (let d = D * 2; d < 2000; d += step) {
+      const x = CX + dx * d, y = CY + dy * d;
+      if (x < 0 || x > W || y < 0 || y > H) break;
+      for (const b of chain) { if (b.s < 0) continue; const p = at(b.s); if (Math.hypot(p[0] - x, p[1] - y) < D * 0.95) { hit = [x, y]; break; } }
+      if (hit) break;
+      if (Math.round(d / step) % 2 === 0) { ctx.beginPath(); ctx.arc(x, y, held ? 3 : 2, 0, TAU); ctx.fill(); }
+    }
+    if (hit && held) {
+      ctx.strokeStyle = COLORS[cur]; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(hit[0], hit[1], D * 0.55, 0, TAU); ctx.stroke();
+    }
   }
 
   function drawFrog() {
     const r = D * 1.5;
     ctx.save(); ctx.translate(CX, CY); ctx.rotate(aim + Math.PI / 2);
-    // aim dots
-    ctx.fillStyle = 'rgba(255,255,255,.35)';
-    for (let k = 2; k < 9; k++) { ctx.beginPath(); ctx.arc(0, -r - k * D * 0.9, 2, 0, TAU); ctx.fill(); }
     ctx.fillStyle = '#2e9b3e'; ctx.beginPath(); ctx.ellipse(0, 0, r, r * 1.1, 0, 0, TAU); ctx.fill();
     ctx.fillStyle = '#5cc25a'; ctx.beginPath(); ctx.ellipse(0, -r * 0.1, r * 0.8, r * 0.9, 0, 0, TAU); ctx.fill();
     ctx.fillStyle = '#5cc25a';
