@@ -1,88 +1,245 @@
-// Pinguïnmep: a polar bear swings a stick; tap at the right moment to send the penguin far over the snow.
+// Pinguïnmep: a polar bear swings a stick at a penguin. Four modes, picked from a start menu:
+// Klassiek (one tap, then watch), Albatros (tap to flap, mind the stamina),
+// Zeehonden (bounce up a glacier crevasse on seal heads) and Mijnenveld (cartoon mines and springs).
+// A steep landing plants the beak in the snow and ends the try at once.
 import { clamp, dialog, fitCanvas, injectCss, sfx, store, tone, wakeAudio } from './common.js';
 
-const MODES = [
-  { win: 1.5, fall: 0.75, tries: 5 },
-  { win: 1.0, fall: 0.9, tries: 5 },
-  { win: 0.65, fall: 1.05, tries: 5 },
-];
-const BAT_Y = 1.7, G = 9.8, TAU = Math.PI * 2;
+const BAT_Y = 1.7, G = 9.8, TAU = Math.PI * 2, WIN = 1.0, FALL = 0.9, CANYON = 4.5;
+
+const MODES = {
+  klassiek: { name: 'Klassiek', emoji: '🐧', color: '#1f6fb2', unit: 'm ver', how: 'Tik als de pinguïn bij de knuppel is. Daarna vliegt hij vanzelf. Land niet te steil, anders zit je snavel in de sneeuw!' },
+  albatros: { name: 'Albatros-vlucht', emoji: '🕊️', color: '#0f8a8a', unit: 'm ver', how: 'Mep, dan grijpt de pinguïn een albatros. Tik rustig om te klapperen. Te snel tikken maakt de vogel moe!' },
+  zeehond: { name: 'Zeehonden-stuiter', emoji: '🦭', color: '#5b4bb7', unit: 'm hoog', how: 'Mep omhoog de ijskloof in. Stuur met ◀ ▶ (of houd links/rechts ingedrukt) en stuiter op de zeehondenkoppen.' },
+  mijnen: { name: 'Mijnenveld', emoji: '💥', color: '#d63b3b', unit: 'm ver', how: 'Een klassieke mep, maar de sneeuw ligt vol knalmijnen en veren. Elke knal schiet je verder. Pas op voor een steile landing!' },
+};
+const ORDER = ['klassiek', 'albatros', 'zeehond', 'mijnen'];
 
 const CSS = `
-.pm{position:absolute;inset:0;overflow:hidden;font-family:Nunito,system-ui,sans-serif;touch-action:manipulation;user-select:none;-webkit-user-select:none;cursor:pointer}
+.pm{position:absolute;inset:0;overflow:hidden;font-family:Nunito,system-ui,sans-serif;touch-action:none;user-select:none;-webkit-user-select:none;cursor:pointer;overscroll-behavior:none}
 .pm canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
-.pm-hud{position:absolute;top:10px;left:12px;right:12px;display:flex;justify-content:space-between;pointer-events:none;color:#123a63;font:900 16px Nunito,sans-serif}
+.pm-hud{position:absolute;top:10px;left:12px;right:12px;display:flex;justify-content:space-between;align-items:flex-start;gap:10px;pointer-events:none;color:#123a63;font:900 16px Nunito,sans-serif}
 .pm-hud .big{font:32px Bungee,system-ui,sans-serif;line-height:1}
 .pm-hud .r{text-align:right}
-.pm-tries{display:flex;gap:4px;justify-content:flex-end;margin-top:4px}
-.pm-tries i{width:14px;height:14px;border-radius:50%;background:#123a63}
-.pm-tries i.used{opacity:.2}
-.pm-msg{position:absolute;left:0;right:0;top:32%;text-align:center;font:clamp(26px,6vw,46px) Bungee,system-ui,sans-serif;color:#fff;text-shadow:0 4px 0 #123a63,0 8px 16px rgba(0,0,0,.3);pointer-events:none;transition:opacity .3s,transform .3s}
-.pm-tip{position:absolute;bottom:calc(24px + env(safe-area-inset-bottom));left:0;right:0;text-align:center;font:900 19px Nunito,sans-serif;color:#123a63;pointer-events:none}
+.pm-hud button{pointer-events:auto;border:0;border-radius:14px;background:rgba(18,58,99,.85);color:#fff;font:900 15px Nunito,sans-serif;padding:10px 14px;cursor:pointer;margin-bottom:6px}
+.pm-stam{width:180px;height:16px;border-radius:9px;background:rgba(18,58,99,.2);overflow:hidden;margin-top:6px;border:2px solid #123a63}
+.pm-stam i{display:block;height:100%;width:100%;background:#2fb24a;transition:width .1s,background .2s}
+.pm-msg{position:absolute;left:0;right:0;top:30%;text-align:center;font:clamp(26px,6vw,46px) Bungee,system-ui,sans-serif;color:#fff;text-shadow:0 4px 0 #123a63,0 8px 16px rgba(0,0,0,.3);pointer-events:none;transition:opacity .3s}
+.pm-tip{position:absolute;bottom:calc(24px + env(safe-area-inset-bottom));left:60px;right:60px;text-align:center;font:900 19px Nunito,sans-serif;color:#123a63;pointer-events:none}
+.pm-steer{position:absolute;bottom:calc(14px + env(safe-area-inset-bottom));width:84px;height:84px;border-radius:50%;background:rgba(18,58,99,.18);color:#123a63;font:900 34px Nunito,sans-serif;display:flex;align-items:center;justify-content:center;pointer-events:none}
+.pm-steer[hidden]{display:none}.pm-steer.l{left:14px}.pm-steer.r{right:14px}.pm-steer.on{background:rgba(18,58,99,.45);color:#fff}
+.pm-menu{position:absolute;inset:0;z-index:5;overflow:auto;padding:18px;background:linear-gradient(#7cc4f5,#d8f0ff 70%,#fff);display:flex;flex-direction:column;align-items:center;gap:14px;cursor:default}
+.pm-menu h2{margin:6px 0 0;font:clamp(24px,4vw,34px) Bungee,system-ui,sans-serif;color:#fff;text-shadow:0 3px 0 #123a63;text-align:center}
+.pm-menu .sub{font:900 15px Nunito,sans-serif;color:#123a63;text-align:center;margin-top:-6px}
+.pm-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px;width:100%;max-width:900px}
+.pm-card{border:0;border-radius:22px;padding:16px 16px 14px;text-align:left;color:#fff;cursor:pointer;box-shadow:0 6px 0 rgba(0,0,0,.25);display:flex;flex-direction:column;gap:6px;font-family:Nunito,sans-serif;min-height:170px;transition:transform .1s}
+.pm-card:active{transform:translateY(4px);box-shadow:0 2px 0 rgba(0,0,0,.25)}
+.pm-card .top{display:flex;align-items:center;gap:10px}
+.pm-card .em{font-size:40px;line-height:1}
+.pm-card .nm{font:21px Bungee,system-ui,sans-serif;line-height:1.1}
+.pm-card .how{font-weight:800;font-size:14.5px;line-height:1.35;opacity:.95;flex:1}
+.pm-card .rec{align-self:flex-start;background:rgba(0,0,0,.22);border-radius:12px;padding:4px 10px;font-weight:900;font-size:14px}
 `;
 
-export function mount(root, { difficulty = 0 } = {}) {
-  const mode = MODES[difficulty] || MODES[0];
+export function mount(root) {
   const el = document.createElement('div');
   el.className = 'pm';
   root.appendChild(el);
   injectCss(el, CSS);
   el.insertAdjacentHTML('beforeend', `<canvas></canvas>
-    <div class="pm-hud"><div><div class="big dist">0 m</div><div>Beste deze ronde: <span class="rb">0</span> m</div></div><div class="r"><div>Record: <span class="rec">0</span> m</div><div class="pm-tries"></div></div></div>
+    <div class="pm-hud"><div><button class="menu-btn">☰ Menu</button><div class="big dist">0 m</div><div class="stam-wrap" hidden>Albatros-kracht<div class="pm-stam"><i></i></div></div></div>
+      <div class="r"><div class="mname"></div><div>Record: <span class="rec">0</span> m</div></div></div>
     <div class="pm-msg" style="opacity:0"></div>
-    <div class="pm-tip">Tik op het scherm als de pinguïn bij de knuppel is!</div>`);
+    <div class="pm-tip"></div>
+    <div class="pm-steer l" hidden>◀</div><div class="pm-steer r" hidden>▶</div>
+    <div class="pm-menu"></div>`);
   const cv = el.querySelector('canvas'), ctx = cv.getContext('2d');
-  const distEl = el.querySelector('.dist'), rbEl = el.querySelector('.rb'), recEl = el.querySelector('.rec'), triesEl = el.querySelector('.pm-tries'), msgEl = el.querySelector('.pm-msg'), tipEl = el.querySelector('.pm-tip');
-  const recKey = 'pm-rec-' + difficulty;
-  let rec = store.get(recKey, 0);
-  recEl.textContent = rec;
+  const $ = (q) => el.querySelector(q);
+  const distEl = $('.dist'), recEl = $('.rec'), msgEl = $('.pm-msg'), tipEl = $('.pm-tip'), menuEl = $('.pm-menu');
+  const stamWrap = $('.stam-wrap'), stamBar = $('.pm-stam i'), mnameEl = $('.mname'), steerL = $('.pm-steer.l'), steerR = $('.pm-steer.r');
 
   let W = 300, H = 500, dpr = 1;
   const stopFit = fitCanvas(cv, (w, h, d) => { W = w; H = h; dpr = d; });
 
-  // state
-  let p, phase, t, swingT, tryNo, roundBest, camX, zoom, raf = 0, last = 0, closeDlg = null, msgTimer = 0;
+  const recOf = (m) => store.get('pm-best-' + m, 0);
+  let mode = null, rec = 0;
+  let p, phase, t, swingT, camX, camY, zoom, best, stuckT, raf = 0, last = 0, closeDlg = null, msgTimer = 0;
+  let bird, stamina, lastFlap, flapT, steer = 0, seals, sealTop, bounces, mines, mineTop, puffs, landed;
   const trail = [];
 
-  function newRound() {
+  // ---------- menu ----------
+  function showMenu() {
     closeDlg && closeDlg(); closeDlg = null;
-    tryNo = 0; roundBest = 0; rbEl.textContent = 0;
+    mode = null; phase = 'menu';
+    menuEl.innerHTML = `<h2>Pinguïnmep</h2><div class="sub">Kies een spel</div><div class="pm-cards">${ORDER.map((k) => {
+      const m = MODES[k];
+      return `<button class="pm-card" data-m="${k}" style="background:${m.color}"><div class="top"><span class="em">${m.emoji}</span><span class="nm">${m.name}</span></div><div class="how">${m.how}</div><div class="rec">🏆 Record: ${recOf(k)} ${m.unit}</div></button>`;
+    }).join('')}</div>`;
+    menuEl.style.display = '';
+  }
+  menuEl.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-m]'); if (!b) return;
+    wakeAudio(); sfx.tap(); start(b.dataset.m);
+  });
+  menuEl.addEventListener('pointerdown', (e) => e.stopPropagation());
+  $('.menu-btn').addEventListener('pointerdown', (e) => e.stopPropagation());
+  $('.menu-btn').addEventListener('click', () => { sfx.tap(); showMenu(); });
+
+  function start(m) {
+    mode = m; rec = recOf(m);
+    menuEl.style.display = 'none';
+    recEl.textContent = rec; mnameEl.textContent = MODES[m].emoji + ' ' + MODES[m].name;
     newTry();
   }
+
   function newTry() {
-    p = { x: -1.6, y: 9.2, vx: 0, vy: 0, rot: 0, spin: 0 };
-    phase = 'wait'; t = 0; swingT = -1; camX = 0; zoom = 1; trail.length = 0;
+    closeDlg && closeDlg(); closeDlg = null;
+    p = { x: -1.6, y: 9.2, vx: 0, vy: 0, rot: 0, spin: 0, soot: 0 };
+    phase = 'wait'; t = 0; swingT = -1; camX = 0; camY = 0; zoom = 1; best = 0; stuckT = 0; trail.length = 0; landed = false;
+    bird = null; stamina = 1; lastFlap = -9; flapT = 9; steer = 0; puffs = [];
+    seals = []; sealTop = 7; bounces = 0;
+    mines = []; mineTop = 12;
     distEl.textContent = '0 m';
-    triesEl.innerHTML = Array.from({ length: mode.tries }, (_, i) => `<i class="${i < tryNo ? 'used' : ''}"></i>`).join('');
+    stamWrap.hidden = mode !== 'albatros'; stamBar.style.width = '100%';
+    steerL.hidden = steerR.hidden = mode !== 'zeehond';
+    tipEl.style.opacity = '1';
+    tipEl.textContent = 'Tik op het scherm als de pinguïn bij de knuppel is!';
   }
   function say(text, ms = 1400) {
-    msgEl.textContent = text; msgEl.style.opacity = '1'; msgEl.style.transform = 'scale(1)';
+    msgEl.textContent = text; msgEl.style.opacity = '1';
     clearTimeout(msgTimer); msgTimer = setTimeout(() => { msgEl.style.opacity = '0'; }, ms);
   }
 
-  function tap() {
+  // ---------- input ----------
+  function press(x) {
     wakeAudio();
-    if (closeDlg) return;
-    if (phase === 'fall' && swingT < 0) {
-      swingT = 0;
-      tone(220, 0.12, 'sawtooth', 0.06, 300);
-    }
+    if (closeDlg || !mode) return;
+    if (phase === 'fall' && swingT < 0) { swingT = 0; tone(220, 0.12, 'sawtooth', 0.06, 300); return; }
+    if (phase === 'bird') flap();
+    if (mode === 'zeehond' && phase === 'climb' && x != null) setSteer(x < W / 2 ? -1 : 1);
   }
-  el.addEventListener('pointerdown', tap);
+  const setSteer = (v) => { steer = v; steerL.classList.toggle('on', v < 0); steerR.classList.toggle('on', v > 0); };
+  el.addEventListener('pointerdown', (e) => { const b = el.getBoundingClientRect(); press(e.clientX - b.left); });
+  const release = () => { if (mode === 'zeehond') setSteer(0); };
+  el.addEventListener('pointerup', release); el.addEventListener('pointercancel', release);
+  const onKey = (e) => {
+    if (!mode || closeDlg) return;
+    const down = e.type === 'keydown';
+    if (e.code === 'Space' || e.code === 'Enter') { e.preventDefault(); if (down && !e.repeat) press(null); }
+    else if (e.code === 'ArrowLeft' || e.code === 'ArrowRight') {
+      e.preventDefault();
+      const v = e.code === 'ArrowLeft' ? -1 : 1;
+      if (down) setSteer(v); else if (steer === v) setSteer(0);
+    } else if (down && e.code === 'Escape') showMenu();
+  };
+  window.addEventListener('keydown', onKey); window.addEventListener('keyup', onKey);
 
+  // ---------- the swing ----------
   function hit() {
     const d = p.y - BAT_Y;
-    if (Math.abs(d) > mode.win || p.x < -0.9 || p.x > 0.9) return false;
-    const q = 1 - Math.abs(d) / mode.win; // 1 = perfect
-    const speed = 9 + 27 * q * q + 4 * q;
-    const ang = clamp(42 + d * 14 + (Math.random() - 0.5) * 4, 15, 72) * (Math.PI / 180);
-    p.vx = speed * Math.cos(ang); p.vy = speed * Math.sin(ang); p.spin = -6 - 10 * q;
-    phase = 'fly';
+    if (Math.abs(d) > WIN || p.x < -0.9 || p.x > 0.9) return false;
+    const q = 1 - Math.abs(d) / WIN; // 1 = perfect
     sfx.pop(); tone(140, 0.15, 'square', 0.12, -60);
     say(q > 0.85 ? 'Perfecte mep!' : q > 0.5 ? 'Goeie mep!' : 'Mep!', 1100);
+    tipEl.style.opacity = '0';
+    if (mode === 'zeehond') {
+      p.vy = 11 + 11 * q; p.vx = d * 1.2 + (Math.random() - 0.5) * 1.5; p.spin = -4;
+      phase = 'climb';
+      tipEl.textContent = 'Stuur met ◀ ▶ naar de zeehonden!'; tipEl.style.opacity = '1';
+      return true;
+    }
+    const speed = 9 + 27 * q * q + 4 * q;
+    const ang = clamp(40 + d * 30 + (Math.random() - 0.5) * 4, 12, 76) * (Math.PI / 180);
+    p.vx = speed * Math.cos(ang); p.vy = speed * Math.sin(ang); p.spin = -6 - 10 * q;
+    phase = 'fly';
     return true;
   }
 
+  // ---------- albatross ----------
+  function grabBird() {
+    bird = { on: true, leave: 0 };
+    phase = 'bird'; stamina = 1; lastFlap = t; flapT = 9;
+    p.vx = Math.max(p.vx, 9); p.rot = 0; p.spin = 0;
+    say('Grijp die albatros!', 1200);
+    tipEl.textContent = 'Tik rustig om te klapperen'; tipEl.style.opacity = '1';
+    tone(880, 0.15, 'triangle', 0.08, 300);
+  }
+  function flap() {
+    const gap = t - lastFlap; lastFlap = t; flapT = 0;
+    // a calm rhythm costs little, mashing wears the bird out fast
+    const cost = 0.06 + (gap < 0.45 ? (0.45 - gap) * 0.55 : 0);
+    stamina = Math.max(0, stamina - cost);
+    p.vy = Math.min(7, Math.max(p.vy, -2) + 4.4);
+    tone(500 + stamina * 300, 0.06, 'triangle', 0.06);
+    tipEl.style.opacity = '0';
+    if (stamina <= 0) letGo('De albatros is moe!');
+  }
+  function letGo(text) {
+    if (!bird || !bird.on) return;
+    bird.on = false; bird.leave = 0; bird.x = p.x; bird.y = p.y + 1.1;
+    phase = 'fly'; p.spin = -3;
+    say(text, 1200); sfx.bad();
+  }
+
+  // ---------- landing rules shared by the flat modes ----------
+  function touchDown() {
+    p.y = 0.45;
+    const down = -p.vy;
+    // too steep (fast downwards, little forward speed): beak first into the snow
+    if (down > 5 && down > Math.max(0, p.vx) * 1.6) { beakStuck(); return; }
+    if (down > 3) { p.vy = down * 0.42; p.vx *= 0.78; p.spin *= 0.6; tone(300, 0.08, 'triangle', 0.1); return; }
+    p.vy = 0; phase = 'slide'; p.rot = -Math.PI / 2;
+  }
+  function beakStuck() {
+    phase = 'stuck'; stuckT = 0; p.vx = 0; p.vy = 0; p.y = 0.12; p.rot = Math.PI;
+    for (let k = 0; k < 26; k++) {
+      const a = Math.PI * (0.1 + Math.random() * 0.8);
+      puffs.push({ x: p.x, y: 0.1, vx: Math.cos(a) * (1.5 + Math.random() * 3), vy: Math.sin(a) * (2 + Math.random() * 4), r: 0.08 + Math.random() * 0.12, life: 0.9 + Math.random() * 0.5, col: '#ffffff', g: 1 });
+    }
+    tone(120, 0.25, 'sine', 0.2, -60); sfx.bad();
+    say('Snavel in de sneeuw!', 1600);
+  }
+
+  // ---------- minefield ----------
+  function fillMines() {
+    while (mineTop < camX + 120) {
+      mineTop += 10 + Math.random() * 14;
+      mines.push({ x: mineTop, kind: Math.random() < 0.14 ? 'veer' : 'mijn', used: false, sq: 0 });
+    }
+  }
+  function checkMines() {
+    for (const m of mines) {
+      if (m.used || Math.abs(p.x - m.x) > 0.8) continue;
+      if (m.kind === 'mijn') {
+        m.used = true;
+        p.vy = 7 + Math.random() * 4; p.vx = Math.max(p.vx * 0.5, 3) + 3 + Math.random() * 3; p.spin = -10; p.soot = 1.6;
+        phase = 'fly';
+        for (let k = 0; k < 22; k++) {
+          const a = Math.random() * Math.PI;
+          puffs.push({ x: m.x, y: 0.4, vx: Math.cos(a) * (1 + Math.random() * 3), vy: Math.sin(a) * (1 + Math.random() * 3), r: 0.3 + Math.random() * 0.4, life: 1 + Math.random() * 0.8, col: k < 5 ? '#ffb000' : '#3b3b3b', g: -0.2 });
+        }
+        tone(80, 0.35, 'sawtooth', 0.2, -40); tone(200, 0.2, 'square', 0.1, -150);
+        say(['KABOEM!', 'BOEM!', 'PATS!'][Math.floor(Math.random() * 3)], 900);
+      } else {
+        m.used = true; m.sq = 0.3; p.vy = 12; p.vx = Math.max(p.vx * 0.6, 4) + 3; phase = 'fly'; p.spin = -8;
+        tone(300, 0.25, 'triangle', 0.12, 600);
+        say('Boing!', 800);
+      }
+      return true;
+    }
+    return false;
+  }
+
+  // ---------- seals ----------
+  function fillSeals() {
+    let side = seals.length ? seals[seals.length - 1].side : 1;
+    while (sealTop < camY + 60) {
+      sealTop += 5.5 + Math.random() * 3 + Math.min(3, sealTop / 80);
+      side = Math.random() < 0.75 ? -side : side;
+      seals.push({ side, y: sealTop, sq: 0 });
+    }
+  }
+
+  // ---------- simulation ----------
   function step(dt) {
     t += dt;
     if (swingT >= 0) {
@@ -90,76 +247,134 @@ export function mount(root, { difficulty = 0 } = {}) {
       if (swingT >= 0.07 && swingT - dt < 0.07 && phase === 'fall') hit();
       if (swingT > 0.35) swingT = -1;
     }
+    for (const f of puffs) { f.life -= dt; f.vy -= G * 0.6 * f.g * dt; f.x += f.vx * dt; f.y += f.vy * dt; f.r += dt * (f.g < 0 ? 0.6 : 0); }
+    puffs = puffs.filter((f) => f.life > 0);
+    p.soot = Math.max(0, p.soot - dt);
+    for (const m of mines) m.sq = Math.max(0, m.sq - dt);
+    for (const s of seals) s.sq = Math.max(0, s.sq - dt);
+
     if (phase === 'wait') {
-      // penguin waddles on the ledge, then hops off by itself
       p.rot = Math.sin(t * 8) * 0.12;
       if (t > 1.3) { phase = 'fall'; p.vx = 0.9; p.vy = 2.5; }
     } else if (phase === 'fall') {
-      p.vy -= G * mode.fall * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.rot += dt * 2;
+      p.vy -= G * FALL * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.rot += dt * 2;
       if (p.y <= 0.45) { p.y = 0.45; phase = 'miss'; t = 0; sfx.bad(); say('Mis!', 1000); }
     } else if (phase === 'fly' || phase === 'slide') {
-      p.vy -= G * dt; p.vx *= 1 - 0.015 * dt;
-      p.x += p.vx * dt; p.y += p.vy * dt; p.rot += p.spin * dt;
-      if (p.y <= 0.45) {
-        p.y = 0.45;
-        if (p.vy < -3) { p.vy = -p.vy * 0.42; p.vx *= 0.78; p.spin *= 0.6; tone(300, 0.08, 'triangle', 0.1); phase = 'fly'; }
-        else { p.vy = 0; phase = 'slide'; p.rot = -Math.PI / 2; }
-      }
+      if (phase === 'slide') { p.vy = 0; p.y = 0.45; } else p.vy -= G * dt;
+      p.vx *= 1 - 0.015 * dt;
+      p.x += p.vx * dt; p.y += p.vy * dt; if (phase === 'fly') p.rot += p.spin * dt;
+      if (mode === 'albatros' && !bird && phase === 'fly' && p.vy < 1.5 && p.y > 3) grabBird();
+      if (mode === 'mijnen') { fillMines(); if (p.y <= 0.6 && checkMines()) { /* launched again */ } }
+      if (phase === 'fly' && p.y <= 0.45) touchDown();
       if (phase === 'slide') {
         p.vx = Math.max(0, p.vx - 2.6 * dt);
-        if (p.vx === 0) { phase = 'done'; t = 0; land(); }
+        if (p.vx === 0) { phase = 'done'; t = 0; finish(Math.round(p.x)); }
       }
-      if (trail.length === 0 || Math.abs(trail[trail.length - 1][0] - p.x) > 0.6) { trail.push([p.x, p.y]); if (trail.length > 120) trail.shift(); }
-      distEl.textContent = Math.max(0, Math.round(p.x)) + ' m';
-    } else if (phase === 'miss' && t > 1.2) { endTry(0); }
-    else if (phase === 'done' && t > 1.4) { endTry(Math.round(p.x)); }
+      addTrail();
+    } else if (phase === 'bird') {
+      flapT += dt;
+      p.vy -= G * 0.55 * dt; p.vx += (11 - p.vx) * dt * 0.5;
+      p.x += p.vx * dt; p.y += p.vy * dt;
+      p.rot = Math.sin(t * 3) * 0.1;
+      stamBar.style.width = Math.round(stamina * 100) + '%';
+      stamBar.style.background = stamina > 0.5 ? '#2fb24a' : stamina > 0.25 ? '#f4a62a' : '#e63946';
+      if (p.y <= 0.9) { letGo('Te laag!'); p.y = 0.9; }
+      addTrail();
+    } else if (phase === 'stuck') {
+      stuckT += dt;
+      if (stuckT > 1.9) { phase = 'done'; finish(Math.round(p.x), true); }
+    } else if (phase === 'climb') {
+      p.vy -= G * dt;
+      p.vx += steer * 24 * dt; p.vx *= 1 - 1.6 * dt; p.vx = clamp(p.vx, -9, 9);
+      p.x += p.vx * dt; p.y += p.vy * dt; p.rot += p.spin * dt;
+      const lim = CANYON - 0.5;
+      if (Math.abs(p.x) > lim) { p.x = Math.sign(p.x) * lim; p.vx = -p.vx * 0.4; tone(260, 0.05, 'triangle', 0.06); }
+      fillSeals();
+      if (p.vy < 0) {
+        for (const s of seals) {
+          const hx = s.side * (CANYON - 1.3), hy = s.y + 0.35;
+          if (p.y > hy - 0.3 && Math.abs(p.x - hx) < 1.5 && p.y - hy < 0.9) {
+            p.vy = 13.6 + Math.min(3, bounces * 0.12); p.vx = -s.side * 1.2; p.spin = -6; s.sq = 0.25; bounces++;
+            tone(420 + Math.min(400, bounces * 20), 0.12, 'triangle', 0.12, 200);
+            break;
+          }
+        }
+      }
+      best = Math.max(best, p.y);
+      distEl.textContent = Math.max(0, Math.round(best)) + ' m';
+      if (p.y <= 0.45 || p.y < best - 30) {
+        p.y = Math.max(p.y, 0.45); phase = 'done'; t = 0;
+        finish(Math.round(best));
+      }
+    } else if (phase === 'miss' && t > 1.2) { phase = 'done'; finish(0); }
+
+    if (mode !== 'zeehond' && phase !== 'wait' && phase !== 'fall' && phase !== 'miss') distEl.textContent = Math.max(0, Math.round(p.x)) + ' m';
 
     // camera
-    const targetX = Math.max(0, p.x - 3);
-    camX += (targetX - camX) * Math.min(1, dt * 6);
-    const want = clamp(1 / Math.max(1, (p.y + 3) / 14), 0.45, 1);
-    zoom += (want - zoom) * Math.min(1, dt * 3);
+    if (mode === 'zeehond') {
+      const view = H / baseScale();
+      const target = Math.max(0, p.y - view * 0.5);
+      camY += (target - camY) * Math.min(1, dt * 5);
+    } else {
+      const targetX = Math.max(0, p.x - 3);
+      camX += (targetX - camX) * Math.min(1, dt * 6);
+      const want = clamp(1 / Math.max(1, (p.y + 3) / 14), 0.5, 1);
+      zoom += (want - zoom) * Math.min(1, dt * 3);
+      // when it climbs above the view, lift the camera so the penguin (and the bird) stay in sight
+      const liftTo = Math.max(0, p.y + (bird && bird.on ? 1.6 : 0) - (H * 0.6) / (baseScale() * zoom));
+      camY += (liftTo - camY) * Math.min(1, dt * 4);
+    }
+    if (bird && !bird.on) { bird.leave += dt; bird.x += 9 * dt; bird.y += 5 * dt; }
+  }
+  function addTrail() {
+    if (trail.length === 0 || Math.abs(trail[trail.length - 1][0] - p.x) > 0.6) { trail.push([p.x, p.y]); if (trail.length > 160) trail.shift(); }
   }
 
-  function land() {
-    const m = Math.round(p.x);
-    sfx.good();
-    say(m + ' meter!', 1300);
-  }
-
-  function endTry(m) {
-    tryNo++;
-    if (m > roundBest) { roundBest = m; rbEl.textContent = m; }
+  function finish(m, stuck) {
+    if (landed) return; landed = true;
+    const unit = MODES[mode].unit;
     const newRec = m > rec;
-    if (newRec) { rec = m; store.set(recKey, rec); recEl.textContent = rec; }
-    if (tryNo >= mode.tries) {
-      phase = 'end';
-      sfx.win();
+    if (newRec) { rec = m; store.set('pm-best-' + mode, m); recEl.textContent = m; }
+    if (!stuck && m > 0) sfx.good();
+    setTimeout(() => {
+      if (!mode || phase !== 'done') return;
+      if (newRec) sfx.win();
+      const title = m === 0 ? 'Mis!' : stuck ? 'Snavel in de sneeuw!' : newRec ? 'Nieuw record!' : 'Goed gedaan!';
+      const extra = mode === 'zeehond' ? ` Je stuiterde ${bounces}× op een zeehond.` : '';
       closeDlg = dialog(el, {
-        title: 'Ronde klaar!',
-        text: `Je verste mep: ${roundBest} meter.${roundBest >= rec && roundBest > 0 ? ' Nieuw record!' : ` Record: ${rec} m.`}`,
-        stars: roundBest >= 150 ? 3 : roundBest >= 80 ? 2 : roundBest > 0 ? 1 : 0,
-        color: '#1f6fb2',
-        buttons: [{ label: 'Nog een ronde', onClick: () => { closeDlg = null; newRound(); } }],
+        title,
+        text: `${m} ${unit}.${extra} ${newRec ? '' : `Record: ${rec} ${unit}.`}`,
+        stars: m <= 0 ? 0 : m >= (mode === 'zeehond' ? 120 : 200) ? 3 : m >= (mode === 'zeehond' ? 50 : 90) ? 2 : 1,
+        color: MODES[mode].color,
+        buttons: [
+          { label: 'Opnieuw', onClick: () => { closeDlg = null; newTry(); } },
+          { label: 'Menu', alt: true, onClick: () => { closeDlg = null; showMenu(); } },
+        ],
       });
-    } else newTry();
+    }, stuck ? 200 : 900);
   }
 
-  // drawing ------------------------------------------------------------
+  // ---------- drawing ----------
+  const baseScale = () => Math.min(H / 15, W / 11);
+
   function draw() {
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    const base = Math.min(H / 15, W / 11) * zoom;        // px per metre
-    const groundY = H * 0.78;
-    const sx = (x) => (x - camX) * base + W * 0.22;
-    const sy = (y) => groundY - y * base;
+    if (mode === 'zeehond') drawCanyon(); else drawField();
+  }
 
-    // sky
+  function sky() {
     const g = ctx.createLinearGradient(0, 0, 0, H);
     g.addColorStop(0, '#7cc4f5'); g.addColorStop(0.7, '#d8f0ff'); g.addColorStop(1, '#ffffff');
     ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
-    // sun
+  }
+
+  function drawField() {
+    const base = baseScale() * zoom;
+    const groundY = H * 0.78 + camY * base;
+    const sx = (x) => (x - camX) * base + W * 0.22;
+    const sy = (y) => groundY - y * base;
+    sky();
     ctx.fillStyle = '#fff6c2'; ctx.beginPath(); ctx.arc(W * 0.85, H * 0.12, 34, 0, TAU); ctx.fill();
-    // far mountains (parallax)
     ctx.fillStyle = '#b7d8f0';
     const off1 = -(camX * base * 0.15) % 360;
     for (let x = off1 - 360; x < W + 360; x += 360) {
@@ -167,41 +382,167 @@ export function mount(root, { difficulty = 0 } = {}) {
     }
     ctx.fillStyle = '#e9f5ff';
     const off2 = -(camX * base * 0.4) % 260;
-    for (let x = off2 - 260; x < W + 260; x += 260) {
-      ctx.beginPath(); ctx.ellipse(x + 130, groundY + 10, 170, 60, 0, Math.PI, TAU); ctx.fill();
-    }
-    // ground
+    for (let x = off2 - 260; x < W + 260; x += 260) { ctx.beginPath(); ctx.ellipse(x + 130, groundY + 10, 170, 60, 0, Math.PI, TAU); ctx.fill(); }
     ctx.fillStyle = '#ffffff'; ctx.fillRect(0, groundY, W, H - groundY);
     ctx.fillStyle = '#dcefff'; ctx.fillRect(0, groundY, W, 6);
-    // distance flags every 10 m
-    ctx.font = '900 13px Nunito, sans-serif'; ctx.textAlign = 'center';
-    const first = Math.max(10, Math.floor(camX / 10) * 10);
-    for (let m = first; sx(m) < W + 40; m += 10) {
+    // distance meter: little flags every 10 m, wooden signs every 50 m
+    ctx.textAlign = 'center';
+    const first = Math.max(10, Math.floor((camX - 6) / 10) * 10);
+    for (let m = first; sx(m) < W + 60; m += 10) {
       const x = sx(m);
-      ctx.strokeStyle = '#8aa7bf'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x, groundY); ctx.lineTo(x, groundY - 26); ctx.stroke();
-      ctx.fillStyle = m % 50 === 0 ? '#ff5d5d' : '#4a90d9'; ctx.beginPath(); ctx.moveTo(x, groundY - 26); ctx.lineTo(x + 16, groundY - 21); ctx.lineTo(x, groundY - 16); ctx.fill();
-      ctx.fillStyle = '#123a63'; ctx.fillText(m + ' m', x, groundY + 22);
+      if (m % 50 === 0) {
+        ctx.fillStyle = '#7a4a22'; ctx.fillRect(x - 3, groundY - 46, 6, 46);
+        ctx.fillStyle = '#b77a3d'; ctx.strokeStyle = '#6b3a14'; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x - 30, groundY - 68, 60, 28, 6) : ctx.rect(x - 30, groundY - 68, 60, 28); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#fff'; ctx.font = '900 15px Nunito, sans-serif'; ctx.fillText(m + ' m', x, groundY - 49);
+      } else {
+        ctx.strokeStyle = '#8aa7bf'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x, groundY); ctx.lineTo(x, groundY - 26); ctx.stroke();
+        ctx.fillStyle = '#4a90d9'; ctx.beginPath(); ctx.moveTo(x, groundY - 26); ctx.lineTo(x + 16, groundY - 21); ctx.lineTo(x, groundY - 16); ctx.fill();
+        ctx.fillStyle = '#123a63'; ctx.font = '900 13px Nunito, sans-serif'; ctx.fillText(m + ' m', x, groundY + 22);
+      }
     }
-    // record flag
     if (rec > 0 && sx(rec) > -20 && sx(rec) < W + 20) {
       const x = sx(rec);
       ctx.strokeStyle = '#e0a800'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(x, groundY); ctx.lineTo(x, groundY - 44); ctx.stroke();
       ctx.fillStyle = '#ffcc00'; ctx.fillRect(x, groundY - 44, 26, 16);
       ctx.fillStyle = '#123a63'; ctx.font = '900 11px Nunito, sans-serif'; ctx.fillText('★', x + 13, groundY - 32);
     }
-    // ledge + bear
+    if (mode === 'mijnen') for (const m of mines) { const x = sx(m.x); if (x > -40 && x < W + 40) drawMine(m, x, groundY, base); }
     drawLedge(sx(-2.4), sy(0), sy(8.75), base);
     drawBear(sx(-0.9), groundY, base);
-    // trail
     ctx.fillStyle = 'rgba(18,58,99,.18)';
     for (const [x, y] of trail) { ctx.beginPath(); ctx.arc(sx(x), sy(y), Math.max(1.5, base * 0.06), 0, TAU); ctx.fill(); }
-    // penguin
-    drawPenguin(sx(p.x), sy(p.y), base * 0.45, p.rot);
-    // off-screen height marker
-    if (sy(p.y) < 0) {
-      ctx.fillStyle = '#123a63'; ctx.font = '900 14px Nunito, sans-serif';
-      ctx.fillText('▲ ' + Math.round(p.y) + ' m hoog', sx(p.x), 22);
+    if (bird) drawBird(sx(bird.on ? p.x : bird.x), sy(bird.on ? p.y + 1.1 : bird.y), base);
+    if (phase === 'stuck') drawStuck(sx(p.x), groundY, base * 0.45);
+    else drawPenguin(sx(p.x), sy(p.y), base * 0.45, p.rot);
+    drawPuffs(sx, sy, base);
+    if (sy(p.y) < 30) {
+      ctx.fillStyle = '#123a63'; ctx.font = '900 14px Nunito, sans-serif'; ctx.textAlign = 'center';
+      ctx.fillText('▲ ' + Math.round(p.y) + ' m hoog', clamp(sx(p.x), 60, W - 60), 22);
     }
+  }
+
+  function drawCanyon() {
+    const base = baseScale();
+    const floorY = H * 0.86;
+    const sx = (x) => W / 2 + x * base;
+    const sy = (y) => floorY - (y - camY) * base;
+    sky();
+    // ice walls
+    const wl = sx(-CANYON), wr = sx(CANYON);
+    const ice = ctx.createLinearGradient(0, 0, W, 0);
+    ice.addColorStop(0, '#5f9cc9'); ice.addColorStop(1, '#a9d4f0');
+    ctx.fillStyle = '#8fc0e2'; ctx.fillRect(0, 0, wl, H); ctx.fillRect(wr, 0, W - wr, H);
+    ctx.fillStyle = 'rgba(255,255,255,.35)';
+    for (let k = Math.floor(camY / 4) - 1; k < camY / 4 + H / base / 4 + 2; k++) {
+      const y = sy(k * 4);
+      ctx.beginPath(); ctx.moveTo(wl, y); ctx.lineTo(wl - 18 - (k % 3) * 10, y + 20); ctx.lineTo(wl, y + 34); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(wr, y + 12); ctx.lineTo(wr + 14 + (k % 2) * 12, y + 28); ctx.lineTo(wr, y + 44); ctx.fill();
+    }
+    ctx.strokeStyle = '#4f86b0'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(wl, 0); ctx.lineTo(wl, H); ctx.moveTo(wr, 0); ctx.lineTo(wr, H); ctx.stroke();
+    // height signs every 10 m on the left wall
+    ctx.textAlign = 'center';
+    for (let m = Math.max(10, Math.floor(camY / 10) * 10); sy(m) > -30; m += 10) {
+      const y = sy(m);
+      ctx.fillStyle = m % 50 === 0 ? '#b77a3d' : 'rgba(255,255,255,.85)';
+      ctx.fillRect(wl - 58, y - 12, 52, 24);
+      ctx.fillStyle = m % 50 === 0 ? '#fff' : '#123a63'; ctx.font = '900 13px Nunito, sans-serif';
+      ctx.fillText(m + ' m', wl - 32, y + 5);
+      ctx.strokeStyle = 'rgba(18,58,99,.25)'; ctx.lineWidth = 1; ctx.setLineDash([4, 6]);
+      ctx.beginPath(); ctx.moveTo(wl, y); ctx.lineTo(wr, y); ctx.stroke(); ctx.setLineDash([]);
+    }
+    if (rec > 0 && sy(rec) > 0 && sy(rec) < H) {
+      ctx.strokeStyle = '#e0a800'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(wl, sy(rec)); ctx.lineTo(wr, sy(rec)); ctx.stroke();
+      ctx.fillStyle = '#e0a800'; ctx.font = '900 13px Nunito, sans-serif'; ctx.fillText('★ record', wr - 40, sy(rec) - 6);
+    }
+    // floor
+    ctx.fillStyle = '#ffffff'; ctx.fillRect(wl, sy(0), wr - wl, H);
+    for (const s of seals) { const y = sy(s.y); if (y > -60 && y < H + 60) drawSeal(sx(s.side * CANYON), y, s, base); }
+    drawLedge(sx(-2.4), sy(0), sy(8.75), base);
+    drawBear(sx(-0.9), sy(0), base);
+    ctx.fillStyle = 'rgba(18,58,99,.18)';
+    for (const [x, y] of trail) { ctx.beginPath(); ctx.arc(sx(x), sy(y), 2, 0, TAU); ctx.fill(); }
+    drawPenguin(sx(p.x), sy(p.y), base * 0.45, p.rot);
+  }
+
+  function drawPuffs(sx, sy, base) {
+    for (const f of puffs) {
+      ctx.globalAlpha = clamp(f.life, 0, 1) * (f.col === '#ffffff' ? 1 : 0.85);
+      ctx.fillStyle = f.col; ctx.strokeStyle = 'rgba(18,58,99,.25)'; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.arc(sx(f.x), sy(f.y), f.r * base, 0, TAU); ctx.fill(); if (f.col === '#ffffff') ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  // the penguin upside down, beak buried: only the tail and wiggling feet stick out
+  function drawStuck(x, gy, r) {
+    const wob = Math.sin(stuckT * 16) * 0.16 * Math.max(0, 1 - stuckT / 1.6);
+    const sink = Math.min(1, stuckT / 0.12);
+    ctx.save(); ctx.translate(x, gy - r * 0.15 * sink); ctx.rotate(Math.PI + wob);
+    drawPenguinBody(r);
+    ctx.restore();
+    // snow covers the head
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(x - r * 1.6, gy + 2, r * 3.2, r * 2.2);
+    ctx.beginPath(); ctx.ellipse(x, gy + 3, r * 1.3, r * 0.32, 0, Math.PI, TAU); ctx.fill();
+    ctx.strokeStyle = '#cfe4f5'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.ellipse(x, gy + 3, r * 1.3, r * 0.32, 0, Math.PI * 1.05, Math.PI * 1.95); ctx.stroke();
+    // little stars of dizziness
+    if (stuckT > 0.3) {
+      ctx.fillStyle = '#ffcc00'; ctx.font = `${Math.round(r * 0.7)}px sans-serif`; ctx.textAlign = 'center';
+      for (let k = 0; k < 3; k++) { const a = stuckT * 3 + (k * TAU) / 3; ctx.fillText('★', x + Math.cos(a) * r * 1.2, gy - r * 2.3 + Math.sin(a) * r * 0.3); }
+    }
+  }
+
+  function drawMine(m, x, gy, s) {
+    if (m.kind === 'veer') {
+      const h = s * (0.55 - m.sq * 1.2);
+      ctx.strokeStyle = '#7d8a96'; ctx.lineWidth = Math.max(2, s * 0.07);
+      ctx.beginPath();
+      for (let k = 0; k <= 6; k++) ctx.lineTo(x + (k % 2 ? s * 0.25 : -s * 0.25), gy - (h * k) / 6);
+      ctx.stroke();
+      ctx.fillStyle = '#2fb24a'; ctx.fillRect(x - s * 0.45, gy - h - s * 0.12, s * 0.9, s * 0.14);
+      return;
+    }
+    if (m.used) { ctx.fillStyle = '#4a4a4a'; ctx.beginPath(); ctx.ellipse(x, gy + 2, s * 0.7, s * 0.16, 0, 0, TAU); ctx.fill(); return; }
+    ctx.fillStyle = '#d62828'; ctx.beginPath(); ctx.ellipse(x, gy, s * 0.5, s * 0.32, 0, Math.PI, TAU); ctx.fill();
+    ctx.fillStyle = '#ffd23f'; ctx.fillRect(x - s * 0.42, gy - s * 0.12, s * 0.84, s * 0.07);
+    ctx.fillStyle = Math.sin(t * 8 + m.x) > 0 ? '#ffef5a' : '#8a1010';
+    ctx.beginPath(); ctx.arc(x, gy - s * 0.34, s * 0.08, 0, TAU); ctx.fill();
+  }
+
+  function drawSeal(wx, y, s, base) {
+    const side = s.side, sq = s.sq > 0 ? 0.75 : 1;
+    ctx.save(); ctx.translate(wx, y); ctx.scale(-side, sq);
+    // body comes out of the wall towards the middle (+x after the flip)
+    ctx.fillStyle = '#7b8794'; ctx.strokeStyle = '#4c5661'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.ellipse(base * 0.55, 0, base * 0.85, base * 0.42, 0, 0, TAU); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.ellipse(base * 1.35, -base * 0.18, base * 0.42, base * 0.36, 0, 0, TAU); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#1b1b1b';
+    ctx.beginPath(); ctx.arc(base * 1.42, -base * 0.3, base * 0.07, 0, TAU); ctx.arc(base * 1.7, -base * 0.15, base * 0.07, 0, TAU); ctx.fill();
+    ctx.strokeStyle = '#1b1b1b'; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(base * 1.6, -base * 0.05); ctx.lineTo(base * 1.95, -base * 0.12); ctx.moveTo(base * 1.6, -base * 0.02); ctx.lineTo(base * 1.95, base * 0.04); ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawBird(x, y, s) {
+    const fl = bird.on ? Math.cos(Math.min(1, flapT / 0.35) * Math.PI) : Math.sin(t * 14);
+    ctx.save(); ctx.translate(x, y);
+    ctx.fillStyle = '#ffffff'; ctx.strokeStyle = '#9aa8b5'; ctx.lineWidth = 2;
+    // wings
+    for (const sgn of [-1, 1]) {
+      ctx.save(); ctx.scale(sgn, 1); ctx.rotate(-0.5 * fl);
+      ctx.beginPath(); ctx.moveTo(0, 0); ctx.quadraticCurveTo(s * 1.0, -s * 0.5, s * 2.2, -s * 0.15); ctx.lineTo(s * 2.0, s * 0.05); ctx.quadraticCurveTo(s * 1.0, s * 0.05, 0, s * 0.2); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#2a2f3a'; ctx.beginPath(); ctx.moveTo(s * 1.7, -s * 0.2); ctx.lineTo(s * 2.2, -s * 0.15); ctx.lineTo(s * 2.0, s * 0.05); ctx.lineTo(s * 1.65, 0); ctx.fill();
+      ctx.restore(); ctx.fillStyle = '#ffffff';
+    }
+    ctx.beginPath(); ctx.ellipse(0, 0, s * 0.6, s * 0.28, 0, 0, TAU); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.arc(s * 0.6, -s * 0.1, s * 0.2, 0, TAU); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#f2b134'; ctx.beginPath(); ctx.moveTo(s * 0.75, -s * 0.12); ctx.lineTo(s * 1.15, -s * 0.02); ctx.lineTo(s * 0.75, 0); ctx.fill();
+    ctx.fillStyle = '#1b1b1b'; ctx.beginPath(); ctx.arc(s * 0.65, -s * 0.15, s * 0.04, 0, TAU); ctx.fill();
+    if (bird.on) { ctx.strokeStyle = '#f2b134'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(-s * 0.1, s * 0.2); ctx.lineTo(-s * 0.1, s * 0.75); ctx.moveTo(s * 0.15, s * 0.2); ctx.lineTo(s * 0.15, s * 0.75); ctx.stroke(); }
+    ctx.restore();
   }
 
   function drawLedge(x, yBottom, yTop, s) {
@@ -251,6 +592,11 @@ export function mount(root, { difficulty = 0 } = {}) {
 
   function drawPenguin(x, y, r, rot) {
     ctx.save(); ctx.translate(x, y); ctx.rotate(rot);
+    drawPenguinBody(r);
+    ctx.restore();
+  }
+  function drawPenguinBody(r) {
+    const scared = p.soot > 0;
     ctx.fillStyle = '#ff9a1f';
     ctx.beginPath(); ctx.ellipse(-r * 0.35, r * 0.95, r * 0.3, r * 0.14, 0, 0, TAU); ctx.ellipse(r * 0.35, r * 0.95, r * 0.3, r * 0.14, 0, 0, TAU); ctx.fill();
     ctx.fillStyle = '#1f2533';
@@ -265,19 +611,34 @@ export function mount(root, { difficulty = 0 } = {}) {
     ctx.beginPath(); ctx.moveTo(-r * 0.15, -r * 0.25); ctx.lineTo(r * 0.15, -r * 0.25); ctx.lineTo(0, -r * 0.02); ctx.fill();
     ctx.fillStyle = '#ff8fa3'; ctx.globalAlpha = 0.6;
     ctx.beginPath(); ctx.arc(-r * 0.42, -r * 0.2, r * 0.1, 0, TAU); ctx.arc(r * 0.42, -r * 0.2, r * 0.1, 0, TAU); ctx.fill();
-    ctx.restore();
+    ctx.globalAlpha = 1;
+    if (scared) {
+      // sooty and startled after a mine: smudges and wide eyes
+      ctx.globalAlpha = Math.min(1, p.soot) * 0.75; ctx.fillStyle = '#3b3b3b';
+      ctx.beginPath(); ctx.arc(-r * 0.2, r * 0.3, r * 0.25, 0, TAU); ctx.arc(r * 0.25, r * 0.55, r * 0.2, 0, TAU); ctx.arc(r * 0.1, -r * 0.1, r * 0.12, 0, TAU); ctx.fill();
+      ctx.globalAlpha = 1; ctx.fillStyle = '#ffffff';
+      ctx.beginPath(); ctx.arc(-r * 0.25, -r * 0.48, r * 0.27, 0, TAU); ctx.arc(r * 0.25, -r * 0.48, r * 0.27, 0, TAU); ctx.fill();
+      ctx.fillStyle = '#1b1b1b';
+      ctx.beginPath(); ctx.arc(-r * 0.25, -r * 0.48, r * 0.07, 0, TAU); ctx.arc(r * 0.25, -r * 0.48, r * 0.07, 0, TAU); ctx.fill();
+    }
   }
 
   function frame(now) {
     raf = requestAnimationFrame(frame);
     const dt = Math.min(0.033, (now - (last || now)) / 1000); last = now;
-    if (phase !== 'end') step(dt);
-    el.dataset.state = phase + ':' + p.y.toFixed(2);
-    if (tipEl && tryNo > 0) tipEl.style.opacity = '0';
-    draw();
+    if (mode && phase !== 'done') step(dt);
+    else if (mode) { for (const f of puffs) f.life -= dt; puffs = puffs.filter((f) => f.life > 0); }
+    if (p) el.dataset.state = (mode || 'menu') + ':' + phase + ':' + p.y.toFixed(2) + ':' + p.x.toFixed(1) + ':' + (seals && seals.filter((q) => q.y < p.y - 0.5).map((q) => q.side).pop() || 0);
+    if (mode) draw();
   }
 
-  newRound();
+  p = { x: -1.6, y: 9.2, vx: 0, vy: 0, rot: 0, spin: 0, soot: 0 };
+  showMenu();
   raf = requestAnimationFrame(frame);
-  return { destroy() { cancelAnimationFrame(raf); clearTimeout(msgTimer); stopFit(); closeDlg && closeDlg(); el.remove(); } };
+  return {
+    destroy() {
+      cancelAnimationFrame(raf); clearTimeout(msgTimer); stopFit(); closeDlg && closeDlg();
+      window.removeEventListener('keydown', onKey); window.removeEventListener('keyup', onKey); el.remove();
+    },
+  };
 }
