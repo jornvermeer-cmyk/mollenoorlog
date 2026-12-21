@@ -145,6 +145,26 @@ function TossArt() {
   );
 }
 
+function WallArt() {
+  return (
+    <svg viewBox="0 0 160 120" className="h-full w-full">
+      <rect y="100" width="160" height="20" fill="#9a6235" /><rect y="98" width="160" height="3" fill="#7ec848" />
+      <rect x="10" y="40" width="22" height="58" fill="#a8a29a" /><rect x="32" y="58" width="22" height="40" fill="#a8a29a" /><rect x="54" y="74" width="22" height="24" fill="#a8a29a" />
+      <g stroke="#1d2340" strokeWidth="2.5" strokeLinecap="round">
+        <path d="M21 40 v-10 M21 40 l-3 0 M21 30 a2 2 0 0 0 0 0" /><circle cx="21" cy="26" r="3.5" fill="#1d2340" />
+        <path d="M43 58 v-10" /><circle cx="43" cy="44" r="3.5" fill="#1d2340" />
+        <path d="M65 74 v-10" /><circle cx="65" cy="60" r="3.5" fill="#1d2340" />
+      </g>
+      <g stroke="#3a3a3a" strokeWidth="2.5" strokeLinecap="round">
+        <path d="M110 98 l3 -8 l3 8 M113 90 v-9" /><circle cx="113" cy="77" r="3.5" fill="#3a3a3a" />
+        <path d="M130 98 l3 -8 l3 8 M133 90 v-9" /><circle cx="133" cy="77" r="3.5" fill="#3a3a3a" />
+        <path d="M148 98 l3 -12 l3 12 M151 86 v-13" stroke="#8b2d2d" strokeWidth="3.5" /><circle cx="151" cy="67" r="5" fill="#8b2d2d" />
+      </g>
+      <path d="M28 30 Q60 20 104 74" stroke="#5a3a1a" strokeWidth="1.5" strokeDasharray="3 4" fill="none" />
+    </svg>
+  );
+}
+
 const GAMES = [
   { to: "/torenval", name: "Torenval", text: "Draai de toren en laat de bal door de gaten zakken. Pas op voor rood!", bg: "from-[#6fc3ff] to-[#2f6fd0]", Art: TowerArt },
   { to: "/pinguinmep", name: "Pinguïnmep", text: "Tik precies op tijd en de ijsbeer mept de pinguïn heel ver weg!", bg: "from-[#9ed8ff] to-[#1f6fb2]", Art: PenguinArt },
@@ -152,6 +172,7 @@ const GAMES = [
   { to: "/fruitstapel", name: "Fruitstapel", text: "Twee dezelfde fruitjes worden groter. Van bes tot watermeloen!", bg: "from-[#ffd27a] to-[#e0782a]", Art: FruitArt },
   { to: "/dierdoku", name: "Dierdoku", text: "Sudoku met dieren. Elk dier één keer per rij, kolom en blok.", bg: "from-[#8ee6c4] to-[#13876a]", Art: DokuArt },
   { to: "/kleurkaart", name: "Kleurkaart", text: "Leg dezelfde kleur of hetzelfde teken. Wie het eerst geen kaarten meer heeft wint.", bg: "from-[#45c486] to-[#14724a]", Art: CardsArt },
+  { to: "/muurwacht", name: "Muurwacht", text: "Boogschutters op drie muren houden de vijand tegen. Verdien munten en koop meer schutters en betere pijlen!", bg: "from-[#d9b98a] to-[#6b4a2b]", Art: WallArt },
   { to: "/goudhaak", name: "Goudhaak", text: "Laat de haak zakken en vis goud en diamanten op. Haal het doel voor de tijd op is!", bg: "from-[#f0b04a] to-[#8a5228]", Art: MinerArt },
   { to: "/knikkerkikker", name: "Knikkerkikker", text: "Schiet knikkers in de rij. Drie dezelfde verdwijnen, voor ze in het gat rollen!", bg: "from-[#6fd08a] to-[#1b5430]", Art: MarbleArt },
   { to: "/boogschieter", name: "Boogschieter", text: "Trek je boog naar achteren en schiet. Tegen de computer of met z'n tweeën.", bg: "from-[#9fdcff] to-[#1f6fb2]", Art: BowArt },
