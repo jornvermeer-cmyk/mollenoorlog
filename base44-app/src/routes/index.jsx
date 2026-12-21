@@ -165,6 +165,45 @@ function WallArt() {
   );
 }
 
+function HeadsArt() {
+  return (
+    <svg viewBox="0 0 160 120" className="h-full w-full">
+      <rect y="94" width="160" height="26" fill="#3fa34d" /><path d="M0 94 h160" stroke="#fff" strokeWidth="2" />
+      <path d="M4 94 V40 h16" stroke="#fff" strokeWidth="3" fill="none" /><path d="M156 94 V40 h-16" stroke="#fff" strokeWidth="3" fill="none" />
+      <circle cx="52" cy="66" r="18" fill="#ffd9b3" /><path d="M34 62 a18 18 0 0 1 36 0z" fill="#ff8a00" /><circle cx="60" cy="66" r="2.5" fill="#10203a" />
+      <path d="M44 90 h16 l2 6 h-20z" fill="#ff8a00" />
+      <circle cx="112" cy="66" r="18" fill="#c68b59" /><path d="M94 62 a18 18 0 0 1 36 0z" fill="#ffd400" /><rect x="94" y="56" width="36" height="5" fill="#2f9e44" /><circle cx="104" cy="66" r="2.5" fill="#10203a" />
+      <path d="M100 90 h16 l2 6 h-20z" fill="#2f9e44" />
+      <circle cx="82" cy="30" r="9" fill="#fff" stroke="#10203a" strokeWidth="2" /><path d="M78 26 l4 3 l4 -3 l-1 5 h-6z" fill="#10203a" />
+    </svg>
+  );
+}
+function MotoArt() {
+  return (
+    <svg viewBox="0 0 160 120" className="h-full w-full">
+      <path d="M0 120 V96 H60 L112 66 V120z" fill="#b5834c" /><path d="M0 96 H60 L112 66" stroke="#4cae4f" strokeWidth="4" fill="none" />
+      <g transform="translate(96 40) rotate(-22)">
+        <circle cx="-26" cy="12" r="11" fill="none" stroke="#1d2340" strokeWidth="5" /><circle cx="24" cy="12" r="11" fill="none" stroke="#1d2340" strokeWidth="5" />
+        <path d="M-26 12 L-6 0 H14 L24 12" stroke="#e63946" strokeWidth="5" fill="none" strokeLinejoin="round" /><path d="M-8 -2 h18 l-4 -6 h-12z" fill="#e63946" />
+        <path d="M-2 -6 L4 -24 L14 -10" stroke="#2f7cf6" strokeWidth="5" fill="none" strokeLinecap="round" />
+        <circle cx="6" cy="-30" r="8" fill="#ffd400" /><rect x="8" y="-32" width="7" height="4" rx="2" fill="#10203a" />
+      </g>
+      <path d="M128 20 l6 -10 l6 10z" fill="#2fb24a" /><path d="M128 20 v30" stroke="#555" strokeWidth="2" />
+    </svg>
+  );
+}
+function PinballArt() {
+  return (
+    <svg viewBox="0 0 160 120" className="h-full w-full">
+      <rect x="38" y="4" width="84" height="116" rx="38" fill="#2a1a5e" stroke="#7fd8ff" strokeWidth="4" />
+      <circle cx="64" cy="38" r="10" fill="#ff8a3d" /><circle cx="96" cy="38" r="10" fill="#4cc9f0" /><circle cx="80" cy="60" r="10" fill="#b5179e" />
+      <path d="M50 92 L66 104" stroke="#fff" strokeWidth="7" strokeLinecap="round" /><path d="M110 92 L94 104" stroke="#fff" strokeWidth="7" strokeLinecap="round" />
+      <circle cx="84" cy="84" r="6" fill="#dfe6ee" stroke="#8090a0" strokeWidth="1.5" />
+      <path d="M58 22 h44" stroke="#ffd400" strokeWidth="3" strokeDasharray="4 6" />
+    </svg>
+  );
+}
+
 const GAMES = [
   { to: "/torenval", name: "Torenval", text: "Draai de toren en laat de bal door de gaten zakken. Pas op voor rood!", bg: "from-[#6fc3ff] to-[#2f6fd0]", Art: TowerArt },
   { to: "/pinguinmep", name: "Pinguïnmep", text: "Vier spellen: klassiek, met een albatros, stuiteren op zeehonden of door een mijnenveld!", bg: "from-[#9ed8ff] to-[#1f6fb2]", Art: PenguinArt },
@@ -178,6 +217,9 @@ const GAMES = [
   { to: "/boogschieter", name: "Boogschieter", text: "Trek je boog naar achteren en schiet. Tegen de computer of met z'n tweeën.", bg: "from-[#9fdcff] to-[#1f6fb2]", Art: BowArt },
   { to: "/sleelijn", name: "Sleelijn", text: "Teken een baan met je vinger en kijk hoe het sleetje naar beneden racet.", bg: "from-[#c2c9ff] to-[#3b4a8f]", Art: SledArt },
   { to: "/propgooien", name: "Propgooien", text: "Gooi het propje in de prullenbak. Pas op voor de wind van de ventilator!", bg: "from-[#f6d9a8] to-[#b07a45]", Art: TossArt },
+  { to: "/koppenvoetbal", name: "Koppenvoetbal", text: "Voetbal met grote hoofden: koppen, schoppen en power-ups. Tegen de computer of met z'n tweeën.", bg: "from-[#8fe08a] to-[#2b8a3e]", Art: HeadsArt },
+  { to: "/crossmotor", name: "Crossmotor", text: "Rij over schansen, ravijnen en wipwaps. Maak flips voor tijdbonus, maar land niet op je helm!", bg: "from-[#ffd08a] to-[#b5834c]", Art: MotoArt },
+  { to: "/flipperkast", name: "Flipperkast", text: "Drie flipperkasten: ruimte, piraten en circus. Raak de bumpers en haal een record!", bg: "from-[#a68bff] to-[#2a1a5e]", Art: PinballArt },
   { to: "/mollenoorlog", name: "Mollenoorlog", text: "Mollen met wapens op een eiland. Tegen de computer of online.", bg: "from-[#8fd0ee] to-[#2f80c4]", Art: () => <Mole className="h-full w-full drop-shadow-lg" color="#e63946" />, online: true },
 ];
 

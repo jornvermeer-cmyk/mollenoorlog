@@ -64,6 +64,22 @@ export function tone(freq = 440, dur = 0.12, type = 'sine', vol = 0.15, slide = 
     o.connect(g).connect(ac.destination); o.start(t); o.stop(t + dur);
   } catch { /* ignore */ }
 }
+// A running engine hum for vehicle games: call set(pitch, volume) every frame and stop() when done.
+export function engineSound() {
+  wakeAudio();
+  if (!ac) return { set() {}, stop() {} };
+  const o = ac.createOscillator(), f = ac.createBiquadFilter(), g = ac.createGain();
+  o.type = 'sawtooth'; f.type = 'lowpass'; f.frequency.value = 900; g.gain.value = 0;
+  o.connect(f).connect(g).connect(ac.destination); o.start();
+  return {
+    set(freq, vol) {
+      const t = ac.currentTime, v = store.get('muted', false) ? 0 : vol;
+      o.frequency.setTargetAtTime(freq, t, 0.05); g.gain.setTargetAtTime(v, t, 0.05);
+    },
+    stop() { try { g.gain.setTargetAtTime(0, ac.currentTime, 0.03); o.stop(ac.currentTime + 0.2); } catch { /* already stopped */ } },
+  };
+}
+
 export const sfx = {
   tap: () => tone(520, 0.06, 'triangle', 0.12),
   good: () => { tone(660, 0.1, 'triangle', 0.15); setTimeout(() => tone(880, 0.14, 'triangle', 0.15), 80); },
