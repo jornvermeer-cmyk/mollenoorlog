@@ -88,6 +88,63 @@ function PenguinArt() {
   );
 }
 
+function MinerArt() {
+  return (
+    <svg viewBox="0 0 160 120" className="h-full w-full">
+      <rect y="30" width="160" height="90" fill="#8a5228" /><rect y="28" width="160" height="4" fill="#7ec848" />
+      <rect x="66" y="16" width="28" height="10" fill="#6b4a2b" /><circle cx="80" cy="12" r="8" fill="#5d4a43" /><path d="M72 9 a8 6 0 0 1 16 0z" fill="#ffbe0b" />
+      <path d="M80 26 L104 78" stroke="#2b1a0e" strokeWidth="2" /><path d="M104 78 q-6 4 -4 9 M104 78 q6 3 6 9" stroke="#4b5563" strokeWidth="3" fill="none" />
+      <path d="M30 70 l10 -8 l12 4 l2 12 l-12 6 l-12 -4z" fill="#ffd23f" stroke="#c98a00" strokeWidth="2" />
+      <path d="M118 96 l6 -6 l8 2 l2 8 l-8 4z" fill="#ffd23f" stroke="#c98a00" strokeWidth="2" />
+      <path d="M50 100 l8 -6 l10 3 l-2 9 l-12 2z" fill="#8d8a85" /><path d="M130 52 l5 -5 l5 5 l-5 8z" fill="#7ff3ff" stroke="#fff" />
+    </svg>
+  );
+}
+function MarbleArt() {
+  const cols = ["#ff4d4d", "#ffd23f", "#3ccf4e", "#2f8cff", "#ff4d4d", "#ff4d4d", "#2f8cff", "#ffd23f", "#3ccf4e"];
+  return (
+    <svg viewBox="0 0 160 120" className="h-full w-full">
+      <path d="M20 20 C140 0 160 100 80 104 C20 106 30 50 80 52" stroke="#d8b07a" strokeWidth="16" fill="none" strokeLinecap="round" />
+      {cols.map((c, i) => { const t = i / 9; const x = 20 + 120 * t + Math.sin(t * 3) * 10; const y = 18 + t * 30 + Math.sin(t * 6) * 4; return <circle key={i} cx={x} cy={y} r="7" fill={c} />; })}
+      <ellipse cx="80" cy="72" rx="16" ry="14" fill="#5cc25a" /><circle cx="73" cy="62" r="5" fill="#fff" /><circle cx="87" cy="62" r="5" fill="#fff" /><circle cx="73" cy="62" r="2.5" fill="#111" /><circle cx="87" cy="62" r="2.5" fill="#111" /><circle cx="80" cy="80" r="5" fill="#2f8cff" />
+    </svg>
+  );
+}
+function BowArt() {
+  return (
+    <svg viewBox="0 0 160 120" className="h-full w-full">
+      <path d="M0 120 L0 92 Q30 70 50 92 T110 90 T160 84 L160 120z" fill="#7ec848" />
+      <g stroke="#10203a" strokeWidth="2.5" strokeLinecap="round"><path d="M30 82 l-4 8 M30 82 l4 8" /><path d="M130 78 l-4 8 M130 78 l4 8" /></g>
+      <rect x="25" y="66" width="10" height="16" rx="3" fill="#e63946" /><circle cx="30" cy="60" r="6" fill="#ffd9b3" /><path d="M23 57 h14 l-7 -9z" fill="#e63946" />
+      <rect x="125" y="62" width="10" height="16" rx="3" fill="#2f7cf6" /><circle cx="130" cy="56" r="6" fill="#ffd9b3" /><path d="M123 53 h14 l-7 -9z" fill="#2f7cf6" />
+      <path d="M40 62 a10 10 0 0 1 0 16" stroke="#8a5a2b" strokeWidth="3" fill="none" />
+      <path d="M50 58 Q80 20 112 52" stroke="#10203a" strokeWidth="2" strokeDasharray="3 5" fill="none" /><path d="M106 46 l8 8 M110 50 l6 -2" stroke="#6b3a14" strokeWidth="2.5" />
+    </svg>
+  );
+}
+function SledArt() {
+  return (
+    <svg viewBox="0 0 160 120" className="h-full w-full">
+      <rect width="160" height="120" fill="#fdfcf7" rx="12" />
+      <path d="M10 30 C50 40 60 90 100 86 S140 70 156 96" stroke="#1d2340" strokeWidth="4" fill="none" strokeLinecap="round" />
+      <path d="M100 86 Q120 84 130 76" stroke="#e63946" strokeWidth="4" fill="none" strokeLinecap="round" />
+      <g transform="translate(58 66) rotate(40)"><rect x="-12" y="4" width="22" height="4" fill="#c98a4b" /><ellipse cx="-3" cy="-4" rx="6" ry="7" fill="#2f7cf6" /><circle cx="-2" cy="-15" r="5" fill="#ffd9b3" /><path d="M-8 -17 a6 6 0 0 1 12 0z" fill="#e63946" /></g>
+      <path d="M118 30 l14 -14" stroke="#1d2340" strokeWidth="4" strokeLinecap="round" /><path d="M114 34 l4 -4 l6 6 l-4 4z" fill="#ffc81f" />
+    </svg>
+  );
+}
+function TossArt() {
+  return (
+    <svg viewBox="0 0 160 120" className="h-full w-full">
+      <path d="M58 56 h44 l-6 46 h-32z" fill="#5b8def" /><ellipse cx="80" cy="56" rx="22" ry="6" fill="#2c4f9e" />
+      <path d="M30 100 Q60 0 82 46" stroke="#3b2a1a" strokeWidth="2" strokeDasharray="3 5" fill="none" />
+      <circle cx="58" cy="22" r="10" fill="#fff" stroke="#b9c2cf" strokeWidth="2" /><path d="M52 20 l6 4 l4 -6" stroke="#b9c2cf" strokeWidth="1.5" fill="none" />
+      <g transform="translate(130 60)"><rect x="-2" y="0" width="4" height="40" fill="#4a5568" /><ellipse rx="9" ry="20" fill="none" stroke="#4a5568" strokeWidth="3" /><ellipse rx="5" ry="12" fill="#9fd3ff" /></g>
+      <path d="M118 50 h-16 M118 62 h-20 M118 74 h-14" stroke="#1f6fb2" strokeWidth="2" opacity=".5" />
+    </svg>
+  );
+}
+
 const GAMES = [
   { to: "/torenval", name: "Torenval", text: "Draai de toren en laat de bal door de gaten zakken. Pas op voor rood!", bg: "from-[#6fc3ff] to-[#2f6fd0]", Art: TowerArt },
   { to: "/pinguinmep", name: "Pinguïnmep", text: "Tik precies op tijd en de ijsbeer mept de pinguïn kilometers ver!", bg: "from-[#9ed8ff] to-[#1f6fb2]", Art: PenguinArt },
@@ -95,6 +152,11 @@ const GAMES = [
   { to: "/fruitstapel", name: "Fruitstapel", text: "Twee dezelfde fruitjes worden groter. Van bes tot watermeloen!", bg: "from-[#ffd27a] to-[#e0782a]", Art: FruitArt },
   { to: "/dierdoku", name: "Dierdoku", text: "Sudoku met dieren. Elk dier één keer per rij, kolom en blok.", bg: "from-[#8ee6c4] to-[#13876a]", Art: DokuArt },
   { to: "/kleurkaart", name: "Kleurkaart", text: "Leg dezelfde kleur of hetzelfde teken. Wie het eerst geen kaarten meer heeft wint.", bg: "from-[#45c486] to-[#14724a]", Art: CardsArt },
+  { to: "/goudhaak", name: "Goudhaak", text: "Laat de haak zakken en vis goud en diamanten op. Haal het doel voor de tijd op is!", bg: "from-[#f0b04a] to-[#8a5228]", Art: MinerArt },
+  { to: "/knikkerkikker", name: "Knikkerkikker", text: "Schiet knikkers in de rij. Drie dezelfde verdwijnen, voor ze in het gat rollen!", bg: "from-[#6fd08a] to-[#1b5430]", Art: MarbleArt },
+  { to: "/boogschieter", name: "Boogschieter", text: "Trek je boog naar achteren en schiet. Tegen de computer of met z'n tweeën.", bg: "from-[#9fdcff] to-[#1f6fb2]", Art: BowArt },
+  { to: "/sleelijn", name: "Sleelijn", text: "Teken een baan met je vinger en kijk hoe het sleetje naar beneden racet.", bg: "from-[#c2c9ff] to-[#3b4a8f]", Art: SledArt },
+  { to: "/propgooien", name: "Propgooien", text: "Gooi het propje in de prullenbak. Pas op voor de wind van de ventilator!", bg: "from-[#f6d9a8] to-[#b07a45]", Art: TossArt },
   { to: "/mollenoorlog", name: "Mollenoorlog", text: "Mollen met wapens op een eiland. Tegen de computer of online.", bg: "from-[#8fd0ee] to-[#2f80c4]", Art: () => <Mole className="h-full w-full drop-shadow-lg" color="#e63946" />, online: true },
 ];
 
