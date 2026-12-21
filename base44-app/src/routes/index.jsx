@@ -72,8 +72,25 @@ function TubesArt() {
   );
 }
 
+function PenguinArt() {
+  return (
+    <svg viewBox="0 0 160 120" className="h-full w-full">
+      <rect x="0" y="96" width="160" height="24" fill="#fff" />
+      <path d="M16 96 a22 26 0 0 1 44 0z" fill="#f4f8fb" stroke="#c9d8e4" strokeWidth="2" />
+      <circle cx="38" cy="58" r="15" fill="#f4f8fb" stroke="#c9d8e4" strokeWidth="2" /><circle cx="46" cy="56" r="2.5" fill="#111" /><circle cx="52" cy="61" r="3" fill="#111" />
+      <rect x="44" y="70" width="40" height="7" rx="3" fill="#9b5d2e" transform="rotate(-25 44 74)" />
+      <g transform="translate(112 40) rotate(-30)">
+        <ellipse rx="14" ry="18" fill="#1f2533" /><ellipse cy="4" rx="9" ry="12" fill="#fff" />
+        <circle cx="-4" cy="-8" r="2" fill="#111" /><circle cx="4" cy="-8" r="2" fill="#111" /><path d="M-3 -4 h6 l-3 4z" fill="#ff9a1f" />
+      </g>
+      <path d="M70 70 q14 -20 30 -24" stroke="#123a63" strokeWidth="2" strokeDasharray="3 4" fill="none" />
+    </svg>
+  );
+}
+
 const GAMES = [
   { to: "/torenval", name: "Torenval", text: "Draai de toren en laat de bal door de gaten zakken. Pas op voor rood!", bg: "from-[#6fc3ff] to-[#2f6fd0]", Art: TowerArt },
+  { to: "/pinguinmep", name: "Pinguïnmep", text: "Tik precies op tijd en de ijsbeer mept de pinguïn kilometers ver!", bg: "from-[#9ed8ff] to-[#1f6fb2]", Art: PenguinArt },
   { to: "/kleursorteer", name: "Kleursorteer", text: "Giet de kleuren over tot elk buisje één kleur heeft.", bg: "from-[#a68bff] to-[#5b3fd1]", Art: TubesArt },
   { to: "/fruitstapel", name: "Fruitstapel", text: "Twee dezelfde fruitjes worden groter. Van bes tot watermeloen!", bg: "from-[#ffd27a] to-[#e0782a]", Art: FruitArt },
   { to: "/dierdoku", name: "Dierdoku", text: "Sudoku met dieren. Elk dier één keer per rij, kolom en blok.", bg: "from-[#8ee6c4] to-[#13876a]", Art: DokuArt },
