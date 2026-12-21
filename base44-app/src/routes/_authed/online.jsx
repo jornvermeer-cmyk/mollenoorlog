@@ -71,7 +71,7 @@ function OnlinePage() {
   return (
     <Sky>
       <header className="flex items-center justify-between gap-3 text-sm font-extrabold text-white">
-        <Link to="/" className="inline-flex items-center gap-1 rounded-xl bg-white/20 px-3 py-2 hover:bg-white/30"><ArrowLeft className="h-4 w-4" />Start</Link>
+        <Link to="/mollenoorlog" className="inline-flex items-center gap-1 rounded-xl bg-white/20 px-3 py-2 hover:bg-white/30"><ArrowLeft className="h-4 w-4" />Mollenoorlog</Link>
         <button onClick={logout} className="rounded-xl bg-white/20 px-3 py-2 hover:bg-white/30">Uitloggen</button>
       </header>
 

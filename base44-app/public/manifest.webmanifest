@@ -1,13 +1,13 @@
 {
-  "name": "Mollenoorlog",
-  "short_name": "Mollenoorlog",
-  "description": "Beurtspel met teams mollen, wapens en een eiland dat kapot gaat.",
+  "name": "Speeldoos",
+  "short_name": "Speeldoos",
+  "description": "Een doos vol simpele spelletjes, met Mollenoorlog.",
   "lang": "nl",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
-  "background_color": "#1d3557",
-  "theme_color": "#1d3557",
+  "background_color": "#141a33",
+  "theme_color": "#141a33",
   "icons": [
     {
       "src": "/icons/icon-192.png",

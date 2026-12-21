@@ -10,5 +10,5 @@ export const Route = createFileRoute("/lokaal")({
 
 function LocalGame() {
   const navigate = useNavigate();
-  return <GameCanvas mode="local" onExit={() => navigate({ to: "/" })} />;
+  return <GameCanvas mode="local" onExit={() => navigate({ to: "/mollenoorlog" })} />;
 }
