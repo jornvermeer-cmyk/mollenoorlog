@@ -3,27 +3,27 @@
 import { clamp, dialog, fitCanvas, injectCss, sfx, store, tone, wakeAudio } from './common.js';
 
 const MODES = [
-  { time: 75, goal: (l) => 400 + l * 250, stones: 3, swing: 1.3 },
-  { time: 60, goal: (l) => 600 + l * 400, stones: 5, swing: 1.6 },
-  { time: 55, goal: (l) => 800 + l * 550, stones: 7, swing: 1.9 },
+  { time: 75, stones: 3, swing: 1.3 },
+  { time: 60, stones: 5, swing: 1.6 },
+  { time: 55, stones: 7, swing: 1.9 },
 ];
 const KINDS = {
-  goldS: { r: 3, v: 50, w: 1.2 },
-  goldM: { r: 5.5, v: 150, w: 2.6 },
-  goldL: { r: 9, v: 500, w: 5.5 },
-  stoneS: { r: 4, v: 15, w: 3.2 },
-  stoneL: { r: 7, v: 40, w: 7 },
-  diamond: { r: 2.6, v: 600, w: 0.9 },
+  goldS: { r: 3, v: 10, w: 1.2 },
+  goldM: { r: 5.5, v: 25, w: 2.6 },
+  goldL: { r: 9, v: 60, w: 5.5 },
+  stoneS: { r: 4, v: 2, w: 3.2 },
+  stoneL: { r: 7, v: 5, w: 7 },
+  diamond: { r: 2.6, v: 80, w: 0.9 },
   bag: { r: 3.6, v: 0, w: 1.6 },
-  bug: { r: 2.2, v: 1000, w: 0.3 }, // a golden beetle that crawls through the tunnels
+  bug: { r: 2.2, v: 120, w: 0.3 }, // a golden beetle that crawls through the tunnels
 };
 const TOP = 20, ORX = 50, ORY = 15, TAU = Math.PI * 2;
 // shop: winch levels cost more each time; dynamite and potion are used up
 const SHOP = [
-  { k: 'dyn', icon: '🧨', name: 'Dynamiet', text: 'Blaas op wat aan je haak hangt. Handig bij zware stenen!', price: () => 120 },
-  { k: 'reel', icon: '⚡', name: 'Snelle lier', text: 'Haal alles sneller binnen. Blijft voor altijd.', price: (u) => [350, 700, 1100][u.reel] },
-  { k: 'potion', icon: '🧪', name: 'Krachtdrankje', text: 'Eén niveau supersterk: zware dingen zijn licht.', price: () => 250 },
-  { k: 'time', icon: '⏱️', name: 'Extra tijd', text: '15 seconden extra in het volgende niveau.', price: () => 150 },
+  { k: 'dyn', icon: '🧨', name: 'Dynamiet', text: 'Blaas op wat aan je haak hangt. Handig bij zware stenen!', price: () => 250 },
+  { k: 'reel', icon: '⚡', name: 'Snelle lier', text: 'Haal alles sneller binnen. Blijft voor altijd.', price: (u) => [700, 1400, 2400][u.reel] },
+  { k: 'potion', icon: '🧪', name: 'Krachtdrankje', text: 'Eén niveau supersterk: zware dingen zijn licht.', price: () => 500 },
+  { k: 'time', icon: '⏱️', name: 'Extra tijd', text: '15 seconden extra in het volgende niveau.', price: () => 300 },
 ];
 
 const CSS = `
@@ -62,7 +62,7 @@ export function mount(root, { difficulty = 0 } = {}) {
   root.appendChild(el);
   injectCss(el, CSS);
   el.insertAdjacentHTML('beforeend', `<canvas></canvas>
-    <div class="gh-hud"><div>Geld: <b class="money">0</b><br>Doel: <span class="goal"></span></div><div class="r">Tijd: <b class="time"></b><br>Niveau <span class="lv"></span> <span class="pw"></span></div></div>
+    <div class="gh-hud"><div>Geld: <b class="money">0</b><br>🐷 Spaarpot: <span class="bank"></span></div><div class="r">Tijd: <b class="time"></b><br>Niveau <span class="lv"></span> <span class="pw"></span></div></div>
     <button class="gh-dyn" aria-label="Dynamiet gooien" hidden><span>🧨</span><i class="n"></i></button>`);
   const cv = el.querySelector('canvas'), ctx = cv.getContext('2d');
   const $ = (s) => el.querySelector(s);
@@ -83,17 +83,17 @@ export function mount(root, { difficulty = 0 } = {}) {
   }
 
   // the piggy bank and what you bought are kept per difficulty
-  const bankKey = 'gh-bank-' + difficulty, upKey = 'gh-up-' + difficulty;
+  const bankKey = 'gh-bank2-' + difficulty, upKey = 'gh-up-' + difficulty;
   let bank = store.get(bankKey, 0), up = { reel: 0, dyn: 0, potion: 0, time: 0, ...store.get(upKey, {}) }, power = false, booms = [];
   const saveShop = () => { store.set(bankKey, bank); store.set(upKey, up); };
   const dynBtn = $('.gh-dyn');
-  let grunt = 0, level = store.get(lvKey, 1), money, goal, timeLeft, items, hook, t = 0, raf = 0, last = 0, playing = false, closeDlg = null;
+  let grunt = 0, level = store.get(lvKey, 1), money, total = 0, timeLeft, items, hook, t = 0, raf = 0, last = 0, playing = false, closeDlg = null;
 
   function lump(r, n = 9) { return Array.from({ length: n }, () => r * (0.8 + Math.random() * 0.3)); }
 
   function buildLevel() {
     closeDlg && closeDlg(); closeDlg = null;
-    money = 0; goal = mode.goal(level); timeLeft = mode.time;
+    money = 0; timeLeft = mode.time;
     // bought for this level: extra time and the potion are used up now
     if (up.time) { timeLeft += 15; up.time = 0; }
     power = !!up.potion; up.potion = 0; booms = []; saveShop();
@@ -111,21 +111,22 @@ export function mount(root, { difficulty = 0 } = {}) {
         const y = TOP + 10 + K.r + Math.random() * Math.max(10, WH - TOP - 16 - 2 * K.r);
         if (Math.abs(Math.atan2(x - ORX, y - ORY)) > 1.12) continue; // out of the claw's reach
         if (items.every((o) => Math.hypot(o.x - x, o.y - y) > o.r + K.r + 2)) {
-          items.push({ k, x, y, r: K.r, w: K.w, v: k === 'bag' ? [30, 80, 150, 300, 700][Math.floor(Math.random() * 5)] : K.v, shape: lump(K.r), rot: Math.random() * TAU, vx: (Math.random() < 0.5 ? -1 : 1) * 14, ph: Math.random() * TAU });
+          items.push({ k, x, y, r: K.r, w: K.w, v: k === 'bag' ? [3, 8, 15, 30, 60][Math.floor(Math.random() * 5)] : K.v, shape: lump(K.r), rot: Math.random() * TAU, vx: (Math.random() < 0.5 ? -1 : 1) * 14, ph: Math.random() * TAU });
           break;
         }
       }
     }
+    total = items.filter((o) => !o.k.startsWith('stone')).reduce((n, o) => n + o.v, 0);
     hook = { a: 0, L: 6, state: 'swing', item: null }; grunt = 0;
     t = 0; playing = true; hud();
   }
 
   function hud() {
     $('.money').textContent = money;
-    $('.goal').textContent = goal;
+    $('.bank').textContent = bank;
     $('.time').textContent = Math.ceil(timeLeft);
     $('.lv').textContent = level;
-    $('.money').style.color = money >= goal ? '#1d7a30' : '';
+
     $('.pw').textContent = (power ? '💪' : '') + '⚡'.repeat(up.reel);
     dynBtn.hidden = !up.dyn; dynBtn.querySelector('.n').textContent = '×' + up.dyn;
     dynBtn.disabled = !(playing && hook && hook.state === 'back' && hook.item);
@@ -199,7 +200,7 @@ export function mount(root, { difficulty = 0 } = {}) {
           const v = hook.item.v;
           money += v; popText('+' + v, ORX, ORY - 2);
           if (hook.item.k === 'bug') popText('Gouden kever!', ORX, ORY + 6);
-          if (v >= 300) sfx.win(); else if (hook.item.k.startsWith('stone')) sfx.tap(); else sfx.good();
+          if (v >= 60) sfx.win(); else if (hook.item.k.startsWith('stone')) sfx.tap(); else sfx.good();
           hook.item = null;
         }
         hook.state = 'swing';
@@ -214,20 +215,16 @@ export function mount(root, { difficulty = 0 } = {}) {
     if (Math.ceil(timeLeft) !== +$('.time').textContent || dynBtn.disabled === canDyn) hud();
   }
 
+  // no goal: the level ends when time is up or all treasure is in, and you always go on.
+  // Stars tell how much of the treasure you caught.
   function endLevel() {
     if (!playing) return;
     playing = false;
-    const ok = money >= goal;
-    power = false; hud();
-    if (ok) {
-      level++; store.set(lvKey, level); sfx.win();
-      bank += money; saveShop();
-      closeDlg = dialog(el, { title: 'Doel gehaald!', text: `Je hebt ${money} goudstukken. Ze gaan in je spaarpot: nu ${bank}.`, stars: money >= goal * 1.6 ? 3 : money >= goal * 1.25 ? 2 : 1, color: '#c98a00', buttons: [{ label: 'Naar de winkel', onClick: shop }] });
-    } else {
-      sfx.lose();
-      bank += Math.round(money / 2); saveShop();
-      closeDlg = dialog(el, { title: 'Net niet!', text: `Je had ${money} van de ${goal} nodig. De helft gaat in je spaarpot.`, color: '#8b4513', buttons: [{ label: 'Naar de winkel', onClick: shop }, { label: 'Meteen opnieuw', alt: true, onClick: buildLevel }] });
-    }
+    power = false;
+    level++; store.set(lvKey, level); sfx.win();
+    bank += money; saveShop(); hud();
+    const part = total ? money / total : 0;
+    closeDlg = dialog(el, { title: part >= 0.95 ? 'Alles binnen!' : 'Tijd om!', text: `Je hebt ${money} goud gevonden. In je spaarpot zit nu ${bank}.`, stars: part >= 0.8 ? 3 : part >= 0.5 ? 2 : 1, color: '#c98a00', buttons: [{ label: 'Naar de winkel', onClick: shop }, { label: 'Volgend niveau', alt: true, onClick: buildLevel }] });
   }
 
   function shop() {
