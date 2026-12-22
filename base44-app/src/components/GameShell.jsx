@@ -18,12 +18,13 @@ export function GameShell({ id, title, color, mount, levels = LEVELS }) {
   useScoreSink();
   const { ready, active } = usePlayer();
   const navigate = useNavigate();
+  const [diff, setDiff] = useState(0);
   // you pick who plays in the main menu; without a player, go there first
   useEffect(() => { if (ready && !players.active()) navigate({ to: "/" }); }, [ready, navigate]);
   // each player has their own last chosen difficulty
   useEffect(() => { if (active) setDiff(store.get(`diff-${id}`, 0)); }, [active, id]);
-  const [diff, setDiff] = useState(0);
   const [muted, setMuted] = useState(() => store.get("muted", false));
+  // false until a level is picked, so every game opens on the level screen
   const [chosen, setChosen] = useState(!levels);
 
   useEffect(() => {
@@ -63,20 +64,29 @@ export function GameShell({ id, title, color, mount, levels = LEVELS }) {
           {muted ? <VolumeX className="h-6 w-6" /> : <Volume2 className="h-6 w-6" />}
         </button>
       </header>
-      <div ref={ref} className="relative min-h-0 flex-1">
+      <div
+        ref={ref}
+        className="relative min-h-0 flex-1 overflow-hidden bg-[radial-gradient(120%_70%_at_50%_0%,#2b3570_0%,#141a33_65%)] after:pointer-events-none after:absolute after:inset-0 after:z-10 after:shadow-[inset_0_0_0_3px_rgba(255,255,255,.06)]"
+      >
         {!chosen && (
-          <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-5 overflow-auto p-6" style={{ background: "#141a33" }}>
-            <h2 className="text-center font-['Bungee',sans-serif] text-[26px] leading-tight">Kies je niveau</h2>
+          <div
+            className="absolute inset-0 z-20 flex flex-col items-center justify-center gap-6 overflow-auto p-6"
+            style={{ background: "radial-gradient(120% 70% at 50% 0%, #2b3570 0%, #141a33 65%)" }}
+          >
+            <div className="text-center">
+              <span className="inline-flex items-center rounded-full bg-white/10 px-4 py-1.5 text-[13px] font-black uppercase tracking-wider text-white/75 ring-1 ring-white/15">{title}</span>
+              <h2 className="mt-3 font-['Bungee',sans-serif] text-[clamp(28px,6vw,40px)] leading-none text-[#ffbe0b] [text-shadow:0_3px_0_#b5452a,0_6px_14px_rgba(0,0,0,.35)]">Kies je niveau</h2>
+            </div>
             <div className="flex w-full max-w-[720px] flex-wrap justify-center gap-4">
               {levels.map((l, i) => (
                 <button
                   key={l}
                   onClick={() => pick(i)}
-                  className={`flex min-h-[150px] min-w-[180px] flex-1 flex-col items-center justify-center gap-1 rounded-3xl px-4 py-5 shadow-[0_6px_0_rgba(0,0,0,.3)] transition active:translate-y-1 active:shadow-[0_2px_0_rgba(0,0,0,.3)] ${diff === i ? "ring-4 ring-white" : ""}`}
+                  className={`group flex min-h-[160px] min-w-[180px] flex-1 flex-col items-center justify-center gap-1.5 rounded-[30px] px-4 py-5 ring-inset shadow-[0_7px_0_rgba(0,0,0,.35),0_14px_24px_rgba(0,0,0,.25)] transition duration-150 hover:-translate-y-0.5 hover:shadow-[0_9px_0_rgba(0,0,0,.35),0_18px_28px_rgba(0,0,0,.3)] focus-visible:outline focus-visible:outline-[4px] focus-visible:outline-offset-4 focus-visible:outline-[#ffbe0b] active:translate-y-1 active:shadow-[0_2px_0_rgba(0,0,0,.35)] ${diff === i ? "ring-4 ring-white" : "ring-1 ring-white/25"}`}
                   style={{ background: LEVEL_STYLE[i]?.bg || color }}
                 >
-                  <span className="text-[48px] leading-none">{LEVEL_STYLE[i]?.emoji}</span>
-                  <span className="font-['Bungee',sans-serif] text-[22px]">{l}</span>
+                  <span className="text-[52px] leading-none drop-shadow-[0_3px_0_rgba(0,0,0,.2)] transition group-hover:scale-110">{LEVEL_STYLE[i]?.emoji}</span>
+                  <span className="font-['Bungee',sans-serif] text-[22px] [text-shadow:0_2px_0_rgba(0,0,0,.2)]">{l}</span>
                   <span className="text-[14px] font-black text-white/90">{LEVEL_STYLE[i]?.sub}</span>
                 </button>
               ))}
