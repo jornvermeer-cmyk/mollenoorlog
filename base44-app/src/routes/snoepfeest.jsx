@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { GameShell } from "@/components/GameShell";
 import { mount } from "@/games/snoepfeest";
-// Snoepfeest: match-three with Dutch sweets, 20 levels.
+// Snoepfeest: match-three with Dutch sweets, 20 levels that slowly get harder.
 export const Route = createFileRoute("/snoepfeest")({
   ssr: false,
   head: () => ({ meta: [{ title: "Snoepfeest · Goeie Games" }] }),
