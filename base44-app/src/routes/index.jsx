@@ -390,16 +390,6 @@ function ArenaArt() {
   );
 }
 
-function RollArt() {
-  return (
-    <svg viewBox="0 0 160 120" className="h-full w-full">
-      {[[6, 30, 22, "#6c8ebf"], [30, 50, 18, "#e38b6f"], [118, 36, 20, "#8fb9a8"], [136, 56, 20, "#b08ad9"]].map(([x, y, w, c], i) => <rect key={i} x={x} y={y} width={w} height="70" fill={c} />)}
-      <path d="M72 46 L88 46 L130 120 L30 120Z" fill="#ffb3c6" /><path d="M72 46 L76 46 L40 120 L30 120Z M84 46 L88 46 L130 120 L120 120Z" fill="#ff6b6b" />
-      <rect x="74" y="62" width="12" height="4" fill="#2b3a67" /><circle cx="80" cy="96" r="12" fill="#ff7aa8" /><ellipse cx="80" cy="96" rx="12" ry="3" fill="none" stroke="#fff" strokeWidth="2" opacity=".6" />
-    </svg>
-  );
-}
-
 function SweetsArt() {
   return (
     <svg viewBox="0 0 160 120" className="h-full w-full">
@@ -418,7 +408,6 @@ function SweetsArt() {
 const GAMES = [
   { to: "/stapeldorp", name: "Stapeldorp", text: "Pluk appels, melk koeien en bak taarten. Stapel alles op je rug, verkoop het aan de dieren en bouw je eigen dorp!", bg: "from-[#a8e07a] to-[#2b8a3e]", Art: StapelArt },
   { to: "/snoepfeest", name: "Snoepfeest", text: "Wissel snoepjes en maak rijtjes van drie: drop, spekjes, winegums en meer. 20 levels, steeds een beetje moeilijker!", bg: "from-[#ffb3d6] to-[#ff7a59]", Art: SweetsArt },
-  { to: "/stadsrol", name: "Stadsrol", text: "Je bal rolt over een baan hoog boven de stad. Schuif naar links en rechts, spring over gaten en pak de munten!", bg: "from-[#9fd8ff] to-[#3d7fd0]", Art: RollArt },
   { to: "/slangenarena", name: "Slangenarena", text: "Eet lichtbolletjes en word de langste slang. Snij de andere slangen af en pak al hun bolletjes!", bg: "from-[#3b4f8f] to-[#121a33]", Art: ArenaArt },
   { to: "/bessenjacht", name: "Dronejacht", text: "Arcade-doolhof in neon. Eet alle stipjes en ontwijk de vier drones. Pak een energiekern en zap ze terug naar hun dock!", bg: "from-[#1b2a6b] to-[#04050d]", Art: DroneArt },
   { to: "/wieishet", name: "Wie ben ik", text: "Raad wie de computer is! Stel vragen als 'heeft je persoon een hoed?' en klap de kaartjes om.", bg: "from-[#ffe08a] to-[#e09a36]", Art: GuessArt },
