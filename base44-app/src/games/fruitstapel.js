@@ -8,7 +8,7 @@ export const FRUITS = [
   { n: 'Druif', r: 9.4, c: '#9b4fd6', d: '#6a2aa3' },
   { n: 'Mandarijn', r: 11.2, c: '#ff9a1f', d: '#d66d00' },
   { n: 'Appel', r: 13.4, c: '#ff3d3d', d: '#b81c1c' },
-  { n: 'Peer', r: 15.6, c: '#c6e04a', d: '#8fa823' },
+  { n: 'Kokosnoot', r: 15.6, c: '#9a6634', d: '#5a3518' },
   { n: 'Perzik', r: 18, c: '#ffb48a', d: '#f07b5a' },
   { n: 'Ananas', r: 20.6, c: '#ffd23f', d: '#d19a00' },
   { n: 'Meloen', r: 23.6, c: '#b8f07a', d: '#6fb33a' },
@@ -31,17 +31,6 @@ const CSS = `
 .fs-next canvas{position:static;width:54px;height:54px;display:block;margin:2px auto 0;background:rgba(255,255,255,.55);border-radius:50%}
 `;
 
-// a pear that fills its (round) collision shape: wide belly, narrower neck
-function pearPath(ctx, r) {
-  const P = (x, y) => [x * r, y * r];
-  ctx.beginPath(); ctx.moveTo(...P(0, -0.9));
-  ctx.bezierCurveTo(...P(0.42, -0.9), ...P(0.42, -0.48), ...P(0.68, -0.16));
-  ctx.bezierCurveTo(...P(1.12, 0.3), ...P(0.95, 0.98), ...P(0, 0.98));
-  ctx.bezierCurveTo(...P(-0.95, 0.98), ...P(-1.12, 0.3), ...P(-0.68, -0.16));
-  ctx.bezierCurveTo(...P(-0.42, -0.48), ...P(-0.42, -0.9), ...P(0, -0.9));
-  ctx.closePath();
-}
-
 export function drawFruit(ctx, i, x, y, r, a = 0) {
   const f = FRUITS[i];
   ctx.save();
@@ -49,12 +38,19 @@ export function drawFruit(ctx, i, x, y, r, a = 0) {
   ctx.save();
   ctx.rotate(a);
   // body
-  if (i === 6) { // pear
-    const g = ctx.createRadialGradient(-r * 0.3, r * 0.1, r * 0.1, 0, r * 0.2, r);
-    g.addColorStop(0, '#e4f27a'); g.addColorStop(0.5, f.c); g.addColorStop(1, f.d);
-    ctx.fillStyle = g; pearPath(ctx, r); ctx.fill();
-    ctx.fillStyle = '#8fa82355';
-    for (const [a, b] of [[-0.3, 0.5], [0.35, 0.3], [0.1, 0.7], [-0.15, -0.3]]) { ctx.beginPath(); ctx.arc(a * r, b * r, r * 0.04, 0, Math.PI * 2); ctx.fill(); }
+  if (i === 6) { // coconut: brown, hairy, three dark 'eyes'
+    const g = ctx.createRadialGradient(-r * 0.35, -r * 0.35, r * 0.1, 0, 0, r);
+    g.addColorStop(0, '#c08a52'); g.addColorStop(0.35, f.c); g.addColorStop(1, f.d);
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#4a2a12'; ctx.lineWidth = Math.max(1, r * 0.05); ctx.lineCap = 'round';
+    for (let k = 0; k < 26; k++) {
+      const a = k * 2.4, d = r * (0.25 + ((k * 37) % 10) / 14);
+      if (d > r * 0.9) continue;
+      const x = Math.cos(a) * d, y = Math.sin(a) * d;
+      ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + Math.cos(a + 1.2) * r * 0.14, y + Math.sin(a + 1.2) * r * 0.14); ctx.stroke();
+    }
+    ctx.fillStyle = '#3a1f0c';
+    for (const [a, b] of [[-0.22, -0.32], [0.22, -0.32], [0, 0.05]]) { ctx.beginPath(); ctx.ellipse(a * r, b * r, r * 0.12, r * 0.15, 0, 0, Math.PI * 2); ctx.fill(); }
   } else {
     const g = ctx.createRadialGradient(-r * 0.35, -r * 0.35, r * 0.1, 0, 0, r);
     g.addColorStop(0, '#ffffff55'); g.addColorStop(0.25, f.c); g.addColorStop(1, f.d);
@@ -109,8 +105,8 @@ export function drawFruit(ctx, i, x, y, r, a = 0) {
     ctx.fillStyle = '#ffffff44';
     for (const [a, b] of [[-0.3, -0.2], [0.25, 0.1], [-0.1, 0.4], [0.4, -0.35]]) { ctx.beginPath(); ctx.arc(a * r, b * r, r * 0.06, 0, Math.PI * 2); ctx.fill(); }
   }
-  if ([1, 5, 6, 7, 4].includes(i)) { // stem + leaf
-    const top = i === 6 ? -r * 0.88 : -r * 0.92;
+  if ([1, 5, 7, 4].includes(i)) { // stem + leaf
+    const top = -r * 0.92;
     ctx.strokeStyle = '#6b3a12'; ctx.lineWidth = Math.max(1.2, r * 0.1); ctx.lineCap = 'round';
     ctx.beginPath(); ctx.moveTo(0, top); ctx.quadraticCurveTo(r * 0.05, top - r * 0.3, r * 0.15, top - r * 0.4); ctx.stroke();
     ctx.fillStyle = '#3aa34a';
@@ -171,9 +167,10 @@ export function mount(root, { difficulty = 0 } = {}) {
 
   function physics(dt) {
     for (const f of fruits) {
+      f.ox = f.x; f.oy = f.y;
       f.vy += G * dt; f.x += f.vx * dt; f.y += f.vy * dt; f.age += dt;
       // light air drag, per second rather than per step
-      const drag = 1 - 0.25 * dt; f.vx *= drag; f.vy *= drag; f.floor = false;
+      const drag = 1 - 0.25 * dt; f.vx *= drag; f.vy *= drag; f.floor = false; f.sup = null;
     }
     for (let it = 0; it < 4; it++) {
       for (let i = 0; i < fruits.length; i++) {
@@ -191,15 +188,12 @@ export function mount(root, { difficulty = 0 } = {}) {
           if (rv < 0) {
             const imp = -rv * 1.1;
             a.vx -= nx * imp * ta; a.vy -= ny * imp * ta; b.vx += nx * imp * tb; b.vy += ny * imp * tb;
-            // friction at the contact point makes the fruit spin, so they roll over each other
-            // (discs: I = m r^2 / 2, mass ~ r^2)
-            const tx = -ny, ty = nx;
-            const slip = (b.vx - a.vx) * tx + (b.vy - a.vy) * ty - a.w * a.r - b.w * b.r;
-            const ima = 1 / ma, imb = 1 / mb, jn = imp / (ima + imb);
-            const jf = clamp(slip / (3 * (ima + imb)), -0.4 * jn, 0.4 * jn);
-            a.vx += tx * jf * ima; a.vy += ty * jf * ima; b.vx -= tx * jf * imb; b.vy -= ty * jf * imb;
-            a.w += 2 * jf * ima / a.r; b.w += 2 * jf * imb / b.r;
+            // a little friction along the contact
+            const tx = -ny, ty = nx, rt = (b.vx - a.vx) * tx + (b.vy - a.vy) * ty;
+            a.vx += tx * rt * 0.03 * ta; a.vy += ty * rt * 0.03 * ta; b.vx -= tx * rt * 0.03 * tb; b.vy -= ty * rt * 0.03 * tb;
           }
+          // remember what each fruit leans on most (the contact that holds it up best)
+          support(b, nx, ny, a); support(a, -nx, -ny, b);
         }
       }
       fruits = fruits.filter((f) => !f.dead);
@@ -208,15 +202,33 @@ export function mount(root, { difficulty = 0 } = {}) {
         if (f.x > BW - f.r) { f.x = BW - f.r; f.vx = -Math.abs(f.vx) * 0.2; }
         if (f.y > BOX_H - f.r) {
           f.y = BOX_H - f.r; f.vy = -Math.abs(f.vy) * 0.15; f.floor = true;
-          // grip on the floor: sliding turns into rolling
-          const slip = f.vx - f.w * f.r; f.vx -= slip / 3; f.w += (2 * slip) / (3 * f.r);
+          support(f, 0, -1, null);
         }
       }
     }
   }
 
+  // n points from the supporting thing to the fruit; the more it points up, the more it carries the fruit
+  function support(f, nx, ny, by) { if (!f.sup || ny < f.sup.ny) f.sup = { nx, ny, by }; }
+
   // rolling friction on the floor, so fruit rolls on but slowly comes to rest
-  function floorFriction(dt) { for (const f of fruits) if (f.floor) { f.vx *= 1 - 0.5 * dt; f.w *= 1 - 0.5 * dt; } }
+  function floorFriction(dt) { for (const f of fruits) if (f.floor) f.vx *= 1 - 0.7 * dt; }
+
+  // rolling look: a fruit that rests on something turns as fast as it moves over it,
+  // smoothly, so it keeps rolling also when it only creeps; in the air it keeps its spin
+  function spin(dt) {
+    for (const f of fruits) {
+      const s = f.sup;
+      if (s) {
+        // real movement this step (velocities still hold gravity that the contacts took back)
+        const mv = (q) => (q && q.ox != null ? [(q.x - q.ox) / dt, (q.y - q.oy) / dt] : [0, 0]);
+        const [fvx, fvy] = mv(f), [bvx, bvy] = mv(s.by);
+        const target = ((fvx - bvx) * -s.ny + (fvy - bvy) * s.nx) / f.r;
+        f.w += (target - f.w) * Math.min(1, dt * 14);
+      } else f.w *= 1 - 0.3 * dt;
+      f.a += f.w * dt;
+    }
+  }
 
   function merge(a, b) {
     a.dead = b.dead = true;
@@ -235,15 +247,7 @@ export function mount(root, { difficulty = 0 } = {}) {
   function update(dt) {
     if (over) return;
     cooldown -= dt;
-    for (const f of fruits) { f.px = f.x; f.py = f.y; }
-    for (let s = 0; s < 4; s++) { physics(dt / 4); floorFriction(dt / 4); }
-    // a fruit can only spin about as fast as it really rolls, so resting fruit doesn't keep turning
-    for (const f of fruits) {
-      if (f.px == null || dt <= 0) continue;
-      const lim = (Math.max(0, Math.hypot(f.x - f.px, f.y - f.py) - 0.06) / dt / f.r) * 1.3;
-      f.w = clamp(f.w, -lim, lim) * (1 - 0.4 * dt);
-      f.a += f.w * dt;
-    }
+    for (let s = 0; s < 4; s++) { physics(dt / 4); floorFriction(dt / 4); spin(dt / 4); }
     for (const f of fruits) if (f.grow != null) { f.grow = Math.min(1, f.grow + dt * 6); if (f.grow >= 1) delete f.grow; }
     const risky = fruits.some((f) => f.age > 1.2 && f.y - f.r < LINE_Y && Math.abs(f.vy) < 40);
     danger = risky ? danger + dt : Math.max(0, danger - dt * 2);
