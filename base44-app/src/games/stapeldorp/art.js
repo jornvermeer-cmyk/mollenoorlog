@@ -149,6 +149,11 @@ export function icon(c, name, x, y, s = 1) {
       c.fillStyle = '#fff'; c.font = '900 11px Nunito, system-ui, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('+', 0, 4.5);
       break;
     case 'gate': rainbow(c, 0, 10, 0.42); break;
+    case 'shoes': // a sneaker with speed lines
+      for (const dy of [-6, 0, 6]) line(c, -20, dy, -13, dy, 'rgba(255,255,255,.9)', 2.4);
+      box(c, -11, -8, 14, 12, 6, '#e63946'); box(c, -4, -2, 18, 8, 4, '#e63946');
+      box(c, -12, 4, 27, 5, 2.5, '#ffffff'); line(c, -6, -5, 0, -1, '#fff', 1.6); line(c, -6, -1, 0, -5, '#fff', 1.6);
+      break;
     default: itemC(c, name, 0, 0, 1.3);
   }
   c.restore();
@@ -225,6 +230,41 @@ export function bubble(c, x, y, key, heart, t) {
   if (heart) {
     c.fillStyle = '#ff4d6d'; c.beginPath(); c.moveTo(x, y + 8); c.bezierCurveTo(x - 14, y - 2, x - 6, y - 13, x, y - 5); c.bezierCurveTo(x + 6, y - 13, x + 14, y - 2, x, y + 8); c.fill();
   } else itemC(c, key, x, y + 1, 1.25);
+}
+
+// wider thought bubble for a customer who wants several things: [[key, count], ...]
+export function bubbleList(c, x, y, list, t) {
+  y += Math.sin(t * 3) * 1.5;
+  const cell = 36, w = Math.max(44, list.length * cell + 10), h = 40, x0 = x - w / 2;
+  c.fillStyle = 'rgba(40,60,90,.12)'; rrect(c, x0 + 2, y - h / 2 + 3, w, h, 18); c.fill();
+  circ(c, x - 9, y + 26, 2.6, '#fff'); circ(c, x - 5, y + 21, 3.8, '#fff');
+  box(c, x0, y - h / 2, w, h, 18, '#fff');
+  list.forEach(([key, n], i) => {
+    const cx = x0 + 5 + cell * (i + 0.5);
+    itemC(c, key, cx, y + 1, 1.1);
+    if (n > 1) { circ(c, cx + 12, y - 12, 8, '#2fb24a'); c.fillStyle = '#fff'; c.font = '900 11px Nunito, system-ui, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(n, cx + 12, y - 11.5); }
+  });
+}
+
+// recipe board above a machine: what goes in (with counts) and what comes out
+export function recipe(c, x, y, inp, out) {
+  const keys = Object.keys(inp), cell = 30, w = keys.length * cell + (keys.length - 1) * 12 + 30 + cell + 16, h = 36, x0 = x - w / 2;
+  line(c, x, y + h / 2, x, y + h / 2 + 12, '#8b5a2b', 4);
+  box(c, x0 - 2, y - h / 2 + 2, w + 4, h + 2, 12, 'rgba(0,0,0,.12)');
+  box(c, x0, y - h / 2, w, h, 12, '#fffaf0'); rrect(c, x0, y - h / 2, w, h, 12); c.strokeStyle = '#e0c9a0'; c.lineWidth = 2; c.stroke();
+  let px = x0 + 8;
+  c.font = '900 13px Nunito, system-ui, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
+  keys.forEach((k, i) => {
+    itemC(c, k, px + cell / 2, y + 1, 0.95);
+    if (inp[k] > 1) { circ(c, px + cell - 3, y - 10, 7, '#3a86ff'); c.fillStyle = '#fff'; c.fillText(inp[k], px + cell - 3, y - 9.5); }
+    px += cell;
+    if (i < keys.length - 1) { c.fillStyle = '#7a6a55'; c.fillText('+', px + 6, y + 1); px += 12; }
+  });
+  // arrow
+  c.fillStyle = '#2fb24a'; c.beginPath(); c.moveTo(px + 4, y - 4); c.lineTo(px + 16, y - 4); c.lineTo(px + 16, y - 9); c.lineTo(px + 26, y); c.lineTo(px + 16, y + 9); c.lineTo(px + 16, y + 4); c.lineTo(px + 4, y + 4); c.closePath(); c.fill();
+  px += 30;
+  circ(c, px + cell / 2, y, 16, '#fff3c4');
+  itemC(c, out, px + cell / 2, y + 1, 1.05);
 }
 
 // ---- nature ----
@@ -327,6 +367,7 @@ export function machine(c, m, t) {
   if (m.look === 'chimney') { // oven door that glows while baking
     box(c, x + 2, y - 36 - bump, 34, 26, 8, '#3d2b25');
     box(c, x + 6, y - 32 - bump, 26, 18, 6, busy ? `rgba(255,${150 + Math.sin(t * 8) * 40 | 0},60,1)` : '#5a3a2e');
+    if (busy) itemC(c, m.make, x + 19, y - 23 - bump, 0.8);
   }
   // sign with what it makes, ring shows progress
   const sx = x - 22, sy = y - 25 - bump;

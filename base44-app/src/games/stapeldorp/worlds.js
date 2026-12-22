@@ -7,7 +7,7 @@
 //   machine  { x, y, look: wheel|blades|chimney|mixer|saw, color, in: { item: n }, make, time }
 //   gate     { x, y, to }                            rainbow to the next world
 //   locked: true  hides it until an unlock opens it
-// unlocks: { id, cost, opens: [station ids] | capacity: n | spots: n, after: [unlock ids], at: [x, y], icon }
+// unlocks: { id, cost, opens: [station ids] | capacity: n | spots: n | speed: k, after: [unlock ids], at: [x, y], icon }
 //   the spot appears on the ground once all `after` unlocks are done; walk onto it to pay.
 // products: { key: { price } }  only products with a price are sold in the shop.
 
@@ -38,11 +38,13 @@ export const WORLDS = {
       { id: 't3', cost: 10, opens: ['t3'] },
       { id: 'cut', cost: 24, opens: ['cut'], after: ['t3'] },
       { id: 't4', cost: 30, opens: ['t4'], after: ['cut'] },
+      { id: 'shopA', cost: 20, spots: 1, at: [930, 790], icon: 'shop', after: ['cut'] },
+      { id: 'shoes', cost: 40, speed: 0.25, at: [1100, 790], icon: 'shoes', after: ['t4'] },
       { id: 'bag1', cost: 36, capacity: 4, at: [520, 780], icon: 'bag', after: ['cut'] },
       { id: 'f1', cost: 45, opens: ['f1'], after: ['t4'] },
       { id: 'mill', cost: 60, opens: ['mill'], after: ['f1'] },
       { id: 'oven', cost: 90, opens: ['oven'], after: ['mill'] },
-      { id: 'shop', cost: 120, spots: 2, at: [930, 790], icon: 'shop', after: ['oven'] },
+      { id: 'shop', cost: 120, spots: 2, at: [930, 790], icon: 'shop', after: ['oven', 'shopA'] },
       { id: 't56', cost: 80, opens: ['t5', 't6'], after: ['oven'] },
       { id: 'bag2', cost: 140, capacity: 5, at: [520, 780], icon: 'bag', after: ['bag1', 'shop'] },
       { id: 'gate', cost: 200, opens: ['gate'], after: ['shop', 't56'] },
@@ -73,8 +75,10 @@ export const WORLDS = {
       { id: 'cheese', cost: 28, opens: ['cheese'], after: ['c3'] },
       { id: 'bag1', cost: 36, capacity: 4, at: [560, 790], icon: 'bag', after: ['cheese'] },
       { id: 'c4', cost: 40, opens: ['c4'], after: ['cheese'] },
+      { id: 'shopA', cost: 22, spots: 1, at: [930, 790], icon: 'shop', after: ['cheese'] },
+      { id: 'shoes', cost: 45, speed: 0.25, at: [1100, 790], icon: 'shoes', after: ['c4'] },
       { id: 'yog', cost: 60, opens: ['yog'], after: ['c4'] },
-      { id: 'shop', cost: 100, spots: 2, at: [930, 790], icon: 'shop', after: ['yog'] },
+      { id: 'shop', cost: 100, spots: 2, at: [930, 790], icon: 'shop', after: ['yog', 'shopA'] },
       { id: 'c56', cost: 80, opens: ['c5', 'c6'], after: ['yog'] },
       { id: 'bag2', cost: 130, capacity: 5, at: [560, 790], icon: 'bag', after: ['bag1', 'shop'] },
       { id: 'gate', cost: 200, opens: ['gate'], after: ['shop', 'c56'] },
@@ -103,9 +107,11 @@ export const WORLDS = {
       { id: 'f2', cost: 12, opens: ['f2'] },
       { id: 'bag1', cost: 30, capacity: 4, at: [540, 790], icon: 'bag', after: ['f2'] },
       { id: 'croi', cost: 45, opens: ['croi'], after: ['f2'] },
+      { id: 'shopA', cost: 22, spots: 1, at: [930, 790], icon: 'shop', after: ['f2'] },
+      { id: 'shoes', cost: 45, speed: 0.25, at: [1100, 790], icon: 'shoes', after: ['croi'] },
       { id: 'bush', cost: 55, opens: ['b1', 'b2'], after: ['croi'] },
       { id: 'cake', cost: 85, opens: ['cake'], after: ['bush'] },
-      { id: 'shop', cost: 110, spots: 2, at: [930, 790], icon: 'shop', after: ['cake'] },
+      { id: 'shop', cost: 110, spots: 2, at: [930, 790], icon: 'shop', after: ['cake', 'shopA'] },
       { id: 'bag2', cost: 140, capacity: 5, at: [540, 790], icon: 'bag', after: ['bag1', 'shop'] },
       { id: 'gate', cost: 200, opens: ['gate'], after: ['shop'] },
     ],
@@ -133,12 +139,14 @@ export const WORLDS = {
     unlocks: [
       { id: 'vani', cost: 12, opens: ['vani'] },
       { id: 'c2', cost: 25, opens: ['c2'], after: ['vani'] },
+      { id: 'shopA', cost: 22, spots: 1, at: [930, 790], icon: 'shop', after: ['vani'] },
+      { id: 'shoes', cost: 45, speed: 0.25, at: [1100, 790], icon: 'shoes', after: ['c2'] },
       { id: 'bag1', cost: 35, capacity: 4, at: [540, 790], icon: 'bag', after: ['vani'] },
       { id: 'bush', cost: 45, opens: ['b1', 'b2'], after: ['c2'] },
       { id: 'aard', cost: 60, opens: ['aard'], after: ['bush'] },
       { id: 'cocoa', cost: 80, opens: ['k1', 'k2'], after: ['aard'] },
       { id: 'choc', cost: 100, opens: ['choc'], after: ['cocoa'] },
-      { id: 'shop', cost: 120, spots: 2, at: [930, 790], icon: 'shop', after: ['choc'] },
+      { id: 'shop', cost: 120, spots: 2, at: [930, 790], icon: 'shop', after: ['choc', 'shopA'] },
       { id: 'bag2', cost: 140, capacity: 5, at: [540, 790], icon: 'bag', after: ['bag1', 'shop'] },
       { id: 'gate', cost: 200, opens: ['gate'], after: ['shop'] },
     ],
@@ -164,14 +172,34 @@ export const WORLDS = {
     unlocks: [
       { id: 'saw', cost: 12, opens: ['saw'] },
       { id: 'ft3', cost: 25, opens: ['ft3'], after: ['saw'] },
+      { id: 'shopA', cost: 22, spots: 1, at: [930, 790], icon: 'shop', after: ['saw'] },
+      { id: 'shoes', cost: 45, speed: 0.25, at: [1100, 790], icon: 'shoes', after: ['ft3'] },
       { id: 'bag1', cost: 35, capacity: 4, at: [540, 790], icon: 'bag', after: ['saw'] },
       { id: 'toy', cost: 50, opens: ['toy'], after: ['ft3'] },
       { id: 'ft4', cost: 60, opens: ['ft4'], after: ['toy'] },
       { id: 'chair', cost: 90, opens: ['chair'], after: ['toy'] },
-      { id: 'shop', cost: 110, spots: 2, at: [930, 790], icon: 'shop', after: ['chair'] },
+      { id: 'shop', cost: 110, spots: 2, at: [930, 790], icon: 'shop', after: ['chair', 'shopA'] },
       { id: 'ft5', cost: 80, opens: ['ft5'], after: ['chair'] },
       { id: 'bag2', cost: 140, capacity: 5, at: [540, 790], icon: 'bag', after: ['bag1', 'shop'] },
     ],
   },
 };
 export const ORDER = ['appel', 'melk', 'bakker', 'ijs', 'hout'];
+
+// Dutch names, for the little explanation card at each new upgrade
+export const NL = { apple: 'appel', slice: 'appelpartjes', wheat: 'graan', flour: 'meel', pie: 'appeltaart', milk: 'melk', cheese: 'kaas', yoghurt: 'yoghurt',
+  bread: 'brood', croissant: 'croissant', strawberry: 'aardbei', cake: 'aardbeientaart', cocoa: 'cacaoboon', ice_v: 'vanille-ijsje', ice_s: 'aardbeienijsje',
+  ice_c: 'chocolade-ijsje', log: 'boomstam', plank: 'plank', toy: 'speelgoed', chair: 'stoel' };
+export const NO_ARTICLE = new Set(['flour', 'cheese', 'yoghurt', 'slice', 'toy', 'milk', 'wheat']);
+export const MACHINE_NL = { slice: 'Appelsnijder', flour: 'Molen', pie: 'Taartenbakkerij', cheese: 'Kaasmakerij', yoghurt: 'Yoghurtmaker', bread: 'Broodoven',
+  croissant: 'Croissantbakker', cake: 'Taartenmixer', ice_v: 'Vanille-ijsmachine', ice_s: 'Aardbeien-ijsmachine', ice_c: 'Chocolade-ijsmachine',
+  plank: 'Zaagmachine', toy: 'Speelgoedmaker', chair: 'Stoelenmaker' };
+export const VERB_NL = { chimney: 'bakt', mixer: 'mixt', wheel: 'maakt', blades: 'maalt', saw: 'zaagt' };
+export const SOURCE_NL = {
+  tree: ['Appelboom', 'Een boom vol appels. Loop ernaartoe om ze te plukken.'],
+  cocoa: ['Cacaoboom', 'Aan deze boom groeien cacaobonen voor chocolade.'],
+  bush: ['Aardbeienstruik', 'Hier groeien aardbeien. Loop ernaartoe om ze te plukken.'],
+  forest: ['Dennenboom', 'Hak boomstammen. Daar zaag je planken van.'],
+  cow: ['Koe', 'Een koe geeft melk. Loop ernaartoe om de flessen te pakken.'],
+  field: ['Graanveld', 'Loop over het veld om graan te oogsten.'],
+};

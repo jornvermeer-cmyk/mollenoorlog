@@ -7,12 +7,14 @@
 // (sources, machines, shop, gate), the carried stack, flying items, customers, coins, unlocks,
 // hints, camera, drawing and saving. Drawings live in art.js, sound in audio.js, worlds in worlds.js.
 import { injectCss, store, clamp } from '../common.js';
-import { WORLDS, ORDER } from './worlds.js';
+import { WORLDS, ORDER, NL, NO_ARTICLE, MACHINE_NL, VERB_NL, SOURCE_NL } from './worlds.js';
 import * as A from './art.js';
 import { createAudio } from './audio.js';
 
 const SAVE = 'stapeldorp';
-const SPEED = 255, STEP = 0.085, IN_CAP = 8, OUT_CAP = 10, SHOP_CAP = 16;
+const SPEED = 315, STEP = 0.065, IN_CAP = 8, OUT_CAP = 10, SHOP_CAP = 16;
+// everything grows and gets made a bit faster than the numbers in worlds.js
+const GROW_K = 0.7, MAKE_K = 0.65, WALK_C = 165;
 const SOURCE = { tree: 1, bush: 1, cocoa: 1, forest: 1, cow: 1, field: 1 };
 const ANIMALS = ['bear', 'bunny', 'cat', 'pig', 'dog'];
 const SHIRTS = ['#4cc9f0', '#f72585', '#ffbe0b', '#8338ec', '#06d6a0', '#ff7b00', '#3a86ff'];
@@ -42,6 +44,15 @@ const CSS = `
 .sdp-w.cur{outline:6px solid #ffbe0b;outline-offset:3px}
 .sdp-w.lock{filter:grayscale(1);opacity:.45;cursor:default}
 .sdp-w.lock::after{content:'🔒';position:absolute;right:6px;bottom:4px;font-size:26px}
+.sdp-info{position:absolute;left:50%;bottom:calc(14px + env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;align-items:center;gap:12px;background:rgba(255,255,255,.96);border-radius:22px;padding:10px 16px 10px 10px;box-shadow:0 6px 0 rgba(0,0,0,.15);width:max-content;max-width:min(580px,94%);pointer-events:none;z-index:3;animation:sdpIn .25s ease-out}
+.sdp-info[hidden]{display:none}
+.sdp-info canvas{position:static;width:150px;height:64px;flex:none;border-radius:14px;background:#eef7e6}
+.sdp-info b{display:block;font:900 19px Nunito,system-ui,sans-serif;color:#2b2d42}
+.sdp-info b em{font-style:normal;color:#fff;background:#2fb24a;border-radius:8px;padding:0 6px;margin-right:6px;font-size:14px;vertical-align:2px}
+.sdp-info span{display:block;font:700 15px/1.3 Nunito,system-ui,sans-serif;color:#4a4e69}
+.sdp-info small{display:block;margin-top:3px;font:800 13px Nunito,system-ui,sans-serif;color:#b07a00}
+@keyframes sdpIn{from{opacity:0;transform:translate(-50%,12px)}}
+@media (max-width:520px){.sdp-info canvas{width:96px;height:52px}.sdp-info b{font-size:16px}.sdp-info span{font-size:13px}}
 .sdp-x{position:absolute;right:-10px;top:-10px;width:48px;height:48px;border-radius:50%;border:0;background:#e63946;color:#fff;font:900 24px Nunito,system-ui,sans-serif;box-shadow:0 4px 0 rgba(0,0,0,.2)}
 @media (max-width:520px),(max-height:520px){.sdp-b{width:46px;height:46px;font-size:24px;border-radius:15px}.sdp-coins{height:46px;font-size:22px}.sdp-coins i{width:28px;height:28px}}
 `;
@@ -57,12 +68,14 @@ export function mount(root) {
       <button class="sdp-b mus" aria-label="Muziek aan of uit">🎵</button>
       <button class="sdp-b fx" aria-label="Geluidjes aan of uit">🔔</button>
     </div>
+    <div class="sdp-info" hidden><canvas></canvas><div><b></b><span></span><small></small></div></div>
     <div class="sdp-fade"></div>
     <div class="sdp-map" hidden><div class="sdp-mapin"><div class="sdp-worlds"></div><button class="sdp-x" aria-label="Sluiten">✕</button></div></div>`;
   const cv = el.querySelector('canvas'), ctx = cv.getContext('2d');
   const coinBox = el.querySelector('.sdp-coins'), coinTxt = coinBox.querySelector('b'), coinIcon = coinBox.querySelector('i');
   const fade = el.querySelector('.sdp-fade'), mapEl = el.querySelector('.sdp-map');
   const btnMus = el.querySelector('.mus'), btnFx = el.querySelector('.fx');
+  const info = el.querySelector('.sdp-info'), infoCv = info.querySelector('canvas'), infoB = info.querySelector('b'), infoT = info.querySelector('span'), infoS = info.querySelector('small');
 
   // ---------- saved progress (per player, via store) ----------
   let save = store.get(SAVE, null);
@@ -93,9 +106,9 @@ export function mount(root) {
   function loadWorld(id) {
     const cfg = WORLDS[id] || WORLDS.appel; const sv = save.w[cfg.id] || {};
     W = { id: cfg.id, cfg, coins: sv.coins || 0, done: new Set(sv.done || []), st: [], by: {}, unlocks: [], customers: [], flyers: [], parts: [], coinFx: [],
-      spawnT: 1.2, decor: makeDecor(cfg), shopBonus: 0, capBonus: 0, finished: false };
+      spawnT: 1.2, decor: makeDecor(cfg), shopBonus: 0, capBonus: 0, speedBonus: 0, finished: false };
     for (const s of cfg.stations) {
-      const o = { ...s, on: !s.locked, pop: 1, n: 0, t: Math.random(), inb: {}, pin: {}, pend: 0, busy: false, prog: 0, stock: {}, pst: {}, shake: 0, face: Math.random() < 0.5 ? -1 : 1, smoke: 0 };
+      const o = { ...s, grow: s.grow && s.grow * GROW_K, time: s.time && s.time * MAKE_K, on: !s.locked, pop: 1, n: 0, t: Math.random(), inb: {}, pin: {}, pend: 0, busy: false, prog: 0, stock: {}, pst: {}, shake: 0, face: Math.random() < 0.5 ? -1 : 1, smoke: 0 };
       const ss = sv.st && sv.st[s.id];
       if (ss) { o.n = ss.n || 0; o.inb = ss.inb || {}; o.stock = ss.stock || {}; }
       else if (SOURCE[s.kind]) o.n = s.max;
@@ -125,6 +138,7 @@ export function mount(root) {
       if (!silent) { s.pop = 0; burst(s.x, s.y - 40, 26); }
     }
     if (u.capacity) { W.capBonus += u.capacity; if (!silent) { burst(P.x, P.y - 60, 18); snd.bag(); } }
+    if (u.speed) { W.speedBonus += u.speed; if (!silent) { burst(P.x, P.y - 20, 18); snd.bag(); } }
     if (u.spots) { W.shopBonus += u.spots; layoutShop(); if (!silent) { W.shop.pop = 0.35; burst(W.shop.x, W.shop.y - 60, 26); } }
   }
   const visible = (u) => !W.done.has(u.id) && u.after.every((a) => W.done.has(a));
@@ -267,64 +281,77 @@ export function mount(root) {
       snd.pay(); renderCoins();
     }
     if (on.paid >= on.cost) {
-      W.done.add(on.id); apply(on, false); snd.unlock(); dirty = true; saveNow();
+      W.done.add(on.id); apply(on, false); snd.unlock(); dirty = true; saveNow(); newInfo = { u: on, t: 3.5 };
       if (W.unlocks.every((u) => W.done.has(u.id)) && !W.cfg.stations.some((s) => s.kind === 'gate')) { W.finished = true; for (let i = 0; i < 5; i++) setTimeout(() => alive && burst(P.x + rnd(-150, 150), P.y - 120, 30), i * 260); }
     }
   }
 
   // ---------- customers ----------
+  // A customer has a wish list. Early on that is one thing; the further the world, the more they want.
+  const remaining = () => W.customers.filter((c) => c.state !== 'out').flatMap((c) => c.want);
   function pickWant() {
     const sell = sellKeys(); if (!sell.length) return null;
-    const waiting = W.customers.filter((c) => c.state !== 'out').map((c) => c.want);
-    const w = sell.map((k) => ((W.shop.stock[k] || 0) > 0 ? 3 : 1) * (waiting.includes(k) ? 0.5 : 1));
+    const waiting = remaining();
+    const w = sell.map((k) => ((W.shop.stock[k] || 0) > 0 ? 3 : 1) * (waiting.includes(k) ? 0.6 : 1));
     let r = Math.random() * w.reduce((a, b) => a + b, 0);
     for (let i = 0; i < sell.length; i++) { r -= w[i]; if (r <= 0) return sell[i]; }
     return sell[0];
   }
+  function wishCount() {
+    const prog = W.done.size / Math.max(1, W.unlocks.length), world = Math.max(0, ORDER.indexOf(W.id));
+    const max = Math.min(5, 1 + Math.floor(prog * 3.2) + Math.min(1, world));
+    return 1 + Math.floor(Math.pow(Math.random(), 0.8) * max);
+  }
+  const group = (list) => { const m = new Map(); for (const k of list) m.set(k, (m.get(k) || 0) + 1); return [...m]; };
   function updateCustomers(dt) {
     const k = W.shop, [ww] = W.cfg.size, road = W.cfg.road;
     W.spawnT -= dt;
     const taken = new Set(W.customers.filter((c) => c.state !== 'out').map((c) => c.spot));
     if (W.spawnT <= 0 && taken.size < k.spots) {
       let spot = 0; while (taken.has(spot)) spot++;
-      const want = pickWant();
-      if (want) {
+      const n = wishCount(), list = [];
+      for (let i = 0; i < n; i++) { const wnt = pickWant(); if (wnt) list.push(wnt); }
+      if (list.length) {
+        const want = group(list).flatMap(([key, cnt]) => Array(cnt).fill(key));
         const left = Math.random() < 0.5, sp = spotPos(spot);
         W.customers.push({ x: left ? -40 : ww + 40, y: road, type: ANIMALS[(Math.random() * ANIMALS.length) | 0], shirt: SHIRTS[(Math.random() * SHIRTS.length) | 0],
-          want, spot, state: 'in', path: [{ x: sp.x, y: road }, sp], phase: 0, walk: 0, t: 0, carry: null, born: time });
+          want, total: want.length, spot, state: 'in', path: [{ x: sp.x, y: road }, sp], phase: 0, walk: 0, t: 0, carry: [], born: time });
       }
-      W.spawnT = rnd(1.2, 2.8) - W.shopBonus * 0.15;
+      W.spawnT = rnd(0.7, 1.8) - W.shopBonus * 0.1;
     }
     for (const c of W.customers) {
       c.t += dt;
       if (c.path.length) {
-        const p = c.path[0], dx = p.x - c.x, dy = p.y - c.y, d = Math.hypot(dx, dy), v = 120 * dt;
+        const p = c.path[0], dx = p.x - c.x, dy = p.y - c.y, d = Math.hypot(dx, dy), v = WALK_C * dt;
         if (d <= v) { c.x = p.x; c.y = p.y; c.path.shift(); } else { c.x += (dx / d) * v; c.y += (dy / d) * v; }
-        c.walk = 1; c.phase += dt * 11;
+        c.walk = 1; c.phase += dt * 12;
         if (!c.path.length && c.state === 'in') { c.state = 'wait'; c.t = 0; }
       } else c.walk = Math.max(0, c.walk - dt * 6);
-      if (c.state === 'got' && c.t > 0.7) {
+      if (c.state === 'got' && c.t > 0.6) {
         c.state = 'out'; const sp = spotPos(c.spot);
         c.path = [{ x: sp.x, y: road }, { x: c.x < ww / 2 ? -50 : ww + 50, y: road }];
       }
     }
-    // serve: any waiting customer whose product is on the counter
+    // serve: hand each waiting customer the next thing on their list that is on the counter
     for (const c of W.customers.filter((q) => q.state === 'wait').sort((a, b) => a.born - b.born)) {
-      if ((k.stock[c.want] || 0) > 0) {
-        k.stock[c.want]--; c.state = 'serving'; dirty = true;
-        const from = pileTop(shopSlot(c.want), c.want, k.stock[c.want]);
-        const want = c.want;
-        fly(c.want, from, () => ({ x: c.x, y: c.y - 62 }), 0.42, () => {
-          c.state = 'got'; c.t = 0; c.carry = c.want; snd.happy();
-          payCoins(c.x, W.shop.y - 60, W.cfg.products[want].price);
-        }).coins = W.cfg.products[want].price;
-      } else if (c.t > 12 && sellKeys().length > 1 && !k.stock[c.want]) {
-        // nobody is bringing this: quietly change their wish to something else, never get angry
-        const nw = pickWant(); if (nw && nw !== c.want && (k.stock[nw] || 0) > 0) { c.want = nw; c.t = 0; }
+      const i = c.want.findIndex((key) => (k.stock[key] || 0) > 0);
+      if (i >= 0) {
+        const key = c.want.splice(i, 1)[0], price = W.cfg.products[key].price;
+        k.stock[key]--; c.state = 'serving'; dirty = true;
+        const from = pileTop(shopSlot(key), key, k.stock[key]);
+        fly(key, from, () => ({ x: c.x, y: c.y - 58 - carryH(c) }), 0.36, () => {
+          c.carry.push(key); c.t = 0; payCoins(c.x, W.shop.y - 60, price);
+          if (c.want.length) { c.state = 'wait'; snd.drop(); }
+          else { c.state = 'got'; snd.happy(); if (c.total > 1) payCoins(c.x, W.shop.y - 80, c.total); }
+        }).coins = price;
+      } else if (c.t > 12 && sellKeys().length > 1) {
+        // nobody is bringing this: quietly change one wish to something that is there, never get angry
+        const nw = pickWant(); if (nw && (k.stock[nw] || 0) > 0) { c.want[0] = nw; c.t = 0; }
       }
     }
     W.customers = W.customers.filter((c) => !(c.state === 'out' && !c.path.length));
   }
+  const carryH = (c) => c.carry.reduce((h, key) => h + (A.H[key] || 12) * 0.9, 0);
   function payCoins(x, y, value) {
     const n = Math.min(value, 6), each = Math.floor(value / n); let rest = value - each * n;
     for (let i = 0; i < n; i++) { const v = each + (rest-- > 0 ? 1 : 0); W.coinFx.push({ x: x + rnd(-10, 10), y, vx: rnd(-90, 90), vy: rnd(-330, -240), ph: 'jump', t: 0, value: v, spin: rnd(0, 6) }); }
@@ -395,7 +422,7 @@ export function mount(root) {
     }
   }
   function move(dt) {
-    const w = wanted(), tx = w.x * SPEED, ty = w.y * SPEED, k = Math.min(1, dt * 14);
+    const sp0 = SPEED * (1 + W.speedBonus), w = wanted(), tx = w.x * sp0, ty = w.y * sp0, k = Math.min(1, dt * 14);
     P.vx += (tx - P.vx) * k; P.vy += (ty - P.vy) * k;
     if (Math.abs(P.vx) < 2 && !w.x) P.vx = 0; if (Math.abs(P.vy) < 2 && !w.y) P.vy = 0;
     P.x += P.vx * dt; P.y += P.vy * dt;
@@ -427,7 +454,7 @@ export function mount(root) {
     if (aff) return { x: aff.x, y: aff.y - 52 };
     const near = (list) => list.sort((a, b) => Math.hypot(a.x - P.x, a.y - P.y) - Math.hypot(b.x - P.x, b.y - P.y))[0];
     if (P.stack.length) {
-      const sell = sellKeys(), want = new Set(W.customers.filter((c) => c.state === 'wait').map((c) => c.want));
+      const sell = sellKeys(), want = new Set(W.customers.filter((c) => c.state === 'wait').flatMap((c) => c.want));
       if (P.stack.some((k) => want.has(k) && sell.includes(k))) return { x: W.shop.x, y: W.shop.y - 150 };
       const m = near(W.st.filter((s) => s.on && s.kind === 'machine' && P.stack.some((k) => s.in[k] && (s.inb[k] || 0) < IN_CAP)));
       if (m) return { x: m.x, y: m.y - 100 };
@@ -578,6 +605,7 @@ export function mount(root) {
         case 'machine': {
           for (const k of inKeys(s)) { const b = inPile(s, k); c.fillStyle = 'rgba(0,0,0,.1)'; c.beginPath(); c.ellipse(b.x, b.y, 14, 5, 0, 0, Math.PI * 2); c.fill(); if (!(s.inb[k] > 0)) { c.globalAlpha = 0.35; A.item(c, k, b.x, b.y, 1); c.globalAlpha = 1; } else pile(c, b, k, s.inb[k]); }
           A.machine(c, s, time);
+          A.recipe(c, s.x, s.y - (s.look === 'blades' ? 182 : s.look === 'chimney' ? 140 : 118), s.in, s.make);
           const o = outPile(s); c.fillStyle = 'rgba(0,0,0,.1)'; c.beginPath(); c.ellipse(o.x, o.y, 16, 5, 0, 0, Math.PI * 2); c.fill();
           pile(c, o, s.make, s.n, 10);
           break;
@@ -594,9 +622,13 @@ export function mount(root) {
   }
   function drawCustomer(c, q) {
     A.animal(c, q.x, q.y, { type: q.type, shirt: q.shirt, phase: q.phase, walk: q.walk });
-    if (q.carry) A.item(c, q.carry, q.x, q.y - 54, 1.1);
-    if (q.state === 'wait' || q.state === 'serving') A.bubble(c, q.x + 4, q.y - 92, q.want, false, time + q.born);
-    if (q.state === 'got') A.bubble(c, q.x + 4, q.y - 96, null, true, time);
+    let h = 0; for (const key of q.carry) { A.item(c, key, q.x, q.y - 54 - h, 1.05); h += (A.H[key] || 12) * 0.9; }
+    const by = q.y - 92 - Math.max(0, h - 10);
+    if ((q.state === 'wait' || q.state === 'serving') && q.want.length) {
+      if (q.total === 1) A.bubble(c, q.x + 4, by, q.want[0], false, time + q.born);
+      else A.bubbleList(c, q.x + 4, by, group(q.want), time + q.born);
+    }
+    if (q.state === 'got') A.bubble(c, q.x + 4, by - 4, null, true, time);
   }
   function drawPlayer(c) {
     const stack = () => { for (let i = 0; i < P.stack.length; i++) { const p = stackPos(i); A.item(c, P.stack[i], p.x, p.y, 1); } };
@@ -612,6 +644,41 @@ export function mount(root) {
     }
   }
 
+  // ---------- explanation card for upgrades ----------
+  let newInfo = null, infoKey = '';
+  const listNL = (inp) => Object.keys(inp).map((k) => (inp[k] > 1 ? `${inp[k]} × ${NL[k]}` : NO_ARTICLE.has(k) ? NL[k] : `1 ${NL[k]}`)).join(' en ');
+  function describe(u) {
+    const st = (u.opens || []).map((id) => W.cfg.stations.find((q) => q.id === id)).filter(Boolean), s = st[0];
+    if (s && s.kind === 'machine') {
+      const pr = W.cfg.products[s.make].price, art = NO_ARTICLE.has(s.make) ? '' : 'een ';
+      return { title: MACHINE_NL[s.make] || 'Machine', text: `Breng ${listNL(s.in)}. De machine ${VERB_NL[s.look] || 'maakt'} er ${art}${NL[s.make]} van.` + (pr ? ` Verkoop het in de kraam voor ${pr} munten.` : ' Dat heb je weer nodig voor iets anders.'), draw: (c) => A.recipe(c, 0, 0, s.in, s.make) };
+    }
+    if (s && s.kind === 'gate') { const nw = WORLDS[s.to]; return { title: 'Regenboog', text: `Loop erdoor en je reist naar een nieuwe wereld: de ${nw ? nw.name : 'volgende wereld'}.`, draw: (c) => A.icon(c, 'gate', 0, 6, 1.6) }; }
+    if (s && SOURCE_NL[s.kind]) { const [t, x] = SOURCE_NL[s.kind]; return { title: st.length > 1 ? `${st.length} × ${t}` : t, text: x, draw: (c) => { A.icon(c, u.icon, -26, 4, 1.4); A.itemC(c, s.item, 26, 0, 1.4); } }; }
+    if (u.capacity) return { title: 'Grotere rugzak', text: `Je kunt ${u.capacity} dingen meer op je rug stapelen.`, draw: (c) => A.icon(c, 'bag', 0, 4, 1.7) };
+    if (u.spots) return { title: 'Grotere kraam', text: `De kraam wordt breder: plek voor ${u.spots === 1 ? '1 klant' : u.spots + ' klanten'} meer, en er komen vaker klanten.`, draw: (c) => A.icon(c, 'shop', 0, 4, 1.8) };
+    if (u.speed) return { title: 'Snelle schoenen', text: 'Hiermee loop je een stuk sneller rond.', draw: (c) => A.icon(c, 'shoes', 0, 2, 1.8) };
+    return { title: 'Iets nieuws', text: '', draw: (c) => A.icon(c, u.icon, 0, 4, 1.6) };
+  }
+  function updateInfo(dt) {
+    let u = null, fresh = false;
+    if (newInfo && (newInfo.t -= dt) > 0) { u = newInfo.u; fresh = true; } else newInfo = null;
+    if (!u) { let bd = 135; for (const q of W.unlocks) if (visible(q)) { const d = Math.hypot(P.x - q.x, P.y - q.y); if (d < bd) { bd = d; u = q; } } }
+    const key = u ? (fresh ? 'n' : 'u') + W.id + u.id + (fresh ? '' : Math.max(0, u.cost - u.paid)) : '';
+    if (key === infoKey) return; infoKey = key;
+    if (!u) { info.hidden = true; return; }
+    const d = describe(u);
+    infoB.innerHTML = (fresh ? '<em>NIEUW</em>' : '') + d.title; infoT.textContent = d.text;
+    infoS.textContent = fresh ? '' : `Kost ${Math.max(0, u.cost - u.paid)} munten. Ga op het vak staan om te betalen.`;
+    const r = 2, cw = 150, ch = 64; infoCv.width = cw * r; infoCv.height = ch * r;
+    const c = infoCv.getContext('2d'); c.setTransform(r, 0, 0, r, 0, 0); c.clearRect(0, 0, cw, ch);
+    c.translate(cw / 2, ch / 2);
+    // the recipe board can be wide: shrink it to fit
+    const sc = d.draw.length && u.opens && W.by[u.opens[0]]?.kind === 'machine' ? Math.min(1, 140 / (Object.keys(W.by[u.opens[0]].in).length * 42 + 76)) : 1;
+    c.scale(sc, sc); d.draw(c);
+    info.hidden = false;
+  }
+
   // ---------- main loop ----------
   function frame(now) {
     if (!alive) return;
@@ -625,7 +692,7 @@ export function mount(root) {
       if (P.tick <= 0) { P.tick = interact() ? STEP : 0.05; }
       payUnlocks(dt);
     }
-    updateStations(dt); updateCustomers(dt); updateCoins(dt);
+    updateStations(dt); updateCustomers(dt); updateCoins(dt); updateInfo(dt);
     for (const f of W.flyers) { f.t += dt; if (f.t >= f.dur) { f.dead = true; f.done && f.done(); } }
     W.flyers = W.flyers.filter((f) => !f.dead);
     for (const p of W.parts) { p.t += dt; p.vy += p.g * dt; p.x += p.vx * dt; p.y += p.vy * dt; }
