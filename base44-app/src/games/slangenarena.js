@@ -9,20 +9,26 @@ const SKINS = [['#ff595e', '#ffca3a'], ['#8ac926', '#1982c4'], ['#ff8fab', '#fff
 const CSS = `
 .sa{position:absolute;inset:0;overflow:hidden;background:#16213e;font-family:Nunito,system-ui,sans-serif;touch-action:none;user-select:none;-webkit-user-select:none}
 .sa canvas{position:absolute;inset:0;width:100%;height:100%}
-.sa-len{position:absolute;left:12px;bottom:calc(12px + env(safe-area-inset-bottom));color:#fff;font:900 15px Nunito,sans-serif;pointer-events:none;text-shadow:0 2px 0 rgba(0,0,0,.4)}
+.sa-len{position:absolute;left:0;right:0;top:10px;text-align:center;color:#fff;font:900 15px Nunito,sans-serif;pointer-events:none;text-shadow:0 2px 0 rgba(0,0,0,.4)}
 .sa-len b{font:26px Bungee,system-ui,sans-serif;display:block}
 .sa-top{position:absolute;right:10px;top:10px;background:rgba(0,0,0,.35);border-radius:12px;padding:6px 10px;color:#fff;font:800 13px Nunito,sans-serif;pointer-events:none;min-width:130px}
 .sa-top div{display:flex;justify-content:space-between;gap:10px}.sa-top .me{color:#ffd23f}
-.sa-boost{position:absolute;right:16px;bottom:calc(16px + env(safe-area-inset-bottom));width:84px;height:84px;border-radius:50%;border:0;background:rgba(255,210,63,.9);font:38px system-ui;box-shadow:0 5px 0 #b88a00}
+.sa-boost{position:absolute;bottom:calc(30px + env(safe-area-inset-bottom));width:92px;height:92px;touch-action:none;border-radius:50%;border:0;background:rgba(255,210,63,.9);font:38px system-ui;box-shadow:0 5px 0 #b88a00}
 .sa-boost.on{transform:translateY(4px);box-shadow:0 1px 0 #b88a00;background:#ffe27a}
+.sa-pad{position:absolute;bottom:calc(16px + env(safe-area-inset-bottom));width:150px;height:150px;border-radius:50%;background:rgba(255,255,255,.12);border:3px solid rgba(255,255,255,.35);touch-action:none}
+.sa-knob{position:absolute;left:50%;top:50%;width:62px;height:62px;margin:-31px 0 0 -31px;border-radius:50%;background:rgba(255,255,255,.75);box-shadow:0 3px 0 rgba(0,0,0,.25);pointer-events:none}
+.sa.rechts .sa-pad{right:16px}.sa.rechts .sa-boost{left:24px}
+.sa.links .sa-pad{left:16px}.sa.links .sa-boost{right:24px}
+.sa.kies .sa-pad,.sa.kies .sa-boost{display:none}
 .sa-tip{position:absolute;left:0;right:0;top:30%;text-align:center;color:#fff;font:900 19px Nunito,sans-serif;pointer-events:none;transition:opacity .5s;text-shadow:0 2px 0 rgba(0,0,0,.4)}
 `;
 
 export function mount(root, { difficulty = 0 } = {}) {
   const M = MODES[difficulty] || MODES[0];
   const el = document.createElement('div'); el.className = 'sa'; root.appendChild(el); injectCss(el, CSS);
-  el.insertAdjacentHTML('beforeend', `<canvas></canvas><div class="sa-len">Lengte<b>0</b></div><div class="sa-top"></div><button class="sa-boost" aria-label="Turbo">⚡</button><div class="sa-tip">Wijs met je vinger waar de slang heen moet.<br>Houd ⚡ ingedrukt voor turbo!</div>`);
-  const cv = el.querySelector('canvas'), ctx = cv.getContext('2d'), lenEl = el.querySelector('.sa-len b'), topEl = el.querySelector('.sa-top'), boostBtn = el.querySelector('.sa-boost'), tipEl = el.querySelector('.sa-tip');
+  el.insertAdjacentHTML('beforeend', `<canvas></canvas><div class="sa-len">Lengte<b>0</b></div><div class="sa-top"></div><div class="sa-pad"><div class="sa-knob"></div></div><button class="sa-boost" aria-label="Turbo">⚡</button><div class="sa-tip">Draai rondjes met je duim op het stuurwiel.<br>Houd ⚡ ingedrukt voor turbo!</div>`);
+  const cv = el.querySelector('canvas'), ctx = cv.getContext('2d'), lenEl = el.querySelector('.sa-len b'), topEl = el.querySelector('.sa-top'), boostBtn = el.querySelector('.sa-boost'), tipEl = el.querySelector('.sa-tip'), pad = el.querySelector('.sa-pad'), knob = el.querySelector('.sa-knob');
+  el.classList.add('kies');
   let W = 400, H = 700, dpr = 1;
   const stopFit = fitCanvas(cv, (w, h, d) => { W = w; H = h; dpr = d; });
 
@@ -44,7 +50,7 @@ export function mount(root, { difficulty = 0 } = {}) {
     const names = [...NAMES].sort(() => Math.random() - 0.5);
     me = makeSnake(true, 'Jij');
     for (let i = 0; i < M.bots; i++) makeSnake(false, names[i % names.length]);
-    best = 0; state = 'play'; tipEl.style.opacity = '1'; setTimeout(() => (tipEl.style.opacity = '0'), 4000);
+    best = 0; state = 'pick'; tipEl.style.opacity = '0'; lenEl.textContent = Math.round(me.len);
     cam.x = me.x; cam.y = me.y;
   }
 
@@ -186,25 +192,42 @@ export function mount(root, { difficulty = 0 } = {}) {
     ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.beginPath(); ctx.arc(mx, my, mr, 0, 7); ctx.fill(); ctx.strokeStyle = 'rgba(255,77,109,.7)'; ctx.lineWidth = 2; ctx.stroke();
     for (const s of snakes) if (s.alive) { ctx.fillStyle = s.me ? '#ffd23f' : 'rgba(255,255,255,.55)'; ctx.beginPath(); ctx.arc(mx + (s.x / ARENA) * mr, my + (s.y / ARENA) * mr, s.me ? 3.5 : 1.8, 0, 7); ctx.fill(); }
   }
-  function frame(now) { raf = requestAnimationFrame(frame); const dt = Math.min(0.04, (now - last) / 1000 || 0); last = now; update(dt); draw(); }
+  function frame(now) { raf = requestAnimationFrame(frame); const dt = Math.min(0.04, (now - last) / 1000 || 0); last = now; if (state !== 'pick') update(dt); draw(); }
 
-  // steering: point with your finger (direction from the middle of the screen)
-  const ptrs = new Map();
-  cv.addEventListener('pointerdown', (e) => { wakeAudio(); ptrs.set(e.pointerId, e); setAim(e); if (ptrs.size >= 2) boosting = true; });
-  cv.addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse' || ptrs.has(e.pointerId)) { if (ptrs.has(e.pointerId)) ptrs.set(e.pointerId, e); setAim(e); } });
-  const up = (e) => { ptrs.delete(e.pointerId); if (ptrs.size < 2 && !boostHeld) boosting = false; };
-  cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
-  function setAim(e) { const r = cv.getBoundingClientRect(); const dx = e.clientX - r.left - W / 2, dy = e.clientY - r.top - H / 2; if (Math.hypot(dx, dy) > 10) aim = Math.atan2(dy, dx); }
-  let boostHeld = false;
-  boostBtn.addEventListener('pointerdown', (e) => { e.preventDefault(); wakeAudio(); boostHeld = true; boosting = true; boostBtn.classList.add('on'); });
-  const bUp = () => { boostHeld = false; boosting = ptrs.size >= 2; boostBtn.classList.remove('on'); };
-  boostBtn.addEventListener('pointerup', bUp); boostBtn.addEventListener('pointercancel', bUp); boostBtn.addEventListener('pointerleave', bUp);
+  // steering: a thumb wheel at the bottom (draw circles/eights on it); the boost button sits on the other side
+  let padId = null, boostHeld = false;
+  function padAim(e) {
+    const r = pad.getBoundingClientRect(), dx = e.clientX - (r.left + r.width / 2), dy = e.clientY - (r.top + r.height / 2), d = Math.hypot(dx, dy), max = r.width / 2 - 20;
+    if (d > 8) aim = Math.atan2(dy, dx);
+    const k = d > max ? max / d : 1; knob.style.transform = `translate(${dx * k}px,${dy * k}px)`;
+  }
+  pad.addEventListener('pointerdown', (e) => { e.preventDefault(); wakeAudio(); padId = e.pointerId; try { pad.setPointerCapture(e.pointerId); } catch {} padAim(e); });
+  pad.addEventListener('pointermove', (e) => { if (e.pointerId === padId) padAim(e); });
+  const padUp = (e) => { if (e.pointerId !== padId) return; padId = null; knob.style.transform = ''; };
+  pad.addEventListener('pointerup', padUp); pad.addEventListener('pointercancel', padUp);
+  // with a mouse you can still point anywhere
+  cv.addEventListener('pointermove', (e) => { if (e.pointerType !== 'mouse') return; const r = cv.getBoundingClientRect(), dx = e.clientX - r.left - W / 2, dy = e.clientY - r.top - H / 2; if (Math.hypot(dx, dy) > 10) aim = Math.atan2(dy, dx); });
+  cv.addEventListener('pointerdown', (e) => { if (e.pointerType === 'mouse') { wakeAudio(); boosting = true; } });
+  cv.addEventListener('pointerup', (e) => { if (e.pointerType === 'mouse' && !boostHeld) boosting = false; });
+  boostBtn.addEventListener('pointerdown', (e) => { e.preventDefault(); wakeAudio(); boostHeld = true; boosting = true; boostBtn.classList.add('on'); try { boostBtn.setPointerCapture(e.pointerId); } catch {} });
+  const bUp = () => { boostHeld = false; boosting = false; boostBtn.classList.remove('on'); };
+  boostBtn.addEventListener('pointerup', bUp); boostBtn.addEventListener('pointercancel', bUp);
+  function askHand() {
+    const go = (hand) => {
+      store.set('sa-hand', hand); el.classList.remove('kies', 'links', 'rechts'); el.classList.add(hand);
+      state = 'play'; tipEl.style.opacity = '1'; setTimeout(() => (tipEl.style.opacity = '0'), 4000);
+    };
+    const prev = store.get('sa-hand', 'rechts');
+    const opts = [{ label: '✋ Rechtshandig', alt: prev !== 'rechts', onClick: () => go('rechts') }, { label: '🤚 Linkshandig', alt: prev !== 'links', onClick: () => go('links') }];
+    dialog(el, { title: 'Links of rechts?', text: 'Met welke hand stuur je? Het stuurwiel komt aan die kant, de ⚡ turboknop aan de andere kant.', buttons: opts });
+  }
   const keys = new Set();
   const kd = (e) => { if (e.key === ' ') { e.preventDefault(); boosting = true; } keys.add(e.key); };
   const ku = (e) => { if (e.key === ' ') boosting = false; keys.delete(e.key); };
   window.addEventListener('keydown', kd); window.addEventListener('keyup', ku);
   const keyTurn = setInterval(() => { if (!me) return; if (keys.has('ArrowLeft')) aim = me.a - 0.5; if (keys.has('ArrowRight')) aim = me.a + 0.5; }, 30);
   start();
+  askHand();
   raf = requestAnimationFrame((n) => { last = n; frame(n); });
   return { destroy() { cancelAnimationFrame(raf); clearInterval(keyTurn); stopFit(); window.removeEventListener('keydown', kd); window.removeEventListener('keyup', ku); el.remove(); } };
 }
