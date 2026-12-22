@@ -5,7 +5,15 @@ import { injectCss, store, sfx, tone, wakeAudio, dialog, fitCanvas, reportScore,
 const MODES = [{ bots: 8, smart: 0.25, speed: 0.9 }, { bots: 12, smart: 0.55, speed: 1 }, { bots: 16, smart: 0.85, speed: 1.08 }];
 const ARENA = 2400, SEG = 9, SPEED = 150, BOOST = 290, TURN = 4.2, CELL = 80;
 const NAMES = ['Kronkel', 'Wiebel', 'Slinger', 'Spaghetti', 'Sissi', 'Zigzag', 'Noedel', 'Kringel', 'Slurf', 'Bibber', 'Glibber', 'Draai', 'Lintje', 'Krul', 'Swiebertje', 'Vlotje', 'Spiraal', 'Pruttel'];
-const SKINS = [['#ff595e', '#ffca3a'], ['#8ac926', '#1982c4'], ['#ff8fab', '#ffffff'], ['#c77dff', '#4cc9f0'], ['#ff9f43', '#2b2d42'], ['#06d6a0', '#ffd166'], ['#118ab2', '#ef476f'], ['#f72585', '#7209b7'], ['#4361ee', '#4cc9f0'], ['#ffbe0b', '#fb5607']];
+// Every snake in a match gets its own look: a unique main colour, second colour and pattern.
+const SKINS = [
+  ['#ff595e', '#ffca3a', 'band'], ['#8ac926', '#1982c4', 'dots'], ['#ff8fab', '#ffffff', 'band'], ['#c77dff', '#4cc9f0', 'spine'],
+  ['#ff9f43', '#2b2d42', 'band'], ['#06d6a0', '#ffd166', 'dots'], ['#118ab2', '#ef476f', 'spine'], ['#f72585', '#7209b7', 'band'],
+  ['#4361ee', '#ffffff', 'dots'], ['#ffbe0b', '#fb5607', 'spine'], ['#9b5de5', '#f15bb5', 'band'], ['#00bbf9', '#fee440', 'dots'],
+  ['#e63946', '#f1faee', 'spine'], ['#2a9d8f', '#e9c46a', 'band'], ['#6a4c93', '#ffca3a', 'dots'], ['#ff006e', '#3a86ff', 'spine'],
+  ['#f8f9fa', '#212529', 'band'], ['#b5651d', '#ffe5b4', 'dots'], ['#444b6e', '#9bf6ff', 'spine'], ['#ff7b00', '#ffffff', 'dots'],
+  ['#ffd6a5', '#9d4edd', 'spine'], ['#d00000', '#000000', 'band'], ['#f4a261', '#264653', 'spine'], ['#3d348b', '#f7b801', 'dots'],
+];
 const CSS = `
 .sa{position:absolute;inset:0;overflow:hidden;background:#16213e;font-family:Nunito,system-ui,sans-serif;touch-action:none;user-select:none;-webkit-user-select:none}
 .sa canvas{position:absolute;inset:0;width:100%;height:100%}
@@ -37,9 +45,12 @@ export function mount(root, { difficulty = 0 } = {}) {
   const rnd = (a, b) => a + Math.random() * (b - a);
   function addOrb(x, y, v = 1, c) { orbs.push({ x, y, v, r: 3 + v * 1.6, c: c || `hsl(${(Math.random() * 360) | 0} 90% 65%)`, ph: Math.random() * 6 }); }
   function spawnPoint() { for (let i = 0; i < 40; i++) { const a = Math.random() * 6.283, r = Math.sqrt(Math.random()) * (ARENA - 300); const x = Math.cos(a) * r, y = Math.sin(a) * r; if (!snakes.some((s) => s.alive && Math.hypot(s.x - x, s.y - y) < 400)) return [x, y]; } return [0, 0]; }
+  // pick a look and a name nobody else in the arena has right now
+  function freeSkin() { const used = new Set(snakes.filter((q) => q.alive || q.me).map((q) => q.skin)); const free = SKINS.filter((k) => !used.has(k)); return free[(Math.random() * free.length) | 0] || SKINS[0]; }
+  function freeName() { const used = new Set(snakes.filter((q) => q.alive || q.me).map((q) => q.name)); const free = NAMES.filter((n) => !used.has(n)); return free[(Math.random() * free.length) | 0] || 'Slang'; }
   function makeSnake(isMe, name) {
     const [x, y] = spawnPoint(), a = Math.random() * 6.283;
-    const s = { x, y, a, ta: a, len: isMe ? 140 : rnd(120, 520), trail: [], alive: true, me: isMe, name, skin: SKINS[(Math.random() * SKINS.length) | 0], boost: false, think: 0, eat: 0 };
+    const s = { x, y, a, ta: a, len: isMe ? 140 : rnd(120, 520), trail: [], alive: true, me: isMe, name, skin: freeSkin(), boost: false, think: 0, eat: 0 };
     for (let i = 0; i < 60; i++) s.trail.push({ x: x - Math.cos(a) * i * 3, y: y - Math.sin(a) * i * 3 });
     snakes.push(s); return s;
   }
@@ -138,7 +149,7 @@ export function mount(root, { difficulty = 0 } = {}) {
     }
     // keep the arena lively
     snakes = snakes.filter((s) => s.alive || s.me);
-    while (snakes.filter((s) => !s.me).length < M.bots) makeSnake(false, NAMES[(Math.random() * NAMES.length) | 0]);
+    while (snakes.filter((s) => !s.me).length < M.bots) makeSnake(false, freeName());
     while (orbs.length < 1500) { const a = Math.random() * 6.283, r = Math.sqrt(Math.random()) * (ARENA - 40); addOrb(Math.cos(a) * r, Math.sin(a) * r, Math.random() < 0.08 ? 3 : 1); }
     if (me.alive) { best = Math.max(best, me.len); lenEl.textContent = Math.round(me.len); }
     const tz = Math.max(0.45, Math.min(1.05, Math.min(W, H) / 700 * (1.1 - Math.min(0.5, me.len / 6000))));
@@ -173,8 +184,17 @@ export function mount(root, { difficulty = 0 } = {}) {
       if (!pts.length || pts.every((p) => Math.abs(p.x - cam.x) > vx + 200 || Math.abs(p.y - cam.y) > vy + 200)) continue;
       if (s.boost) { ctx.globalAlpha = 0.35; ctx.fillStyle = s.skin[0]; for (let i = pts.length - 1; i >= 0; i -= 2) { ctx.beginPath(); ctx.arc(sx(pts[i].x), sy(pts[i].y), w * z * 1.5, 0, 7); ctx.fill(); } ctx.globalAlpha = 1; }
       for (let i = pts.length - 1; i >= 0; i--) {
-        const p = pts[i]; ctx.fillStyle = Math.floor(i / 3) % 2 ? s.skin[1] : s.skin[0];
+        const p = pts[i], pat = s.skin[2];
+        ctx.fillStyle = pat === 'band' && Math.floor(i / 3) % 2 ? s.skin[1] : s.skin[0];
         ctx.beginPath(); ctx.arc(sx(p.x), sy(p.y), w * z, 0, 7); ctx.fill();
+      }
+      // pattern on top of the body: dots or a line along the back
+      if (s.skin[2] !== 'band') {
+        ctx.fillStyle = s.skin[1];
+        for (let i = pts.length - 1; i >= 0; i--) {
+          if (s.skin[2] === 'dots' && i % 3) continue;
+          ctx.beginPath(); ctx.arc(sx(pts[i].x), sy(pts[i].y), w * z * (s.skin[2] === 'dots' ? 0.45 : 0.34), 0, 7); ctx.fill();
+        }
       }
       // head
       const hx = sx(s.x), hy = sy(s.y), ca = Math.cos(s.a), sa = Math.sin(s.a);
