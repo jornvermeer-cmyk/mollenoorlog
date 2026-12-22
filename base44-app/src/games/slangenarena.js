@@ -201,7 +201,7 @@ export function mount(root, { difficulty = 0 } = {}) {
     if (d > 8) aim = Math.atan2(dy, dx);
     const k = d > max ? max / d : 1; knob.style.transform = `translate(${dx * k}px,${dy * k}px)`;
   }
-  pad.addEventListener('pointerdown', (e) => { e.preventDefault(); wakeAudio(); padId = e.pointerId; try { pad.setPointerCapture(e.pointerId); } catch {} padAim(e); });
+  pad.addEventListener('pointerdown', (e) => { e.preventDefault(); wakeAudio(); padId = e.pointerId; try { pad.setPointerCapture(e.pointerId); } catch { /* older browsers */ } padAim(e); });
   pad.addEventListener('pointermove', (e) => { if (e.pointerId === padId) padAim(e); });
   const padUp = (e) => { if (e.pointerId !== padId) return; padId = null; knob.style.transform = ''; };
   pad.addEventListener('pointerup', padUp); pad.addEventListener('pointercancel', padUp);
@@ -209,7 +209,7 @@ export function mount(root, { difficulty = 0 } = {}) {
   cv.addEventListener('pointermove', (e) => { if (e.pointerType !== 'mouse') return; const r = cv.getBoundingClientRect(), dx = e.clientX - r.left - W / 2, dy = e.clientY - r.top - H / 2; if (Math.hypot(dx, dy) > 10) aim = Math.atan2(dy, dx); });
   cv.addEventListener('pointerdown', (e) => { if (e.pointerType === 'mouse') { wakeAudio(); boosting = true; } });
   cv.addEventListener('pointerup', (e) => { if (e.pointerType === 'mouse' && !boostHeld) boosting = false; });
-  boostBtn.addEventListener('pointerdown', (e) => { e.preventDefault(); wakeAudio(); boostHeld = true; boosting = true; boostBtn.classList.add('on'); try { boostBtn.setPointerCapture(e.pointerId); } catch {} });
+  boostBtn.addEventListener('pointerdown', (e) => { e.preventDefault(); wakeAudio(); boostHeld = true; boosting = true; boostBtn.classList.add('on'); try { boostBtn.setPointerCapture(e.pointerId); } catch { /* older browsers */ } });
   const bUp = () => { boostHeld = false; boosting = false; boostBtn.classList.remove('on'); };
   boostBtn.addEventListener('pointerup', bUp); boostBtn.addEventListener('pointercancel', bUp);
   function askHand() {
