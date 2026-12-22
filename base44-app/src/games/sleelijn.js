@@ -1,44 +1,95 @@
 // Sleelijn: draw lines with your finger, press play and watch the sledder ride them.
-import { clamp, fitCanvas, injectCss, sfx, store, tone, wakeAudio } from './common.js';
+// Extra: ready-made tricks (looping, ramp, bumps) you drag into place, undo/redo (5 steps),
+// and with an account 3 save slots (the route passes a `cloud` helper for that).
+import { clamp, dialog, fitCanvas, injectCss, sfx, store, tone, wakeAudio } from './common.js';
 
-const R = 7, G = 520, TAU = Math.PI * 2;
+const R = 7, G = 520, TAU = Math.PI * 2, TURBO = 1000, UNDO_MAX = 5, SNAP = 34;
 
 const CSS = `
 .sl{position:absolute;inset:0;overflow:hidden;background:#fdfcf7;font-family:Nunito,system-ui,sans-serif;touch-action:none;user-select:none;-webkit-user-select:none}
 .sl canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
-.sl-bar{position:absolute;left:50%;bottom:calc(12px + env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;gap:6px;padding:6px;border-radius:22px;background:rgba(20,26,51,.88);box-shadow:0 6px 18px rgba(0,0,0,.25)}
-.sl-bar button{width:58px;height:58px;border:0;border-radius:16px;background:transparent;color:#fff;font:900 11px Nunito,sans-serif;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;cursor:pointer}
-.sl-bar button span{font-size:24px;line-height:1}
+.sl-bar{position:absolute;left:50%;bottom:calc(10px + env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;gap:4px;padding:5px;border-radius:20px;background:rgba(20,26,51,.9);box-shadow:0 6px 18px rgba(0,0,0,.25);max-width:calc(100% - 12px);box-sizing:border-box}
+.sl-bar button,.sl-top button{--s:clamp(42px,11.5vw,56px);width:var(--s);height:var(--s);flex:0 1 auto;min-width:0;border:0;border-radius:14px;background:transparent;color:#fff;font:900 10px Nunito,sans-serif;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;cursor:pointer;padding:0;position:relative}
+.sl-bar button span,.sl-top button span{font-size:clamp(18px,5vw,23px);line-height:1}
+.sl-bar button.dd::after{content:'▾';position:absolute;right:3px;top:2px;font-size:10px;opacity:.8}
 .sl-bar button.on{background:#fff;color:#141a33}
-.sl-bar button.play{background:#2fb24a;width:74px}
-.sl-bar button.play.stop{background:#e63946}
-.sl-bar button.pause{background:#f4a62a}
-.sl-bar button.pause[hidden]{display:none}
-.sl-zoom{position:absolute;right:12px;top:12px;display:flex;flex-direction:column;gap:6px}
-.sl-zoom button{width:50px;height:50px;border:0;border-radius:14px;background:rgba(20,26,51,.88);color:#fff;font:900 26px Nunito,sans-serif;cursor:pointer;box-shadow:0 4px 12px rgba(0,0,0,.2)}
-.sl-zoom .pct{font:900 12px Nunito,sans-serif;color:#141a33;text-align:center;opacity:.7}
-.sl-info{position:absolute;top:10px;left:0;right:0;text-align:center;font:900 16px Nunito,sans-serif;color:#141a33;pointer-events:none;opacity:.7}
+.sl-bar button:disabled{opacity:.3}
+.sl-bar .sep{width:1px;background:rgba(255,255,255,.18);margin:6px 1px;flex:0 0 auto}
+.sl-bar button.play{background:#2fb24a;--s:clamp(48px,13vw,64px)}
+.sl-bar button.play.pausing{background:#f4a62a}
+.sl-bar button.stop{background:#e63946}
+.sl-bar button[hidden],.sl-top [hidden]{display:none}
+.sl-top{position:absolute;right:10px;top:10px;display:flex;flex-direction:column;align-items:flex-end;gap:6px}
+.sl-top button{background:rgba(20,26,51,.9);box-shadow:0 4px 12px rgba(0,0,0,.2);font-size:22px}
+.sl-top .logo{width:auto;padding:0 10px;flex-direction:row;gap:6px;font:900 14px Nunito,sans-serif;background:#3b4a8f}
+.sl-top .logo span{font-size:24px}
+.sl-top .pct{font:900 12px Nunito,sans-serif;color:#141a33;text-align:center;opacity:.7;width:56px}
+.sl-menu{position:absolute;z-index:15;min-width:180px;background:#fff;color:#141a33;border-radius:18px;padding:6px;box-shadow:0 12px 30px rgba(0,0,0,.3);display:flex;flex-direction:column;gap:2px}
+.sl-menu button{display:flex;align-items:center;gap:10px;border:0;background:transparent;border-radius:12px;padding:10px 12px;font:800 16px Nunito,sans-serif;color:#141a33;text-align:left;cursor:pointer;min-height:44px}
+.sl-menu button:active,.sl-menu button.on{background:#e9edff}
+.sl-menu button span{font-size:22px;width:28px;text-align:center}
+.sl-menu .t{font:900 12px Nunito,sans-serif;opacity:.55;padding:6px 12px 2px;text-transform:uppercase;letter-spacing:.05em}
+.sl-info{position:absolute;top:12px;left:12px;right:150px;font:900 16px Nunito,sans-serif;color:#141a33;pointer-events:none;opacity:.75}
 `;
 
-export function mount(root) {
+const TOOLS = { pen: ['✏️', 'Lijn'], turbo: ['🚀', 'Turbo'], erase: ['🧽', 'Gum'] };
+const TRICKS = { loop: ['🎢', 'Looping'], ramp: ['⛷️', 'Schans'], bumps: ['〰️', 'Hobbels'] };
+
+// Ready-made tricks, relative to their start point (where the sled comes in, riding to the right).
+// Their lines are one-sided: the sled only rides on the side shown, so it can go *inside* a looping.
+function trickLines(tr) {
+  const P = (x, y) => [tr.x + x, tr.y + y];
+  const out = [];
+  if (tr.kind === 'loop') {
+    const r = 55, cx = 150, cy = -r;
+    out.push({ t: 'turbo', one: true, p: [P(0, 0), P(110, 0)] });
+    out.push({ t: 'pen', one: true, p: [P(110, 0), P(cx, 0)] });
+    // the circle, from the bottom up the right side, over the top and back down
+    const loop = [];
+    for (let k = 0; k <= 40; k++) {
+      const f = k / 40, a = Math.PI / 2 - f * TAU;
+      loop.push(P(cx + r * Math.cos(a), cy + r * Math.sin(a)));
+    }
+    out.push({ t: 'pen', one: true, loop: true, p: loop });
+    out.push({ t: 'pen', one: true, p: [P(cx, 0), P(cx + 130, 0), P(cx + 190, 18)] });
+  } else if (tr.kind === 'ramp') {
+    const pts = [P(0, 0), P(70, 0)];
+    for (let k = 1; k <= 10; k++) { const a = (k / 10) * 0.75; pts.push(P(70 + 80 * Math.sin(a), 80 - 80 * Math.cos(a))); }
+    // the ramp bends upwards: flip y
+    out.push({ t: 'pen', one: true, p: pts.map(([x, y]) => [x, 2 * tr.y - y]) });
+  } else if (tr.kind === 'bumps') {
+    const pts = [];
+    for (let k = 0; k <= 48; k++) { const x = k * 6; pts.push(P(x, -Math.max(0, Math.sin((x / 288) * 4 * Math.PI)) * 10 + x * 0.14)); }
+    out.push({ t: 'pen', one: true, p: pts });
+  }
+  return out;
+}
+
+export function mount(root, { cloud = null } = {}) {
   const el = document.createElement('div');
   el.className = 'sl';
   root.appendChild(el);
   injectCss(el, CSS);
   el.insertAdjacentHTML('beforeend', `<canvas></canvas>
     <div class="sl-info">Teken een lijn en druk op start!</div>
-    <div class="sl-bar">
-      <button data-t="pen" class="on"><span>✏️</span>Lijn</button>
-      <button data-t="turbo"><span>🚀</span>Turbo</button>
-      <button data-t="erase"><span>🧽</span>Gum</button>
-      <button data-t="pan"><span>✋</span>Schuif</button>
-      <button data-a="clear"><span>🗑️</span>Wis</button>
-      <button data-a="pause" class="pause" hidden><span>⏸</span>Pauze</button>
-      <button data-a="play" class="play"><span>▶</span>Start</button>
+    <div class="sl-top">
+      <button class="logo" data-m="main" aria-label="Menu"><span>🛷</span>▾</button>
+      <button data-z="in" aria-label="Inzoomen">+</button><div class="pct">100%</div><button data-z="out" aria-label="Uitzoomen">−</button>
     </div>
-    <div class="sl-zoom"><button data-z="in" aria-label="Inzoomen">+</button><div class="pct">100%</div><button data-z="out" aria-label="Uitzoomen">−</button></div>`);
+    <div class="sl-bar">
+      <button data-m="tool" class="dd on tool" aria-label="Kies wat je tekent"><span>✏️</span>Lijn</button>
+      <button data-m="trick" class="dd" aria-label="Trucs"><span>🎢</span>Trucs</button>
+      <button data-t="pan" aria-label="Schuiven"><span>✋</span>Schuif</button>
+      <div class="sep"></div>
+      <button data-a="undo" aria-label="Stap terug"><span>↶</span>Terug</button>
+      <button data-a="redo" aria-label="Stap vooruit"><span>↷</span>Vooruit</button>
+      <div class="sep"></div>
+      <button data-a="stop" class="stop" hidden aria-label="Stop"><span>■</span>Stop</button>
+      <button data-a="play" class="play"><span>▶</span>Start</button>
+    </div>`);
   const cv = el.querySelector('canvas'), ctx = cv.getContext('2d');
-  const info = el.querySelector('.sl-info'), playBtn = el.querySelector('.play'), pauseBtn = el.querySelector('.pause'), pctEl = el.querySelector('.pct');
+  const info = el.querySelector('.sl-info'), playBtn = el.querySelector('.play'), stopBtn = el.querySelector('.stop'), pctEl = el.querySelector('.pct');
+  const toolBtn = el.querySelector('.tool'), undoBtn = el.querySelector('[data-a="undo"]'), redoBtn = el.querySelector('[data-a="redo"]');
 
   let W = 300, H = 500, dpr = 1, Z = 1;
   const stopFit = fitCanvas(cv, (w, h, d) => { W = w; H = h; dpr = d; Z = clamp(Math.min(w, h) / 520, 1, 1.7); });
@@ -53,71 +104,196 @@ export function mount(root) {
     pctEl.textContent = Math.round(uz * 100) + '%'; store.set('sl-zoom', uz);
   }
   pctEl.textContent = Math.round(uz * 100) + '%';
-  el.querySelector('.sl-zoom').addEventListener('click', (e) => {
-    const b = e.target.closest('button'); if (!b) return;
-    wakeAudio(); sfx.tap(); zoomTo(uz * (b.dataset.z === 'in' ? 1.25 : 0.8));
-  });
   cv.addEventListener('wheel', (e) => { e.preventDefault(); const b = cv.getBoundingClientRect(); zoomTo(uz * Math.exp(-e.deltaY * 0.0015), e.clientX - b.left, e.clientY - b.top); }, { passive: false });
 
   const START = { x: 80, y: 80 };
-  const defaultLines = () => [{ t: 'pen', p: [[40, 100], [140, 150], [260, 230]] }];
-  let lines = store.get('sl-lines', null) || defaultLines();
+  const defaultLevel = () => ({ lines: [{ t: 'pen', p: [[40, 100], [140, 150], [260, 230]] }], tricks: [] });
+  const loadLocal = () => {
+    const lv = store.get('sl-level', null);
+    if (lv && Array.isArray(lv.lines)) return { lines: lv.lines, tricks: lv.tricks || [] };
+    const old = store.get('sl-lines', null); // older saves held only the lines
+    return old ? { lines: old, tricks: [] } : defaultLevel();
+  };
+  let { lines, tricks } = loadLocal();
   let tool = 'pen', playing = false, paused = false, rider, cam = { x: 0, y: 0 }, editCam = { x: 0, y: 0 }, drawing = null, panning = null, raf = 0, last = 0, dist = 0, trail = [];
-  const save = () => store.set('sl-lines', lines);
+  let placing = null, segs = [], segsDirty = true, offLoops = new Set(), closeDlg = null, menuEl = null;
+  const save = () => { store.set('sl-level', { lines, tricks }); segsDirty = true; };
 
-  function resetRider(keepTrail) { rider = { x: START.x, y: START.y, vx: 40, vy: 0, ang: 0, ground: false, crashed: false }; dist = 0; if (!keepTrail) trail = []; }
+  // ----- undo / redo: snapshots of the drawing, at most 5 steps back -----
+  const undoStack = [], redoStack = [];
+  const snap = () => JSON.stringify({ lines, tricks });
+  function remember(s = snap()) { undoStack.push(s); if (undoStack.length > UNDO_MAX) undoStack.shift(); redoStack.length = 0; updUndo(); }
+  function restore(s) { ({ lines, tricks } = JSON.parse(s)); placing = null; save(); }
+  function undo() { if (!undoStack.length || !canEdit()) return; redoStack.push(snap()); restore(undoStack.pop()); sfx.tap(); updUndo(); }
+  function redo() { if (!redoStack.length || !canEdit()) return; undoStack.push(snap()); restore(redoStack.pop()); sfx.tap(); updUndo(); }
+  function updUndo() { undoBtn.disabled = !undoStack.length; redoBtn.disabled = !redoStack.length; }
+  updUndo();
+
+  function resetRider(keepTrail) { rider = { x: START.x, y: START.y, vx: 40, vy: 0, ang: 0, ground: false }; dist = 0; offLoops = new Set(); if (!keepTrail) trail = []; }
   resetRider();
 
-  // --- input ---
-  el.querySelector('.sl-bar').addEventListener('click', (e) => {
+  // ----- dropdown menus -----
+  function closeMenu() { menuEl?.remove(); menuEl = null; }
+  function openMenu(anchor, items) {
+    closeMenu();
+    menuEl = document.createElement('div');
+    menuEl.className = 'sl-menu';
+    for (const it of items) {
+      if (it.title) { menuEl.insertAdjacentHTML('beforeend', `<div class="t">${it.title}</div>`); continue; }
+      const b = document.createElement('button');
+      b.innerHTML = `<span>${it.icon}</span>${it.label}`;
+      if (it.on) b.classList.add('on');
+      b.onclick = (e) => { e.stopPropagation(); closeMenu(); wakeAudio(); sfx.tap(); it.run(); };
+      menuEl.appendChild(b);
+    }
+    el.appendChild(menuEl);
+    const a = anchor.getBoundingClientRect(), r = el.getBoundingClientRect(), m = menuEl.getBoundingClientRect();
+    const left = clamp(a.left - r.left + a.width / 2 - m.width / 2, 6, r.width - m.width - 6);
+    const below = a.top - r.top < r.height / 2;
+    menuEl.style.left = left + 'px';
+    menuEl.style.top = (below ? a.bottom - r.top + 6 : a.top - r.top - m.height - 6) + 'px';
+  }
+  el.addEventListener('pointerdown', (e) => { if (menuEl && !menuEl.contains(e.target) && !e.target.closest('[data-m]')) closeMenu(); }, true);
+
+  function setTool(t) {
+    tool = t; placing = null;
+    if (TOOLS[t]) toolBtn.innerHTML = `<span>${TOOLS[t][0]}</span>${TOOLS[t][1]}`;
+    toolBtn.classList.toggle('on', !!TOOLS[t]);
+    el.querySelector('[data-t="pan"]').classList.toggle('on', t === 'pan');
+  }
+
+  function confirm(title, text, yes, onYes) {
+    closeDlg?.();
+    closeDlg = dialog(el, { title, text, color: '#3b4a8f', buttons: [{ label: yes, onClick: onYes }, { label: 'Nee, toch niet', alt: true }] });
+  }
+
+  function mainMenu(anchor) {
+    openMenu(anchor, [
+      { icon: '🔄', label: 'Opnieuw beginnen', run: () => confirm('Opnieuw beginnen?', 'Weet je het zeker? Je hele tekening wordt gewist.', 'Ja, wis alles', () => { if (playing) stopRun(''); remember(); lines = []; tricks = []; save(); trail = []; info.textContent = 'Alles weg. Teken iets nieuws!'; sfx.pop(); }) },
+      { icon: '💾', label: 'Opslaan', run: () => slots('save') },
+      { icon: '📂', label: 'Laden', run: () => slots('load') },
+    ]);
+  }
+
+  // ----- the account's 3 save slots -----
+  async function slots(kind) {
+    if (playing) stopRun('');
+    if (!cloud) return;
+    if (!cloud.loggedIn()) {
+      closeDlg?.();
+      closeDlg = dialog(el, { title: 'Inloggen', text: 'Log in met je account om tot 3 levels op te slaan en later verder te gaan.', color: '#3b4a8f', buttons: [{ label: 'Inloggen', onClick: () => cloud.login() }, { label: 'Later', alt: true }] });
+      return;
+    }
+    closeDlg?.();
+    closeDlg = dialog(el, { title: 'Even laden…', color: '#3b4a8f', buttons: [] });
+    let list = [];
+    try { list = await cloud.list(); } catch { closeDlg?.(); closeDlg = dialog(el, { title: 'Oeps', text: 'Het lukte niet om je levels op te halen. Probeer het zo nog eens.', buttons: [{ label: 'Oké' }] }); return; }
+    closeDlg?.();
+    const when = (r) => { const d = new Date(r.updated_date || r.created_date); return isNaN(d) ? '' : ' · ' + d.toLocaleDateString('nl-NL', { day: 'numeric', month: 'short' }); };
+    const bySlot = (n) => list.find((r) => r.slot === n);
+    const buttons = [1, 2, 3].map((n) => {
+      const r = bySlot(n);
+      const label = `${kind === 'save' ? '💾' : '📂'} Level ${n}${r ? when(r) : ' · leeg'}`;
+      return { label, onClick: () => (kind === 'save' ? saveSlot(n, r) : loadSlot(n, r)) };
+    });
+    buttons.push({ label: 'Annuleer', alt: true });
+    closeDlg = dialog(el, { title: kind === 'save' ? 'Opslaan' : 'Laden', text: kind === 'save' ? 'Kies een plek voor je tekening.' : 'Welk level wil je verder maken?', color: '#3b4a8f', buttons });
+  }
+  function saveSlot(n, existing) {
+    const go = async () => {
+      try {
+        await cloud.save(n, existing, JSON.stringify({ lines, tricks }));
+        info.textContent = `Opgeslagen als level ${n}!`; sfx.win();
+      } catch { closeDlg?.(); closeDlg = dialog(el, { title: 'Oeps', text: 'Opslaan lukte niet. Probeer het zo nog eens.', buttons: [{ label: 'Oké' }] }); }
+    };
+    if (existing) confirm(`Level ${n} overschrijven?`, 'Weet je het zeker? De oude tekening op deze plek verdwijnt.', 'Ja, opslaan', go);
+    else go();
+  }
+  function loadSlot(n, rec) {
+    if (!rec) { info.textContent = `Level ${n} is nog leeg.`; return; }
+    confirm(`Level ${n} laden?`, 'Weet je het zeker? Wat je nu getekend hebt, wordt vervangen. (Met ↶ kun je terug.)', 'Ja, laden', () => {
+      try {
+        const lv = JSON.parse(rec.data);
+        remember(); lines = lv.lines || []; tricks = lv.tricks || []; save(); trail = [];
+        info.textContent = `Level ${n} geladen. Druk op start!`; sfx.pop();
+      } catch { info.textContent = 'Dit level kon niet geladen worden.'; }
+    });
+  }
+
+  // ----- buttons -----
+  el.addEventListener('click', (e) => {
+    const b = e.target.closest('button'); if (!b || b.closest('.sl-menu') || b.closest('.sd-ov')) return;
     wakeAudio();
-    const b = e.target.closest('button'); if (!b) return;
-    if (b.dataset.t) { tool = b.dataset.t; el.querySelectorAll('[data-t]').forEach((x) => x.classList.toggle('on', x === b)); sfx.tap(); }
-    if (b.dataset.a === 'clear') { if (playing) togglePlay(); lines = []; save(); info.textContent = 'Alles weg. Teken iets nieuws!'; sfx.pop(); }
-    if (b.dataset.a === 'play') togglePlay();
-    if (b.dataset.a === 'pause') setPaused(!paused);
+    if (b.dataset.z) { sfx.tap(); zoomTo(uz * (b.dataset.z === 'in' ? 1.25 : 0.8)); return; }
+    if (b.dataset.m) {
+      if (menuEl && menuEl.dataset.for === b.dataset.m) { closeMenu(); return; }
+      if (b.dataset.m === 'main') mainMenu(b);
+      if (b.dataset.m === 'tool') openMenu(b, [{ title: 'Tekenen' }, ...Object.entries(TOOLS).map(([k, [icon, label]]) => ({ icon, label, on: tool === k, run: () => setTool(k) }))]);
+      if (b.dataset.m === 'trick') openMenu(b, [{ title: 'Trucs: sleep op zijn plek' }, ...Object.entries(TRICKS).map(([k, [icon, label]]) => ({ icon, label, run: () => addTrick(k) }))]);
+      if (menuEl) menuEl.dataset.for = b.dataset.m;
+      return;
+    }
+    if (b.dataset.t) { setTool(tool === 'pan' ? 'pen' : 'pan'); sfx.tap(); }
+    if (b.dataset.a === 'undo') undo();
+    if (b.dataset.a === 'redo') redo();
+    if (b.dataset.a === 'play') playPause();
+    if (b.dataset.a === 'stop') stopRun('Pas je lijnen aan langs de stippellijn en probeer het nog een keer');
   });
-  function setPaused(on) {
-    paused = on && playing;
-    pauseBtn.innerHTML = paused ? '<span>▶</span>Verder' : '<span>⏸</span>Pauze';
+
+  function addTrick(kind) {
+    if (playing && !paused) stopRun('');
+    // appears in the middle of the screen; drag it to the right spot, it stays where you let go
+    const t = { kind, x: cam.x + W / S() / 2 - 120, y: cam.y + H / S() / 2 + 20 };
+    remember();
+    tricks.push(t); placing = t; save();
+    info.textContent = `Sleep de ${TRICKS[kind][1].toLowerCase()} naar de goede plek en laat los.`;
+  }
+
+  // one button for start, pause and go on
+  function playPause() {
+    if (!playing) {
+      playing = true; paused = false; placing = null; editCam = { ...cam }; resetRider(); info.textContent = '';
+      tone(520, 0.1, 'triangle', 0.12, 300);
+    } else paused = !paused;
     if (paused) info.textContent = 'Pauze: teken verder langs de stippellijn, dan op Verder';
-    last = 0;
+    last = 0; updPlay();
+  }
+  function updPlay() {
+    stopBtn.hidden = !playing;
+    playBtn.classList.toggle('pausing', playing && !paused);
+    playBtn.innerHTML = !playing ? '<span>▶</span>Start' : paused ? '<span>▶</span>Verder' : '<span>⏸</span>Pauze';
   }
   function stopRun(msg) {
-    playing = false; setPaused(false); pauseBtn.hidden = true;
-    playBtn.classList.remove('stop'); playBtn.innerHTML = '<span>▶</span>Start';
-    cam = { ...editCam }; resetRider(true); info.textContent = msg;
+    playing = false; paused = false;
+    cam = { ...editCam }; resetRider(true); info.textContent = msg; updPlay();
   }
-  function togglePlay() {
-    if (playing) { stopRun('Pas je lijnen aan langs de stippellijn en probeer het nog een keer'); return; }
-    playing = true; setPaused(false); pauseBtn.hidden = false;
-    playBtn.classList.add('stop'); playBtn.innerHTML = '<span>■</span>Stop';
-    editCam = { ...cam }; resetRider(); info.textContent = ''; tone(520, 0.1, 'triangle', 0.12, 300);
-  }
+
+  // ----- input on the drawing -----
   const toWorld = (e) => { const b = cv.getBoundingClientRect(); return [(e.clientX - b.left) / S() + cam.x, (e.clientY - b.top) / S() + cam.y]; };
   // two fingers: pinch to zoom and move the view (works while riding too)
   const touches = new Map();
-  let pinch = null;
+  let pinch = null, dragTrick = null, eraseSnap = null;
   const pinchInfo = () => {
     const [a, c] = [...touches.values()], b = cv.getBoundingClientRect();
     return { d: Math.hypot(a.x - c.x, a.y - c.y) || 1, x: (a.x + c.x) / 2 - b.left, y: (a.y + c.y) / 2 - b.top };
   };
   const canEdit = () => !playing || paused;
   cv.addEventListener('pointerdown', (e) => {
-    wakeAudio();
+    wakeAudio(); closeMenu();
     touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
     cv.setPointerCapture?.(e.pointerId);
     if (touches.size === 2) {
       // a second finger turns the stroke into a pinch
-      if (drawing) { lines.splice(lines.indexOf(drawing), 1); drawing = null; }
-      panning = null; const pi = pinchInfo(); pinch = { ...pi, uz };
+      if (drawing) { lines.splice(lines.indexOf(drawing), 1); drawing = null; undoStack.pop(); updUndo(); }
+      panning = null; dragTrick = null; const pi = pinchInfo(); pinch = { ...pi, uz };
       return;
     }
     if (touches.size > 2 || !canEdit()) return;
     const p = toWorld(e);
+    if (placing) { dragTrick = { dx: placing.x - p[0], dy: placing.y - p[1] }; return; }
     if (tool === 'pan') panning = { sx: e.clientX, sy: e.clientY, cx: cam.x, cy: cam.y };
-    else if (tool === 'erase') eraseAt(p);
-    else { drawing = { t: tool, p: [p] }; lines.push(drawing); }
+    else if (tool === 'erase') { eraseSnap = snap(); eraseAt(p); }
+    else { remember(); drawing = { t: tool, p: [p] }; lines.push(drawing); }
   });
   cv.addEventListener('pointermove', (e) => {
     if (touches.has(e.pointerId)) touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
@@ -128,26 +304,59 @@ export function mount(root) {
       return;
     }
     if (!canEdit()) return;
+    if (dragTrick && placing) {
+      const p = toWorld(e);
+      placing.x = p[0] + dragTrick.dx; placing.y = p[1] + dragTrick.dy;
+      // snap the start of the trick onto the end of a line close by, so they connect
+      const s = snapPoint(placing.x, placing.y);
+      if (s) { placing.x = s[0]; placing.y = s[1]; placing.snapped = true; } else placing.snapped = false;
+      segsDirty = true;
+      return;
+    }
     if (panning) { cam.x = panning.cx - (e.clientX - panning.sx) / S(); cam.y = panning.cy - (e.clientY - panning.sy) / S(); return; }
     if (!(e.buttons || e.pointerType !== 'mouse')) return;
     const p = toWorld(e);
-    if (tool === 'erase' && e.buttons) { eraseAt(p); return; }
+    if (tool === 'erase' && eraseSnap) { eraseAt(p); return; }
     if (drawing) {
       const q = drawing.p[drawing.p.length - 1];
-      if (Math.hypot(p[0] - q[0], p[1] - q[1]) >= 8) drawing.p.push(p);
+      if (Math.hypot(p[0] - q[0], p[1] - q[1]) >= 8) { drawing.p.push(p); segsDirty = true; }
     }
   });
   const up = (e) => {
     touches.delete(e.pointerId);
     if (pinch) { if (touches.size === 0) pinch = null; return; }
-    if (drawing) { if (drawing.p.length < 2) lines.pop(); drawing = null; save(); if (!paused) info.textContent = ''; }
+    if (dragTrick && placing) {
+      // let go: the trick is fixed here now
+      dragTrick = null; delete placing.snapped; placing = null; save(); sfx.pop();
+      if (!paused) info.textContent = 'Vast! Druk op start om het te proberen.';
+    }
+    if (drawing) {
+      if (drawing.p.length < 2) { lines.pop(); undoStack.pop(); updUndo(); }
+      drawing = null; save(); if (!paused) info.textContent = '';
+    }
+    if (eraseSnap) { if (eraseSnap !== snap()) remember(eraseSnap); eraseSnap = null; }
     panning = null;
   };
   cv.addEventListener('pointerup', up);
   cv.addEventListener('pointercancel', up);
 
+  function snapPoint(x, y) {
+    let best = null, bd = SNAP;
+    for (const l of lines) for (const q of [l.p[0], l.p[l.p.length - 1]]) {
+      const d = Math.hypot(q[0] - x, q[1] - y);
+      if (d < bd) { bd = d; best = q; }
+    }
+    for (const t of tricks) {
+      if (t === placing) continue;
+      const tl = trickLines(t), last = tl[tl.length - 1].p, q = last[last.length - 1];
+      const d = Math.hypot(q[0] - x, q[1] - y);
+      if (d < bd) { bd = d; best = q; }
+    }
+    return best;
+  }
+
   function eraseAt([x, y]) {
-    const before = lines.length;
+    const before = lines.length + tricks.length;
     // split lines where the eraser touches
     const out = [];
     for (const l of lines) {
@@ -159,34 +368,61 @@ export function mount(root) {
       if (cur.length > 1) out.push({ t: l.t, p: cur });
     }
     lines = out;
-    if (lines.length !== before) save();
+    // a trick is rubbed out as a whole
+    tricks = tricks.filter((t) => !trickLines(t).some((l) => l.p.some((pt) => Math.hypot(pt[0] - x, pt[1] - y) < 18)));
+    if (lines.length + tricks.length !== before || out.length) save();
   }
 
-  // --- physics ---
-  function collide() {
-    let touched = null;
-    for (const l of lines) {
+  // ----- physics -----
+  function buildSegs() {
+    segs = [];
+    const add = (l, extra = {}) => {
       for (let i = 0; i < l.p.length - 1; i++) {
         const [ax, ay] = l.p[i], [bx, by] = l.p[i + 1];
-        const dx = bx - ax, dy = by - ay, len2 = dx * dx + dy * dy || 1;
-        const t = clamp(((rider.x - ax) * dx + (rider.y - ay) * dy) / len2, 0, 1);
-        const cx = ax + dx * t, cy = ay + dy * t;
-        let nx = rider.x - cx, ny = rider.y - cy;
+        const dx = bx - ax, dy = by - ay, len = Math.hypot(dx, dy);
+        if (len < 0.01) continue;
+        segs.push({ ax, ay, dx, dy, len2: len * len, tx: dx / len, ty: dy / len, turbo: l.t === 'turbo', one: !!l.one, ...extra, k: i / (l.p.length - 1) });
+      }
+    };
+    for (const l of lines) add(l);
+    tricks.forEach((t, ti) => { for (const l of trickLines(t)) add(l, l.loop ? { loop: ti } : {}); });
+    segsDirty = false;
+  }
+
+  function collide() {
+    let touched = null;
+    for (const s of segs) {
+      // a looping's first quarter switches off once you are over the top, so you ride out instead of round again
+      if (s.loop != null && s.k < 0.3 && offLoops.has(s.loop)) continue;
+      const tu = ((rider.x - s.ax) * s.dx + (rider.y - s.ay) * s.dy) / s.len2;
+      const t = clamp(tu, 0, 1);
+      const cx = s.ax + s.dx * t, cy = s.ay + s.dy * t;
+      let nx, ny;
+      if (s.one) {
+        // one-sided: only from the riding side (left of the drawing direction), and pushed straight out
+        if (tu < -0.01 || tu > 1.01) continue;
+        nx = s.ty; ny = -s.tx;
+        const side = (rider.x - s.ax) * nx + (rider.y - s.ay) * ny;
+        if (side < -3 || side >= R) continue;
+        rider.x += nx * (R - side); rider.y += ny * (R - side);
+      } else {
+        nx = rider.x - cx; ny = rider.y - cy;
         const d = Math.hypot(nx, ny);
         if (d >= R || d === 0) continue;
         nx /= d; ny /= d;
-        // only collide from above the line (lines are one-sided only when rider is clearly below)
         rider.x = cx + nx * R; rider.y = cy + ny * R;
-        const vn = rider.vx * nx + rider.vy * ny;
-        if (vn < 0) { rider.vx -= vn * nx * 1.0; rider.vy -= vn * ny * 1.0; }
-        touched = { nx, ny, tx: dx / Math.sqrt(len2), ty: dy / Math.sqrt(len2), turbo: l.t === 'turbo' };
       }
+      const vn = rider.vx * nx + rider.vy * ny;
+      if (vn < 0) { rider.vx -= vn * nx; rider.vy -= vn * ny; }
+      touched = { nx, ny, tx: s.tx, ty: s.ty, turbo: s.turbo };
+      if (s.loop != null && s.k > 0.4 && s.k < 0.65) offLoops.add(s.loop); // been over the top
     }
     return touched;
   }
 
   function step(dt) {
-    const sub = 6, h = dt / sub;
+    if (segsDirty) buildSegs();
+    const sub = 8, h = dt / sub;
     for (let s = 0; s < sub; s++) {
       rider.vy += G * h;
       rider.x += rider.vx * h; rider.y += rider.vy * h;
@@ -196,7 +432,7 @@ export function mount(root) {
         // tangent direction that matches motion
         let tx = c.tx, ty = c.ty;
         if (tx * rider.vx + ty * rider.vy < 0) { tx = -tx; ty = -ty; }
-        if (c.turbo) { rider.vx += tx * 420 * h; rider.vy += ty * 420 * h; }
+        if (c.turbo) { rider.vx += tx * TURBO * h; rider.vy += ty * TURBO * h; }
         rider.vx *= 1 - 0.05 * h; rider.vy *= 1 - 0.05 * h;
         const target = Math.atan2(ty, tx);
         rider.ang += angDiff(target, rider.ang) * Math.min(1, h * 14);
@@ -215,16 +451,20 @@ export function mount(root) {
     if (rider.y > lowestY() + 900) { const m = Math.round(dist); sfx.lose(); stopRun(`Gevallen na ${m} meter! Teken verder langs de stippellijn en druk op start.`); }
   }
   const angDiff = (a, b) => { let d = a - b; while (d > Math.PI) d -= TAU; while (d < -Math.PI) d += TAU; return d; };
-  const lowestY = () => lines.reduce((m, l) => Math.max(m, ...l.p.map((p) => p[1])), START.y);
+  const lowestY = () => segs.reduce((m, s) => Math.max(m, s.ay, s.ay + s.dy), START.y);
 
-  // --- drawing ---
+  // ----- drawing -----
+  function strokeLine(l) {
+    ctx.strokeStyle = l.t === 'turbo' ? '#e63946' : '#1d2340'; ctx.lineWidth = 4;
+    ctx.beginPath(); l.p.forEach((p, i) => (i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1]))); ctx.stroke();
+  }
   function draw() {
     const Z = S();
     ctx.setTransform(dpr * Z, 0, 0, dpr * Z, 0, 0);
     ctx.clearRect(0, 0, W / Z, H / Z);
     // paper grid
     ctx.strokeStyle = 'rgba(80,120,200,.12)'; ctx.lineWidth = 1;
-    const gs = 40, ox = -(cam.x % gs), oy = -(cam.y % gs);
+    const gs = 40, ox = -(((cam.x % gs) + gs) % gs), oy = -(((cam.y % gs) + gs) % gs);
     ctx.beginPath();
     for (let x = ox; x < W / Z; x += gs) { ctx.moveTo(x, 0); ctx.lineTo(x, H / Z); }
     for (let y = oy; y < H / Z; y += gs) { ctx.moveTo(0, y); ctx.lineTo(W / Z, y); }
@@ -235,11 +475,18 @@ export function mount(root) {
     ctx.fillStyle = '#2fb24a'; ctx.beginPath(); ctx.moveTo(START.x - 20, START.y - 24); ctx.lineTo(START.x - 4, START.y - 19); ctx.lineTo(START.x - 20, START.y - 14); ctx.fill();
     // lines
     ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-    for (const l of lines) {
-      ctx.strokeStyle = l.t === 'turbo' ? '#e63946' : '#1d2340'; ctx.lineWidth = 4;
-      ctx.beginPath(); l.p.forEach((p, i) => (i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1]))); ctx.stroke();
+    for (const l of lines) strokeLine(l);
+    for (const t of tricks) {
+      const tl = trickLines(t);
+      if (t === placing) {
+        // the trick you are moving: a soft glow, and a green dot where it connects
+        ctx.save(); ctx.globalAlpha = 0.35; ctx.lineWidth = 16; ctx.strokeStyle = '#2f7cf6';
+        for (const l of tl) { ctx.beginPath(); l.p.forEach((p, i) => (i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1]))); ctx.stroke(); }
+        ctx.restore();
+        ctx.fillStyle = t.snapped ? '#2fb24a' : '#f4a62a'; ctx.beginPath(); ctx.arc(t.x, t.y, 7, 0, TAU); ctx.fill();
+      }
+      for (const l of tl) strokeLine(l);
     }
-    // trail
     // dotted trail of the last ride: stronger while paused or after a ride, so you can build along it
     if (trail.length) {
       ctx.fillStyle = playing && !paused ? 'rgba(29,35,64,.15)' : 'rgba(47,124,246,.55)';
@@ -272,6 +519,7 @@ export function mount(root) {
     if (playing && !paused) step(dt);
     draw();
   }
+  el._dbg = () => ({ rider, tricks, lines, playing, offLoops: [...offLoops] });
   raf = requestAnimationFrame(frame);
-  return { destroy() { cancelAnimationFrame(raf); stopFit(); el.remove(); } };
+  return { destroy() { cancelAnimationFrame(raf); stopFit(); closeDlg?.(); closeMenu(); el.remove(); } };
 }
