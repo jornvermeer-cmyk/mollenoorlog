@@ -69,7 +69,18 @@ export function mount(root, { difficulty = 0 } = {}) {
   const lvKey = 'gh-level-' + difficulty;
 
   let W = 300, H = 500, dpr = 1, sc = 3, WH = 140; // world is 100 wide, WH high
-  const stopFit = fitCanvas(cv, (w, h, d) => { W = w; H = h; dpr = d; sc = W / 100; WH = H / sc; });
+  const stopFit = fitCanvas(cv, (w, h, d) => {
+    const oldWH = WH;
+    W = w; H = h; dpr = d; sc = W / 100; WH = H / sc;
+    // the screen size is only known after the first level is laid out, and it changes when the
+    // iPad turns: squeeze or stretch the mine so every item stays on screen and within reach
+    if (items && Math.abs(WH - oldWH) > 0.01) for (const it of items) { it.y = TOP + (it.y - TOP) * (WH - TOP) / (oldWH - TOP); keepInMine(it); }
+  });
+  // the claw swings at most 1.25 rad to each side: keep items inside that fan and above the bottom
+  function keepInMine(it) {
+    it.y = Math.min(Math.max(it.y, TOP + 4 + it.r), WH - it.r - 1);
+    for (let k = 0; k < 60 && Math.abs(Math.atan2(it.x - ORX, it.y - ORY)) > 1.12; k++) it.x += Math.sign(ORX - it.x) * 0.5;
+  }
 
   // the piggy bank and what you bought are kept per difficulty
   const bankKey = 'gh-bank-' + difficulty, upKey = 'gh-up-' + difficulty;
@@ -98,6 +109,7 @@ export function mount(root, { difficulty = 0 } = {}) {
       for (let tries = 0; tries < 80; tries++) {
         const x = K.r + 3 + Math.random() * (94 - 2 * K.r);
         const y = TOP + 10 + K.r + Math.random() * Math.max(10, WH - TOP - 16 - 2 * K.r);
+        if (Math.abs(Math.atan2(x - ORX, y - ORY)) > 1.12) continue; // out of the claw's reach
         if (items.every((o) => Math.hypot(o.x - x, o.y - y) > o.r + K.r + 2)) {
           items.push({ k, x, y, r: K.r, w: K.w, v: k === 'bag' ? [30, 80, 150, 300, 700][Math.floor(Math.random() * 5)] : K.v, shape: lump(K.r), rot: Math.random() * TAU, vx: (Math.random() < 0.5 ? -1 : 1) * 14, ph: Math.random() * TAU });
           break;
@@ -157,7 +169,7 @@ export function mount(root, { difficulty = 0 } = {}) {
       it.x += it.vx * dt * Math.max(0, 0.3 + Math.sin(it.ph * 0.9));
       it.y += Math.sin(it.ph * 0.7) * 1.5 * dt;
       if (it.x < 4 || it.x > 96) { it.vx = -it.vx; it.x = clamp(it.x, 4, 96); }
-      it.y = clamp(it.y, TOP + 8, WH - 5);
+      it.y = clamp(it.y, TOP + 8, WH - 5); keepInMine(it);
       if (Math.random() < dt * 0.6) it.vx = -it.vx;
     }
     if (hook.state === 'swing') {
