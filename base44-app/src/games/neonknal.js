@@ -18,9 +18,20 @@ const PUP = {
 const DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 
 const CSS = `
-.nk{position:absolute;inset:0;display:flex;flex-direction:column;background:#07080d;color:#e8fbff;font-family:Nunito,system-ui,sans-serif;user-select:none;-webkit-user-select:none;touch-action:none;overflow:hidden}
+.nk{position:absolute;inset:0;display:flex;-webkit-tap-highlight-color:transparent;flex-direction:column;background:#07080d;color:#e8fbff;font-family:Nunito,system-ui,sans-serif;user-select:none;-webkit-user-select:none;touch-action:none;overflow:hidden}
 .nk-hud{display:flex;flex-wrap:wrap;justify-content:center;gap:6px 14px;padding:6px 10px;background:linear-gradient(180deg,#141726,#0a0c14);border-bottom:2px solid #2a1d4a;font:900 15px Nunito,sans-serif}
 .nk-hud span{display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
+.nk-pause{border:0;border-radius:10px;background:#2a2f4a;color:#fff;font:900 16px Nunito,sans-serif;min-width:40px;min-height:32px;cursor:pointer}
+.nk.small .nk-hud{font-size:13px;gap:4px 10px;padding:4px 8px}
+.nk.small .nk-hud b{font-size:14px}
+.nk.small .nk-pad{width:124px;height:124px}
+.nk.small .nk-pad i{width:52px;height:52px;margin:-26px 0 0 -26px}
+.nk.small .nk-bomb{width:84px;height:84px}
+.nk.small .nk-tel{width:62px;height:62px;right:calc(104px + env(safe-area-inset-right));bottom:calc(54px + env(safe-area-inset-bottom))}
+.nk.small .nk-btn span{font-size:24px}
+.nk-tel.ready{animation:nkpulse .7s ease-in-out infinite alternate}
+.nk-hud .ph.ready{animation:nkpulse .7s ease-in-out infinite alternate}
+@keyframes nkpulse{to{box-shadow:0 0 34px #ff3fd2,0 5px 0 #4a0a55;transform:scale(1.08)}}
 .nk-hud b{font:17px Bungee,system-ui,sans-serif;color:#3cf0ff;text-shadow:0 0 8px #3cf0ffaa}
 .nk-hud .ph{opacity:.3;filter:grayscale(1);transition:.2s}
 .nk-hud .ph.on{opacity:1;filter:none;text-shadow:0 0 10px #ff3fd2}
@@ -29,7 +40,7 @@ const CSS = `
 .nk-pad{position:absolute;left:calc(14px + env(safe-area-inset-left));bottom:calc(14px + env(safe-area-inset-bottom));width:150px;height:150px;border-radius:50%;background:radial-gradient(circle,#1b1f33cc,#0c0e18cc);border:2px solid #3cf0ff66;box-shadow:0 0 18px #3cf0ff33 inset}
 .nk-pad i{position:absolute;left:50%;top:50%;width:62px;height:62px;margin:-31px 0 0 -31px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#6ff6ff,#1aa7c4);box-shadow:0 0 16px #3cf0ff;transition:transform .05s}
 .nk-pad:before{content:'';position:absolute;inset:16px;border-radius:50%;border:2px dashed #3cf0ff33}
-.nk-btn{position:absolute;border:0;border-radius:50%;color:#fff;font:900 13px Nunito,sans-serif;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;cursor:pointer}
+.nk-btn{position:absolute;border:0;outline:none;-webkit-tap-highlight-color:transparent;border-radius:50%;color:#fff;font:900 13px Nunito,sans-serif;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;cursor:pointer}
 .nk-btn span{font-size:30px;line-height:1}
 .nk-bomb{right:calc(14px + env(safe-area-inset-right));bottom:calc(14px + env(safe-area-inset-bottom));width:100px;height:100px;background:radial-gradient(circle at 35% 30%,#ff6b9a,#c0124a);box-shadow:0 0 22px #ff2f6d99,0 6px 0 #6d0828}
 .nk-tel{right:calc(124px + env(safe-area-inset-right));bottom:calc(64px + env(safe-area-inset-bottom));width:74px;height:74px;background:radial-gradient(circle at 35% 30%,#ff8df0,#8a1d9c);box-shadow:0 0 18px #ff3fd299,0 5px 0 #4a0a55}
@@ -57,6 +68,7 @@ export function mount(root, { difficulty = 0 } = {}) {
       <span>Score <b class="sc">0</b></span><span>Level <b class="lv">1</b></span>
       <span>❤️ <b class="li">3</b></span><span>💣 <b class="bo">1</b></span><span>🔥 <b class="ra">2</b></span>
       <span class="ph" title="Telefoon-ontsteker">📱 5G</span>
+      <button class="nk-pause" aria-label="Pauze">⏸</button>
     </div>
     <div class="nk-stage"><canvas></canvas>
       ${touch ? `<div class="nk-pad" aria-label="Stuurknop"><i></i></div>
@@ -67,24 +79,37 @@ export function mount(root, { difficulty = 0 } = {}) {
   const cv = $('canvas'), ctx = cv.getContext('2d');
   const bestKey = 'nk-best-' + difficulty;
 
+  const P = { x: 1, y: 1, face: 'down', bombs: 1, range: 2, spd: 0, remote: false, phone: 0, sig: 0, walk: 0, inv: 0, dead: 0, alive: true };
   // ---------- layout ----------
   let W = 300, H = 300, dpr = 1, T = 20, ox = 0, oy = 0, layer = null, crateImg = null;
+  // the view is the part of the screen the field may use; on small phones the field is bigger
+  // than the view and a camera follows Vonk, so the tiles stay big enough to see and steer
+  const view = { x: 0, y: 0, w: 300, h: 300 }, cam = { x: 0, y: 0 };
   const stopFit = fitCanvas(cv, (w, h, d) => {
     W = w; H = h; dpr = d;
-    const portrait = h > w * 1.05;
+    const portrait = h > w * 1.05, small = Math.min(w, h) < 520;
+    el.classList.toggle('small', small);
     // leave room for the touch buttons: below the field in portrait, at the sides in landscape
-    const room = touch && portrait ? 190 : 0, side = touch && !portrait ? 340 : 0;
-    T = Math.max(8, Math.floor(Math.min((w - side) / COLS, (h - room - 8) / ROWS)));
-    ox = Math.round((w - COLS * T) / 2);
-    oy = room ? 6 : Math.round((h - ROWS * T) / 2);
+    const room = touch && portrait ? (small ? 160 : 190) : 0, side = touch && !portrait ? (small ? 260 : 340) : 0;
+    Object.assign(view, { x: side / 2, y: room ? 4 : 4, w: w - side, h: h - room - 8 });
+    const fit = Math.floor(Math.min(view.w / COLS, view.h / ROWS));
+    T = Math.max(8, touch ? Math.max(fit, Math.min(34, Math.floor(view.h / 8))) : fit);
+    if (room && ROWS * T < view.h) view.h = ROWS * T; // portrait: buttons sit right under the field
     buildSprites();
+    placeCam(true);
   });
+  function placeCam(snap) {
+    const fw = COLS * T, fh = ROWS * T;
+    const tx = fw <= view.w ? (view.w - fw) / 2 : Math.min(0, Math.max(view.w - fw, view.w / 2 - (P.x + 0.5) * T));
+    const ty = fh <= view.h ? (view.h - fh) / 2 : Math.min(0, Math.max(view.h - fh, view.h / 2 - (P.y + 0.5) * T));
+    cam.x = snap ? tx : cam.x + (tx - cam.x) * 0.15; cam.y = snap ? ty : cam.y + (ty - cam.y) * 0.15;
+    ox = Math.round(view.x + cam.x); oy = Math.round(view.y + cam.y);
+  }
 
-  // ---------- state ----------
+  // ---------- state ---------- (P is declared above the layout code)
   let grid, crates = 0, exitIdx = -1, exitShown = false, exitOpen = false;
   let bombs = [], fires = new Map(), pups = new Map(), reveals = [], spawns = [], enemies = [], parts = [];
   let level = 1, score = 0, lives = mode.lives, shake = 0, playing = false, closeDlg = null, t = 0, raf = 0, last = 0;
-  const P = { x: 1, y: 1, face: 'down', bombs: 1, range: 2, spd: 0, remote: false, phone: 0, sig: 0, walk: 0, inv: 0, dead: 0, alive: true };
 
   const idx = (c, r) => r * COLS + c;
   const inb = (c, r) => c >= 0 && r >= 0 && c < COLS && r < ROWS;
@@ -136,9 +161,12 @@ export function mount(root, { difficulty = 0 } = {}) {
 
   function hud() {
     $('.sc').textContent = score; $('.lv').textContent = level; $('.li').textContent = Math.max(0, lives);
-    $('.bo').textContent = P.bombs; $('.ra').textContent = P.range;
+    const left = P.bombs - bombs.filter((b) => b.own).length;
+    $('.bo').textContent = `${left}/${P.bombs}`; $('.ra').textContent = P.range;
+    const waiting = bombs.some((b) => b.own && b.remote);
     $('.ph').classList.toggle('on', P.remote);
-    const tel = $('.nk-tel'); if (tel) tel.classList.toggle('off', !P.remote);
+    const tel = $('.nk-tel'); if (tel) { tel.classList.toggle('off', !P.remote); tel.classList.toggle('ready', waiting); }
+    $('.ph').classList.toggle('ready', waiting);
   }
 
   // ---------- sounds ----------
@@ -160,19 +188,20 @@ export function mount(root, { difficulty = 0 } = {}) {
     if (grid[idx(c, r)] !== EMPTY || bombAt(c, r) || bombs.filter((b) => b.own).length >= P.bombs) return;
     const free = new Set([P]);
     for (const e of enemies) if (overlapsTile(e, c, r)) free.add(e);
-    bombs.push({ c, r, t: FUSE, range: P.range, own: true, free, born: t });
-    P.phone = 1.4; snd.place();
+    bombs.push({ c, r, t: FUSE, range: P.range, own: true, remote: P.remote, free, born: t });
+    P.phone = 1.4; snd.place(); hud();
   }
 
   function detonate() {
     if (!playing || !P.alive) return;
     P.phone = Math.max(P.phone, 0.8);
-    if (!P.remote) { snd.nope(); return; }
+    if (!P.remote) { snd.nope(); if (t - hintAt > 1.5) { hintAt = t; popText('Zoek eerst de 5G-app!', P.x, P.y - 0.4, '#ff3fd2'); } return; }
     P.sig = 0.7; snd.phone();
     const mine = bombs.filter((b) => b.own).sort((a, b) => a.born - b.born);
     mine.forEach((b, i) => setTimeout(() => { if (bombs.includes(b)) explode(b); }, 120 + i * 60));
   }
 
+  let hintAt = -9;
   function burst(x, y, color, n, sp = 4) {
     for (let k = 0; k < n; k++) {
       const a = Math.random() * TAU, v = sp * (0.3 + Math.random());
@@ -188,6 +217,7 @@ export function mount(root, { difficulty = 0 } = {}) {
   function explode(b) {
     if (!bombs.includes(b)) return;
     bombs = bombs.filter((o) => o !== b);
+    if (navigator.vibrate) try { navigator.vibrate(40); } catch { /* ignore */ }
     shake = Math.min(0.35, shake + 0.2);
     snd.boom();
     setFire(idx(b.c, b.r), true, true);
@@ -207,6 +237,7 @@ export function mount(root, { difficulty = 0 } = {}) {
     }
     if (idx(b.c, b.r) === exitIdx && exitShown) hitExit = true;
     if (hitExit) spawns.push({ t: FIRE + 0.15 }); // blowing up the open portal calls in two fast hunters
+    hud();
   }
 
   function breakCrate(i) {
@@ -233,6 +264,7 @@ export function mount(root, { difficulty = 0 } = {}) {
   function hurtPlayer() {
     if (!P.alive || P.inv > 0) return;
     P.alive = false; P.dead = 1.3; snd.hurt();
+    for (const b of bombs) if (b.own && b.remote) { b.remote = false; b.t = FUSE; } // waiting bombs go off by themselves now
     burst(P.x, P.y, '#9b5cff', 20, 4);
   }
 
@@ -319,6 +351,7 @@ export function mount(root, { difficulty = 0 } = {}) {
       if (k) { if (!held.includes(k)) held.push(k); e.preventDefault(); }
       else if (e.key === ' ' || e.key === 'Spacebar') { e.preventDefault(); if (!e.repeat) placeBomb(); }
       else if ((e.key === 'e' || e.key === 'E' || e.key === 'Shift') && !e.repeat) { e.preventDefault(); detonate(); }
+      else if (e.key === 'p' || e.key === 'P' || e.key === 'Escape') pause();
     } else if (k) { const i = held.indexOf(k); if (i >= 0) held.splice(i, 1); }
   };
   window.addEventListener('keydown', onKey); window.addEventListener('keyup', onKey);
@@ -351,7 +384,7 @@ export function mount(root, { difficulty = 0 } = {}) {
     if (!playing) return;
 
     // player
-    P.phone = Math.max(P.phone - dt, bombs.some((b) => b.own) && P.remote ? 0.2 : 0);
+    P.phone = Math.max(P.phone - dt, bombs.some((b) => b.own && b.remote) ? 0.2 : 0);
     P.sig = Math.max(0, P.sig - dt); P.inv = Math.max(0, P.inv - dt);
     if (P.alive) {
       const dir = padDir || held[held.length - 1];
@@ -367,7 +400,7 @@ export function mount(root, { difficulty = 0 } = {}) {
         if (k === 'bomb') P.bombs = Math.min(8, P.bombs + 1);
         if (k === 'range') P.range = Math.min(8, P.range + 1);
         if (k === 'speed') P.spd = Math.min(4, P.spd + 1);
-        if (k === 'remote') P.remote = true;
+        if (k === 'remote') { P.remote = true; setTimeout(() => popText('Jij bepaalt wanneer het knalt!', P.x, P.y + 0.6, '#ff3fd2'), 700); }
         popText(PUP[k].name, P.x, P.y, PUP[k].c);
         hud();
       }
@@ -384,7 +417,7 @@ export function mount(root, { difficulty = 0 } = {}) {
     // bombs: who has stepped off, fuses
     for (const b of bombs) {
       for (const e of b.free) if (!overlapsTile(e, b.c, b.r) || (e !== P && e.dying)) b.free.delete(e);
-      b.t -= dt;
+      if (!b.remote) b.t -= dt; // with the 5G app your bombs wait until you press Knal
     }
     for (const b of bombs.filter((q) => q.t <= 0)) explode(b);
 
@@ -496,6 +529,8 @@ export function mount(root, { difficulty = 0 } = {}) {
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.fillStyle = '#07080d'; ctx.fillRect(0, 0, W, H);
     const sx = shake ? (Math.random() - 0.5) * shake * T * 0.6 : 0, sy = shake ? (Math.random() - 0.5) * shake * T * 0.6 : 0;
+    placeCam(false);
+    ctx.save(); ctx.beginPath(); ctx.rect(view.x, view.y, view.w, view.h); ctx.clip();
     ctx.setTransform(dpr * T, 0, 0, dpr * T, (ox + sx) * dpr, (oy + sy) * dpr);
     if (!layer) return;
     ctx.drawImage(layer, 0, 0, COLS, ROWS);
@@ -509,6 +544,7 @@ export function mount(root, { difficulty = 0 } = {}) {
     const actors = [...enemies.map((e) => ({ y: e.y, f: () => drawEnemy(e) })), { y: P.y, f: drawPlayer }].sort((a, b) => a.y - b.y);
     actors.forEach((a) => a.f());
     drawParts();
+    ctx.restore();
     ctx.restore();
   }
 
@@ -557,7 +593,7 @@ export function mount(root, { difficulty = 0 } = {}) {
   }
 
   function drawBomb(b) {
-    const urgent = 1 - b.t / FUSE, pulse = 1 + Math.sin(t * (8 + urgent * 20)) * 0.04 * (1 + urgent);
+    const urgent = b.remote ? 0.3 : 1 - b.t / FUSE, pulse = 1 + Math.sin(t * (8 + urgent * 20)) * 0.04 * (1 + urgent);
     ctx.save(); ctx.translate(b.c, b.r); ctx.scale(pulse, pulse);
     ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.beginPath(); ctx.ellipse(0, 0.3, 0.34, 0.08, 0, 0, TAU); ctx.fill();
     // three packed EMP cells strapped together
@@ -566,12 +602,12 @@ export function mount(root, { difficulty = 0 } = {}) {
     ctx.fillStyle = '#ffd23f'; ctx.fillRect(-0.33, 0.02, 0.66, 0.06);
     // little screen with the countdown and a blinking LED
     ctx.fillStyle = '#0a0c14'; roundRect(-0.15, -0.32, 0.3, 0.17, 0.04); ctx.fill();
-    ctx.fillStyle = P.remote && b.own ? '#ff3fd2' : '#3cf0ff'; ctx.font = '900 0.12px Nunito, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.fillText(Math.max(0, b.t).toFixed(1), 0, -0.235);
+    ctx.fillStyle = b.remote ? '#ff3fd2' : '#3cf0ff'; ctx.font = '900 0.12px Nunito, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(b.remote ? '5G' : Math.max(0, b.t).toFixed(1), 0, -0.235);
     const blink = Math.sin(t * (6 + urgent * 24)) > 0;
     if (blink) { ctx.fillStyle = 'rgba(255,47,109,.45)'; ctx.beginPath(); ctx.arc(0.26, -0.24, 0.12, 0, TAU); ctx.fill(); }
     ctx.fillStyle = blink ? '#ff2f6d' : '#5a1022'; ctx.beginPath(); ctx.arc(0.26, -0.24, 0.05, 0, TAU); ctx.fill();
-    if (P.remote && b.own) { ctx.strokeStyle = '#ff3fd2'; ctx.lineWidth = 0.03; ctx.beginPath(); ctx.moveTo(-0.26, -0.2); ctx.lineTo(-0.3, -0.4); ctx.stroke(); }
+    if (b.remote) { ctx.strokeStyle = '#ff3fd2'; ctx.lineWidth = 0.03; ctx.beginPath(); ctx.moveTo(-0.26, -0.2); ctx.lineTo(-0.3, -0.4); ctx.stroke(); }
     ctx.restore();
   }
 
@@ -713,8 +749,8 @@ export function mount(root, { difficulty = 0 } = {}) {
     <ul>
       <li><kbd>←↑↓→</kbd> of <kbd>WASD</kbd> lopen${touch ? ' · stuurknop links' : ''}</li>
       <li><kbd>Spatie</kbd> bom leggen${touch ? ' · 💣 knop' : ''}</li>
-      <li><kbd>E</kbd> / <kbd>Shift</kbd> telefoon: bommen meteen laten knallen (met de 5G-app)</li>
       <li>Bommen knallen vanzelf na 3 tellen. Pas op voor je eigen vuur!</li>
+      <li>Met de <b style="color:#ff3fd2">5G-app</b> wachten je bommen: jij laat ze knallen met <kbd>E</kbd> / <kbd>Shift</kbd>${touch ? ' of 📱 Knal' : ''}. Zet een val voor de drones!</li>
       <li><b style="color:#3cf0ff">+1 bom</b> · <b style="color:#ff8a1f">grotere knal</b> · <b style="color:#7dff6a">sneller</b> · <b style="color:#ff3fd2">5G-app</b></li>
       <li>Blaas je de open poort op? Dan komen er 2 snelle bots bij!</li>
     </ul>
@@ -722,11 +758,24 @@ export function mount(root, { difficulty = 0 } = {}) {
   el.querySelector('.nk-stage').appendChild(start);
   start.querySelector('.nk-go').addEventListener('click', () => { wakeAudio(); sfx.tap(); start.remove(); playing = true; });
 
+  // pause: the button, or by itself when the app goes to the background
+  let pauseDlg = null;
+  function pause() {
+    if (!playing || pauseDlg) return;
+    playing = false; held.length = 0; padDir = null;
+    pauseDlg = dialog(el, { title: 'Pauze', text: 'Even op adem komen. Klaar? Dan gaan we verder.', color: '#5b21b6', buttons: [{ label: 'Verder', onClick: () => { pauseDlg = null; wakeAudio(); playing = true; } }] });
+  }
+  $('.nk-pause').addEventListener('click', (e) => { e.stopPropagation(); pause(); });
+  const onHide = () => { if (document.hidden) pause(); };
+  document.addEventListener('visibilitychange', onHide);
+  window.addEventListener('pagehide', pause);
+
   el._dbg = () => ({ P, grid, bombs, fires, pups, enemies, get exit() { return { exitIdx, exitShown, exitOpen }; }, get state() { return { level, score, lives, playing }; }, placeBomb, detonate, explode });
   raf = requestAnimationFrame(frame);
   return {
     destroy() {
-      cancelAnimationFrame(raf); stopFit(); closeDlg && closeDlg();
+      cancelAnimationFrame(raf); stopFit(); closeDlg && closeDlg(); pauseDlg && pauseDlg();
+      document.removeEventListener('visibilitychange', onHide); window.removeEventListener('pagehide', pause);
       window.removeEventListener('keydown', onKey); window.removeEventListener('keyup', onKey); window.removeEventListener('blur', onBlur);
       el.remove();
     },
