@@ -243,8 +243,67 @@ function StapelArt() {
   );
 }
 
+function MergeArt() {
+  const t = [[2, "#fff4e0", "#7a5230"], [4, "#ffe5b4", "#7a5230"], [8, "#ffbe76", "#fff"], [16, "#ff9f43", "#fff"], [32, "#ff7a59", "#fff"], [64, "#ff5252", "#fff"], [128, "#ffd23f", "#fff"], [256, "#f7c600", "#fff"], [2048, "#6a4c93", "#fff"]];
+  return (
+    <svg viewBox="0 0 160 120" className="h-full w-full">
+      <rect x="38" y="8" width="104" height="104" rx="12" fill="#b08a5a" />
+      {t.map(([v, bg, fg], i) => <g key={i} transform={`translate(${44 + (i % 3) * 32} ${14 + Math.floor(i / 3) * 32})`}><rect width="28" height="28" rx="6" fill={bg} /><text x="14" y="19" textAnchor="middle" fontSize={v > 999 ? 9 : v > 99 ? 11 : 14} fontWeight="900" fill={fg}>{v}</text></g>)}
+    </svg>
+  );
+}
+
+function SnakeArt() {
+  const pts = [[30, 90], [44, 90], [58, 90], [72, 90], [86, 90], [86, 76], [86, 62], [100, 62], [114, 62], [114, 48]];
+  return (
+    <svg viewBox="0 0 160 120" className="h-full w-full">
+      {pts.map(([x, y], i) => <circle key={i} cx={x} cy={y} r={8 - i * 0.2} fill={i % 2 ? "#3a86ff" : "#4d96ff"} />)}
+      <circle cx="114" cy="40" r="9" fill="#4d96ff" /><circle cx="110" cy="37" r="3" fill="#fff" /><circle cx="118" cy="37" r="3" fill="#fff" /><circle cx="110" cy="36" r="1.4" fill="#1b2140" /><circle cx="118" cy="36" r="1.4" fill="#1b2140" />
+      <circle cx="108" cy="16" r="7" fill="#e63946" /><circle cx="116" cy="16" r="7" fill="#e63946" /><path d="M112 10 l2 -6" stroke="#6b4226" strokeWidth="2" />
+    </svg>
+  );
+}
+
+function BeeArt() {
+  return (
+    <svg viewBox="0 0 160 120" className="h-full w-full">
+      <rect x="112" y="0" width="18" height="38" fill="#4cb85a" /><rect x="112" y="80" width="18" height="40" fill="#4cb85a" />
+      <circle cx="121" cy="38" r="12" fill="#ff8fab" /><circle cx="121" cy="38" r="5" fill="#ffd23f" /><circle cx="121" cy="80" r="12" fill="#ff8fab" /><circle cx="121" cy="80" r="5" fill="#ffd23f" />
+      <ellipse cx="58" cy="50" rx="12" ry="7" fill="#e6f4ff" transform="rotate(-30 58 50)" /><ellipse cx="70" cy="48" rx="10" ry="6" fill="#e6f4ff" transform="rotate(25 70 48)" />
+      <ellipse cx="64" cy="64" rx="20" ry="15" fill="#ffcf33" /><rect x="52" y="50" width="5" height="28" fill="#2b2d42" /><rect x="62" y="49" width="5" height="30" fill="#2b2d42" />
+      <circle cx="76" cy="60" r="5" fill="#fff" /><circle cx="77.5" cy="60" r="2.5" fill="#1b2140" />
+      <path d="M20 96 q14 -30 30 -20" stroke="#fff" strokeWidth="2" strokeDasharray="3 4" fill="none" />
+    </svg>
+  );
+}
+
+function SwitchArt() {
+  const c = ["#ff595e", "#ffca3a", "#8ac926", "#1982c4"];
+  return (
+    <svg viewBox="0 0 160 120" className="h-full w-full">
+      {c.map((col, i) => { const a0 = (i * Math.PI) / 2, a1 = a0 + Math.PI / 2 - 0.06; return <path key={i} d={`M${80 + Math.cos(a0) * 40} ${52 + Math.sin(a0) * 40} A40 40 0 0 1 ${80 + Math.cos(a1) * 40} ${52 + Math.sin(a1) * 40}`} stroke={col} strokeWidth="9" fill="none" />; })}
+      <path d="M80 40 l4 8 9 1 -7 6 2 9 -8 -5 -8 5 2 -9 -7 -6 9 -1z" fill="#fff" />
+      <circle cx="80" cy="106" r="8" fill="#ffca3a" />
+    </svg>
+  );
+}
+
+function BlocksArt() {
+  const cells = [[0, 3, "#ff5d73"], [1, 3, "#ff5d73"], [1, 2, "#ff5d73"], [2, 2, "#ff5d73"], [2, 3, "#ffd23f"], [3, 3, "#ffd23f"], [3, 2, "#ffd23f"], [4, 2, "#ffd23f"], [4, 3, "#5ccf6a"], [5, 3, "#5ccf6a"], [5, 2, "#5ccf6a"], [5, 1, "#5ccf6a"], [2, 0, "#b15cff"], [3, 0, "#b15cff"], [4, 0, "#b15cff"], [3, -1, "#b15cff"]];
+  return (
+    <svg viewBox="0 0 160 120" className="h-full w-full">
+      {cells.map(([x, y, c], i) => <g key={i} transform={`translate(${32 + x * 16} ${56 + y * 16})`}><rect width="15" height="15" rx="4" fill={c} /><ellipse cx="5" cy="4.5" rx="2.6" ry="1.5" fill="#fff" opacity=".45" /></g>)}
+    </svg>
+  );
+}
+
 const GAMES = [
   { to: "/stapeldorp", name: "Stapeldorp", text: "Pluk appels, melk koeien en bak taarten. Stapel alles op je rug, verkoop het aan de dieren en bouw je eigen dorp!", bg: "from-[#a8e07a] to-[#2b8a3e]", Art: StapelArt },
+  { to: "/blokkenval", name: "Blokkenval", text: "Vallende blokken van vier vierkantjes. Draai en schuif ze tot een rij helemaal vol is!", bg: "from-[#4d7cff] to-[#1b2350]", Art: BlocksArt },
+  { to: "/verdubbel", name: "Verdubbel", text: "Schuif de tegels. Twee dezelfde getallen worden er één. Kom jij tot 2048?", bg: "from-[#ffe1a8] to-[#c98a3e]", Art: MergeArt },
+  { to: "/slang", name: "Slang", text: "De klassieke slang. Eet appels en word steeds langer, maar bijt niet in je eigen staart!", bg: "from-[#9bd977] to-[#2b7a3d]", Art: SnakeArt },
+  { to: "/fladderbij", name: "Fladderbij", text: "Tik om de bij te laten fladderen en vlieg tussen de bloemen door.", bg: "from-[#a8dcff] to-[#3c8ed6]", Art: BeeArt },
+  { to: "/kleurstuiter", name: "Kleurstuiter", text: "Tik om te springen. Je mag alleen door je eigen kleur!", bg: "from-[#6a4fc2] to-[#21163f]", Art: SwitchArt },
   { to: "/neonknal", name: "Neonknal", text: "Leg bommen in de neonstad, laat ze knallen met je telefoon en vind de geheime metropoort!", bg: "from-[#ff3fd2] to-[#3b1a7a]", Art: NeonArt },
   { to: "/torenval", name: "Torenval", text: "Draai de toren en laat de bal door de gaten zakken. Pas op voor rood!", bg: "from-[#6fc3ff] to-[#2f6fd0]", Art: TowerArt },
   { to: "/pinguinmep", name: "Pinguïnmeppen", text: "Vier spellen: klassiek, met een albatros, stuiteren op zeehonden of door een mijnenveld!", bg: "from-[#9ed8ff] to-[#1f6fb2]", Art: PenguinArt },

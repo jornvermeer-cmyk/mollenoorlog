@@ -1,0 +1,9 @@
+import { createFileRoute } from "@tanstack/react-router";
+import { GameShell } from "@/components/GameShell";
+import { mount } from "@/games/kleurstuiter";
+// Kleurstuiter: Spring alleen door je eigen kleur.
+export const Route = createFileRoute("/kleurstuiter")({
+  ssr: false,
+  head: () => ({ meta: [{ title: "Kleurstuiter · Goeie Games" }] }),
+  component: () => <GameShell id="kleurstuiter" title="Kleurstuiter" color="#3d2c6b" mount={mount} />,
+});
