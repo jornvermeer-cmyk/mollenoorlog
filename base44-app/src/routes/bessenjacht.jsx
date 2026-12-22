@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { GameShell } from "@/components/GameShell";
 import { mount } from "@/games/bessenjacht";
-// Bessenjacht: Doolhof met een egel, bessen en wespen.
+// Bessenjacht: a maze with a hedgehog, berries and wasps.
 export const Route = createFileRoute("/bessenjacht")({
   ssr: false,
   head: () => ({ meta: [{ title: "Bessenjacht · Goeie Games" }] }),
