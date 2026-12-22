@@ -14,7 +14,7 @@ const KINDS = {
   stoneL: { r: 7, v: 40, w: 7 },
   diamond: { r: 2.6, v: 600, w: 0.9 },
   bag: { r: 3.6, v: 0, w: 1.6 },
-  wing: { r: 1.7, v: 1000, w: 0.2 }, // a tiny golden ball with wings that flutters about
+  bug: { r: 2.2, v: 1000, w: 0.3 }, // a golden beetle that crawls through the tunnels
 };
 const TOP = 20, ORX = 50, ORY = 15, TAU = Math.PI * 2;
 
@@ -56,7 +56,7 @@ export function mount(root, { difficulty = 0 } = {}) {
     add('goldS', 4 + (level % 3)); add('goldM', 3); add('goldL', 1 + Math.floor(level / 3));
     add('stoneS', mode.stones); add('stoneL', Math.ceil(mode.stones / 2));
     add('diamond', Math.min(3, Math.floor(level / 2))); add('bag', 2);
-    if (level >= 2 && Math.random() < 0.6) add('wing', 1);
+    if (level >= 2 && Math.random() < 0.6) add('bug', 1);
     for (const k of list) {
       const K = KINDS[k];
       for (let tries = 0; tries < 80; tries++) {
@@ -101,10 +101,11 @@ export function mount(root, { difficulty = 0 } = {}) {
     timeLeft -= dt;
     if (timeLeft <= 0) { timeLeft = 0; hud(); return endLevel(); }
     for (const it of items) {
-      if (it.k !== 'wing') continue;
+      if (it.k !== 'bug') continue;
+      // crawls back and forth, stops now and then to look around
       it.ph += dt * 3;
-      it.x += it.vx * dt * (0.6 + 0.5 * Math.sin(it.ph * 1.7));
-      it.y += Math.sin(it.ph * 2.3) * 9 * dt;
+      it.x += it.vx * dt * Math.max(0, 0.3 + Math.sin(it.ph * 0.9));
+      it.y += Math.sin(it.ph * 0.7) * 1.5 * dt;
       if (it.x < 4 || it.x > 96) { it.vx = -it.vx; it.x = clamp(it.x, 4, 96); }
       it.y = clamp(it.y, TOP + 8, WH - 5);
       if (Math.random() < dt * 0.6) it.vx = -it.vx;
@@ -134,7 +135,7 @@ export function mount(root, { difficulty = 0 } = {}) {
         if (hook.item) {
           const v = hook.item.v;
           money += v; popText('+' + v, ORX, ORY - 2);
-          if (hook.item.k === 'wing') popText('Gevangen!', ORX, ORY + 6);
+          if (hook.item.k === 'bug') popText('Gouden kever!', ORX, ORY + 6);
           if (v >= 300) sfx.win(); else if (hook.item.k.startsWith('stone')) sfx.tap(); else sfx.good();
           hook.item = null;
         }
@@ -178,14 +179,20 @@ export function mount(root, { difficulty = 0 } = {}) {
       ctx.fillStyle = '#7ff3ff'; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 0.35;
       ctx.beginPath(); ctx.moveTo(-r, -r * 0.3); ctx.lineTo(-r * 0.5, -r * 0.9); ctx.lineTo(r * 0.5, -r * 0.9); ctx.lineTo(r, -r * 0.3); ctx.lineTo(0, r); ctx.closePath(); ctx.fill(); ctx.stroke();
       ctx.beginPath(); ctx.moveTo(-r, -r * 0.3); ctx.lineTo(r, -r * 0.3); ctx.moveTo(-r * 0.3, -r * 0.3); ctx.lineTo(0, r); ctx.lineTo(r * 0.3, -r * 0.3); ctx.stroke();
-    } else if (it.k === 'wing') {
-      ctx.rotate(-it.rot);
-      const flap = Math.sin(t * 40) * 0.6;
-      ctx.fillStyle = 'rgba(255,255,255,.9)';
-      for (const sd of [-1, 1]) { ctx.save(); ctx.scale(sd, 1); ctx.rotate(-0.3 + flap); ctx.beginPath(); ctx.ellipse(it.r + 1.6, -0.6, 2.2, 0.8, -0.2, 0, TAU); ctx.fill(); ctx.restore(); }
-      const g = ctx.createRadialGradient(-0.5, -0.5, 0, 0, 0, it.r);
+    } else if (it.k === 'bug') {
+      // golden beetle, seen from above, walking the way it goes
+      ctx.rotate(-it.rot); if (it.vx < 0) ctx.scale(-1, 1);
+      const r = it.r, wig = Math.sin(t * 18) * 0.35;
+      ctx.strokeStyle = '#5a3a00'; ctx.lineWidth = 0.3; ctx.lineCap = 'round';
+      for (const sd of [-1, 1]) for (const lx of [-0.5, 0, 0.5]) {
+        ctx.beginPath(); ctx.moveTo(lx * r, sd * r * 0.5); ctx.lineTo(lx * r + (sd * lx > 0 ? wig : -wig), sd * r * 1.05); ctx.stroke();
+      }
+      ctx.beginPath(); ctx.moveTo(r * 0.9, -0.3); ctx.lineTo(r * 1.4, -0.9); ctx.moveTo(r * 0.9, 0.3); ctx.lineTo(r * 1.4, 0.9); ctx.stroke();
+      const g = ctx.createRadialGradient(-0.4, -0.5, 0, 0, 0, r);
       g.addColorStop(0, '#fff6b0'); g.addColorStop(0.5, '#ffd23f'); g.addColorStop(1, '#b8860b');
-      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, it.r, 0, TAU); ctx.fill();
+      ctx.fillStyle = g; ctx.beginPath(); ctx.ellipse(-r * 0.1, 0, r * 0.85, r * 0.62, 0, 0, TAU); ctx.fill();
+      ctx.fillStyle = '#8a6100'; ctx.beginPath(); ctx.arc(r * 0.8, 0, r * 0.32, 0, TAU); ctx.fill();
+      ctx.strokeStyle = '#8a6100'; ctx.lineWidth = 0.2; ctx.beginPath(); ctx.moveTo(r * 0.55, 0); ctx.lineTo(-r * 0.9, 0); ctx.stroke();
     } else if (it.k === 'bag') {
       ctx.rotate(-it.rot);
       ctx.fillStyle = '#b07a45'; ctx.beginPath(); ctx.ellipse(0, it.r * 0.2, it.r, it.r * 0.85, 0, 0, TAU); ctx.fill();
@@ -215,8 +222,6 @@ export function mount(root, { difficulty = 0 } = {}) {
       ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(x + 5.6, y - 10.8, 1.2, 0, TAU); ctx.fill();
       ctx.fillStyle = '#111'; ctx.beginPath(); ctx.arc(x + 6, y - 10.8, 0.7, 0, TAU); ctx.fill();
     }
-    // small round glasses
-    ctx.strokeStyle = '#2b1a0e'; ctx.lineWidth = 0.3; ctx.beginPath(); ctx.arc(x + 5.7, y - 10.8, 1.45, 0, TAU); ctx.moveTo(x + 4.25, y - 10.9); ctx.lineTo(x + 2.4, y - 11.3); ctx.stroke();
     // helmet + lamp
     ctx.fillStyle = '#ffbe0b'; ctx.beginPath(); ctx.ellipse(x + 3.6, y - 12.6, 4.6, 2.6, 0, Math.PI, TAU); ctx.fill(); ctx.fillRect(x - 1.4, y - 12.9, 10, 1);
     ctx.fillStyle = '#fff6c2'; ctx.beginPath(); ctx.arc(x + 4, y - 14.4, 1.1, 0, TAU); ctx.fill();
@@ -240,12 +245,11 @@ export function mount(root, { difficulty = 0 } = {}) {
     // dirt specks (stable pattern)
     ctx.fillStyle = 'rgba(0,0,0,.08)';
     for (let i = 0; i < 70; i++) { const x = (i * 37.3) % 100, y = TOP + 4 + ((i * 53.7) % (WH - TOP - 6)); ctx.beginPath(); ctx.arc(x, y, 0.5 + (i % 3) * 0.4, 0, TAU); ctx.fill(); }
-    // an old vault door deep in the mine
-    ctx.save(); ctx.globalAlpha = 0.35; ctx.translate(90, WH - 9);
-    ctx.fillStyle = '#6d6a66'; ctx.beginPath(); ctx.arc(0, 0, 7, 0, TAU); ctx.fill();
-    ctx.strokeStyle = '#3b3a38'; ctx.lineWidth = 0.6; ctx.beginPath(); ctx.arc(0, 0, 5.4, 0, TAU); ctx.stroke();
-    for (let k = 0; k < 6; k++) { const a = (k / 6) * TAU; ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(Math.cos(a) * 3.2, Math.sin(a) * 3.2); ctx.stroke(); }
-    ctx.fillStyle = '#3b3a38'; ctx.font = '900 2.2px Nunito, sans-serif'; ctx.textAlign = 'center'; ctx.fillText('713', 0, -5.6);
+    // an old dinosaur bone deep in the mine, just for fun
+    ctx.save(); ctx.globalAlpha = 0.3; ctx.translate(88, WH - 8); ctx.rotate(-0.25);
+    ctx.fillStyle = '#f3ead8';
+    ctx.fillRect(-6, -0.9, 12, 1.8);
+    for (const sx of [-6, 6]) { ctx.beginPath(); ctx.arc(sx, -1.2, 1.4, 0, TAU); ctx.arc(sx, 1.2, 1.4, 0, TAU); ctx.fill(); }
     ctx.restore();
     items.forEach(drawItem);
     drawMole();

@@ -1,4 +1,5 @@
-// Knikkerkikker: a frog in the middle shoots marbles into a rolling chain. Three of a kind pop.
+// Bubbelbaai: an octopus on the sea floor shoots coloured bubbles into a rolling chain. Three of a kind pop.
+// (The file keeps its old name so saved levels and the /knikkerkikker link keep working.)
 import { dialog, fitCanvas, injectCss, sfx, store, tone, wakeAudio } from './common.js';
 
 const COLORS = ['#ff4d4d', '#ffd23f', '#3ccf4e', '#2f8cff', '#b45cff', '#ff8ad8'];
@@ -10,7 +11,7 @@ const MODES = [
 const TAU = Math.PI * 2;
 
 const CSS = `
-.kn{position:absolute;inset:0;overflow:hidden;background:radial-gradient(circle at 50% 50%,#4fb36a 0%,#2c7d45 55%,#1b5430 100%);font-family:Nunito,system-ui,sans-serif;touch-action:none;user-select:none;-webkit-user-select:none}
+.kn{position:absolute;inset:0;overflow:hidden;background:linear-gradient(180deg,#3fb7e0 0%,#1673a8 45%,#0b3d6b 100%);font-family:Nunito,system-ui,sans-serif;touch-action:none;user-select:none;-webkit-user-select:none}
 .kn canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
 .kn-hud{position:absolute;top:8px;left:12px;right:12px;display:flex;justify-content:space-between;pointer-events:none;color:#fff;font:900 16px Nunito,sans-serif;text-shadow:0 2px 3px rgba(0,0,0,.3)}
 .kn-hud b{font:24px Bungee,system-ui,sans-serif}
@@ -25,7 +26,7 @@ export function mount(root, { difficulty = 0 } = {}) {
   injectCss(el, CSS);
   el.insertAdjacentHTML('beforeend', `<canvas></canvas>
     <div class="kn-hud"><div>Punten: <b class="sc">0</b></div><div>Niveau <b class="lv"></b></div></div>
-    <div class="kn-tip">Houd je vinger achter de kikker en draai · loslaten = schieten · tik op de kikker om te wisselen</div>`);
+    <div class="kn-tip">Houd je vinger achter de octopus en draai · loslaten = schieten · tik op de octopus om te wisselen</div>`);
   const cv = el.querySelector('canvas'), ctx = cv.getContext('2d');
   const scEl = el.querySelector('.sc'), lvEl = el.querySelector('.lv'), tipEl = el.querySelector('.kn-tip');
   const lvKey = 'kn-level-' + difficulty;
@@ -172,8 +173,8 @@ export function mount(root, { difficulty = 0 } = {}) {
     closeDlg = dialog(el, { title: 'Alles weg!', text: `${score} punten. Op naar niveau ${level}!`, stars: 3, color: '#1d7a30', buttons: [{ label: 'Volgend niveau', onClick: newLevel }] });
   }
 
-  // input: hold a finger on the screen "behind" the frog and turn it around; let go to shoot.
-  // The frog looks away from your finger, so to shoot at 3 o'clock your finger is at 9 o'clock.
+  // input: hold a finger on the screen "behind" the octopus and turn it around; let go to shoot.
+  // The octopus looks away from your finger, so to shoot at 3 o'clock your finger is at 9 o'clock.
   let aimId = null, wantShot = false;
   const local = (e) => { const b = cv.getBoundingClientRect(); return [e.clientX - b.left, e.clientY - b.top]; };
   const aimAt = (x, y) => { if (Math.hypot(x - CX, y - CY) > 4) aim = Math.atan2(CY - y, CX - x); };
@@ -199,34 +200,77 @@ export function mount(root, { difficulty = 0 } = {}) {
     const g = ctx.createRadialGradient(x - r * 0.35, y - r * 0.35, r * 0.1, x, y, r);
     g.addColorStop(0, '#ffffff'); g.addColorStop(0.3, COLORS[c]); g.addColorStop(1, shade(COLORS[c]));
     ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,.55)'; ctx.lineWidth = Math.max(1, r * 0.12);
+    ctx.beginPath(); ctx.arc(x, y, r * 0.78, 3.6, 4.6); ctx.stroke();
   }
   function shade(hex) { const n = parseInt(hex.slice(1), 16); return `rgb(${((n >> 16) & 255) * 0.6 | 0},${((n >> 8) & 255) * 0.6 | 0},${(n & 255) * 0.6 | 0})`; }
 
   function draw() {
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, W, H);
-    // track
+    drawSea();
+    // track: a sandy path over the sea floor
     ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-    ctx.strokeStyle = 'rgba(60,35,10,.55)'; ctx.lineWidth = D * 1.25;
+    ctx.strokeStyle = 'rgba(120,90,40,.45)'; ctx.lineWidth = D * 1.3;
     ctx.beginPath(); pts.forEach((p, i) => (i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1]))); ctx.stroke();
-    ctx.strokeStyle = '#d8b07a'; ctx.lineWidth = D * 1.05;
+    ctx.strokeStyle = '#f0dca0'; ctx.lineWidth = D * 1.05;
     ctx.beginPath(); pts.forEach((p, i) => (i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1]))); ctx.stroke();
-    // danger glow near the end
+    ctx.fillStyle = 'rgba(190,150,80,.5)';
+    for (let i = 7; i < pts.length; i += 23) { const q = pts[i]; ctx.beginPath(); ctx.arc(q[0] + ((i * 7) % 5 - 2) * D * 0.08, q[1] + ((i * 3) % 5 - 2) * D * 0.08, D * 0.07, 0, TAU); ctx.fill(); }
+    // the end: a big clam that snaps shut when bubbles get close
     const end = pts[pts.length - 1];
     const danger = chain.length ? Math.max(0, 1 - (LEN - chain[0].s) / 8) : 0;
-    ctx.fillStyle = `rgba(255,60,60,${0.25 + danger * 0.5 * (0.5 + 0.5 * Math.sin(performance.now() / 120))})`;
-    ctx.beginPath(); ctx.arc(end[0], end[1], D * 1.2, 0, TAU); ctx.fill();
-    ctx.fillStyle = '#1b1208'; ctx.beginPath(); ctx.arc(end[0], end[1], D * 0.85, 0, TAU); ctx.fill();
+    drawClam(end[0], end[1], danger);
     // chain
     for (const b of chain) { if (b.s < 0) continue; const p = at(b.s); ball(p[0], p[1], b.c); }
     if (shot) ball(shot.x, shot.y, shot.c);
     for (const p of pops) { ctx.globalAlpha = p.life / 0.4; ctx.strokeStyle = p.c; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(p.x, p.y, D * (1.3 - p.life), 0, TAU); ctx.stroke(); }
     ctx.globalAlpha = 1;
     drawAim();
-    drawFrog();
+    drawOctopus();
   }
 
-  // dotted line from the frog's mouth to the first marble (or the edge) it would hit
+  // ocean: light rays from above, seaweed in the corners, small bubbles going up
+  const sea = Array.from({ length: 18 }, (_, i) => ({ x: (i * 0.137) % 1, y: (i * 0.291) % 1, r: 1.5 + (i % 4), v: 0.03 + (i % 5) * 0.012 }));
+  function drawSea() {
+    const now = performance.now() / 1000;
+    ctx.save(); ctx.globalAlpha = 0.08; ctx.fillStyle = '#ffffff';
+    for (let k = 0; k < 5; k++) {
+      const x = W * (0.1 + k * 0.22) + Math.sin(now * 0.3 + k) * W * 0.03;
+      ctx.beginPath(); ctx.moveTo(x - W * 0.03, 0); ctx.lineTo(x + W * 0.03, 0); ctx.lineTo(x + W * 0.12, H); ctx.lineTo(x - W * 0.02, H); ctx.fill();
+    }
+    ctx.restore();
+    ctx.lineCap = 'round';
+    for (const [bx, sgn] of [[W * 0.05, 1], [W * 0.95, -1], [W * 0.12, 1], [W * 0.88, -1]]) {
+      ctx.strokeStyle = sgn > 0 ? '#2fa35a' : '#3ccf6a'; ctx.lineWidth = Math.max(4, W * 0.012);
+      ctx.beginPath(); ctx.moveTo(bx, H);
+      for (let k = 1; k <= 6; k++) ctx.lineTo(bx + Math.sin(now * 1.2 + k * 0.9 + bx) * W * 0.015 * k * 0.4, H - k * H * 0.045);
+      ctx.stroke();
+    }
+    ctx.strokeStyle = 'rgba(255,255,255,.35)'; ctx.lineWidth = 1.5;
+    for (const b of sea) {
+      const y = ((b.y - now * b.v) % 1 + 1) % 1;
+      ctx.beginPath(); ctx.arc(b.x * W + Math.sin(now * 2 + b.r) * 4, y * H, b.r, 0, TAU); ctx.stroke();
+    }
+  }
+
+  function drawClam(x, y, danger) {
+    const r = D * 1.3, open = 0.15 + 0.55 * (1 - danger) * (0.75 + 0.25 * Math.sin(performance.now() / 500));
+    if (danger > 0) { ctx.fillStyle = `rgba(255,80,80,${danger * 0.45 * (0.5 + 0.5 * Math.sin(performance.now() / 120))})`; ctx.beginPath(); ctx.arc(x, y, r * 1.3, 0, TAU); ctx.fill(); }
+    ctx.save(); ctx.translate(x, y);
+    ctx.fillStyle = '#2b1640'; ctx.beginPath(); ctx.ellipse(0, 0, r * 0.85, r * 0.5 * open + 1, 0, 0, TAU); ctx.fill();
+    ctx.fillStyle = '#fff8e8'; ctx.beginPath(); ctx.arc(0, 0, r * 0.22 * open + 1, 0, TAU); ctx.fill(); // a pearl inside
+    for (const sd of [-1, 1]) {
+      ctx.save(); ctx.translate(0, sd * r * 0.45 * open);
+      ctx.fillStyle = '#e58fb8'; ctx.strokeStyle = '#b0507e'; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.ellipse(0, 0, r, r * 0.42, 0, sd > 0 ? 0 : Math.PI, sd > 0 ? Math.PI : TAU); ctx.closePath(); ctx.fill(); ctx.stroke();
+      for (let k = -2; k <= 2; k++) { ctx.beginPath(); ctx.moveTo(k * r * 0.12, 0); ctx.lineTo(k * r * 0.38, sd * r * 0.38); ctx.stroke(); }
+      ctx.restore();
+    }
+    ctx.restore();
+  }
+
+  // dotted line from the octopus' mouth to the first marble (or the edge) it would hit
   function drawAim() {
     const dx = Math.cos(aim), dy = Math.sin(aim), step = D * 0.6;
     const held = aimId !== null;
@@ -244,18 +288,34 @@ export function mount(root, { difficulty = 0 } = {}) {
     }
   }
 
-  function drawFrog() {
-    const r = D * 1.5;
-    ctx.save(); ctx.translate(CX, CY); ctx.rotate(aim + Math.PI / 2);
-    ctx.fillStyle = '#2e9b3e'; ctx.beginPath(); ctx.ellipse(0, 0, r, r * 1.1, 0, 0, TAU); ctx.fill();
-    ctx.fillStyle = '#5cc25a'; ctx.beginPath(); ctx.ellipse(0, -r * 0.1, r * 0.8, r * 0.9, 0, 0, TAU); ctx.fill();
-    ctx.fillStyle = '#5cc25a';
-    ctx.beginPath(); ctx.arc(-r * 0.55, -r * 0.75, r * 0.38, 0, TAU); ctx.arc(r * 0.55, -r * 0.75, r * 0.38, 0, TAU); ctx.fill();
-    ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(-r * 0.55, -r * 0.8, r * 0.24, 0, TAU); ctx.arc(r * 0.55, -r * 0.8, r * 0.24, 0, TAU); ctx.fill();
-    ctx.fillStyle = '#111'; ctx.beginPath(); ctx.arc(-r * 0.55, -r * 0.88, r * 0.12, 0, TAU); ctx.arc(r * 0.55, -r * 0.88, r * 0.12, 0, TAU); ctx.fill();
-    // ball in mouth + next on back
+  function drawOctopus() {
+    const r = D * 1.5, now = performance.now() / 1000;
+    ctx.save(); ctx.translate(CX, CY);
+    // eight wavy arms all around, drawn without turning so it looks like it sits on the sand
+    ctx.strokeStyle = '#d9468f'; ctx.lineCap = 'round';
+    for (let k = 0; k < 8; k++) {
+      const a0 = (k / 8) * TAU + 0.2;
+      ctx.lineWidth = r * 0.28;
+      ctx.beginPath(); ctx.moveTo(Math.cos(a0) * r * 0.5, Math.sin(a0) * r * 0.5);
+      for (let j = 1; j <= 4; j++) {
+        const a = a0 + Math.sin(now * 2.5 + k + j * 0.8) * 0.18 * j, d = r * (0.5 + j * 0.28);
+        ctx.lineTo(Math.cos(a) * d, Math.sin(a) * d);
+      }
+      ctx.stroke();
+    }
+    ctx.rotate(aim + Math.PI / 2);
+    // head
+    const g = ctx.createRadialGradient(-r * 0.3, -r * 0.4, r * 0.1, 0, 0, r * 1.1);
+    g.addColorStop(0, '#ffb0d8'); g.addColorStop(0.6, '#ee5fa6'); g.addColorStop(1, '#b8306f');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.ellipse(0, r * 0.1, r * 0.95, r * 1.05, 0, 0, TAU); ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,.25)';
+    for (const [sx, sy] of [[-0.45, 0.4], [0.5, 0.55], [0.1, 0.75]]) { ctx.beginPath(); ctx.arc(sx * r, sy * r, r * 0.1, 0, TAU); ctx.fill(); }
+    // eyes looking the way it shoots
+    ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(-r * 0.4, -r * 0.35, r * 0.27, 0, TAU); ctx.arc(r * 0.4, -r * 0.35, r * 0.27, 0, TAU); ctx.fill();
+    ctx.fillStyle = '#111'; ctx.beginPath(); ctx.arc(-r * 0.4, -r * 0.45, r * 0.13, 0, TAU); ctx.arc(r * 0.4, -r * 0.45, r * 0.13, 0, TAU); ctx.fill();
+    // bubble ready at its mouth, next one on top of its head
     ball(0, -r * 0.95, cur, D * 0.5);
-    ball(0, r * 0.55, next, D * 0.3);
+    ball(0, r * 0.6, next, D * 0.3);
     ctx.restore();
   }
 

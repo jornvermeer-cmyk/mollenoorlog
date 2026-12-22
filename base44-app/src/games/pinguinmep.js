@@ -1,4 +1,4 @@
-// Pinguïnmeppen: a polar bear swings a stick at a penguin. Four modes, picked from a start menu:
+// Pinguïnmeppen: a polar bear in a woolly hat swings an ice hockey stick at a penguin in a helmet. Four modes, picked from a start menu:
 // Klassiek (one tap, then watch), Albatros (tap to flap, mind the stamina),
 // Zeehonden (bounce up a glacier crevasse on seal heads) and Mijnenveld (cartoon mines and springs).
 // A steep landing plants the beak in the snow and ends the try at once.
@@ -7,7 +7,7 @@ import { clamp, dialog, fitCanvas, injectCss, sfx, store, tone, wakeAudio } from
 const BAT_Y = 1.7, G = 9.8, TAU = Math.PI * 2, WIN = 1.0, FALL = 0.9, CANYON = 4.5;
 
 const MODES = {
-  klassiek: { name: 'Klassiek', emoji: '🐧', color: '#1f6fb2', unit: 'm ver', how: 'Tik om de pinguïn te laten springen en tik nog een keer als hij bij de knuppel is. Daarna vliegt hij vanzelf. Land niet te steil, anders zit je snavel in de sneeuw!' },
+  klassiek: { name: 'Klassiek', emoji: '🐧', color: '#1f6fb2', unit: 'm ver', how: 'Tik om de pinguïn te laten springen en tik nog een keer als hij bij de hockeystick is. Daarna vliegt hij vanzelf. Land niet te steil, anders zit je snavel in de sneeuw!' },
   albatros: { name: 'Albatros-vlucht', emoji: '🕊️', color: '#0f8a8a', unit: 'm ver', how: 'Mep, dan grijpt de pinguïn een albatros. Tik rustig om te klapperen. Te snel tikken maakt de vogel moe!' },
   zeehond: { name: 'Zeehonden-stuiter', emoji: '🦭', color: '#5b4bb7', unit: 'm hoog', how: 'Mep omhoog de ijskloof in. Stuur met ◀ ▶ (of houd links/rechts ingedrukt) en stuiter op de zeehondenkoppen. Zeehonden met gouden bolletjes duiken na een paar keer stuiteren weg!' },
   mijnen: { name: 'Mijnenveld', emoji: '💥', color: '#d63b3b', unit: 'm ver', how: 'Een klassieke mep, maar de sneeuw ligt vol knalmijnen en veren. Elke knal schiet je verder. Pas op voor een steile landing!' },
@@ -642,12 +642,26 @@ export function mount(root) {
     ctx.beginPath(); ctx.arc(s * 0.15, -s * 2.78, s * 0.07, 0, TAU); ctx.fill();
     ctx.strokeStyle = '#1b1b1b'; ctx.lineWidth = Math.max(1, s * 0.05); ctx.lineCap = 'round';
     ctx.beginPath(); ctx.arc(s * 0.55, -s * 2.4, s * 0.14, 0.3, 1.6); ctx.stroke();
+    // red woolly hat with a white band and a pompom
+    ctx.fillStyle = '#e63946';
+    ctx.beginPath(); ctx.ellipse(-s * 0.1, -s * 3.0, s * 0.68, s * 0.5, 0, Math.PI, TAU); ctx.fill();
+    ctx.fillStyle = '#ffffff'; ctx.fillRect(-s * 0.8, -s * 3.05, s * 1.4, s * 0.18);
+    ctx.beginPath(); ctx.arc(-s * 0.1, -s * 3.55, s * 0.16, 0, TAU); ctx.fill();
+    // striped scarf
+    ctx.fillStyle = '#e63946';
+    ctx.beginPath(); ctx.ellipse(0, -s * 2.08, s * 0.72, s * 0.17, 0, 0, TAU); ctx.fill();
+    ctx.fillRect(-s * 0.55, -s * 2.05, s * 0.24, s * 0.75);
+    ctx.fillStyle = '#ffffff'; ctx.fillRect(-s * 0.55, -s * 1.7, s * 0.24, s * 0.1); ctx.fillRect(-s * 0.55, -s * 1.48, s * 0.24, s * 0.1);
     // bat + arm
     ctx.save(); ctx.translate(s * 0.15, -s * 1.7 + toward * s * 0.12); ctx.rotate(-0.06);
-    ctx.fillStyle = '#9b5d2e'; ctx.strokeStyle = '#6b3a14'; ctx.lineWidth = Math.max(1, s * 0.05);
-    const L = s * 2.1 * reach, w0 = s * 0.08, w1 = s * (0.2 + 0.08 * Math.max(0, toward));
-    ctx.beginPath(); ctx.moveTo(0, -w0); ctx.lineTo(L, -w1); ctx.lineTo(L, w1); ctx.lineTo(0, w0); ctx.closePath(); ctx.fill(); ctx.stroke();
-    ctx.beginPath(); ctx.ellipse(L, 0, Math.max(s * 0.05, Math.abs(toward) * w1), w1, 0, 0, TAU); ctx.fill(); ctx.stroke();
+    // ice hockey stick: a straight shaft with a taped blade that sticks out at the end
+    ctx.fillStyle = '#d9a35b'; ctx.strokeStyle = '#8a5a2b'; ctx.lineWidth = Math.max(1, s * 0.04);
+    const L = s * 2.1 * reach, w0 = s * 0.08;
+    ctx.beginPath(); ctx.rect(Math.min(0, L), -w0, Math.abs(L), w0 * 2); ctx.fill(); ctx.stroke();
+    const bl = s * (0.25 + 0.3 * Math.abs(toward)), bh = s * 0.6;
+    ctx.fillStyle = '#20242e'; ctx.strokeStyle = '#000';
+    ctx.beginPath(); ctx.rect(L - (reach < 0 ? 0 : bl), w0 * 0.5, bl, bh); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#ffffff'; ctx.fillRect(L - (reach < 0 ? 0 : bl), w0 * 0.5 + bh * 0.3, bl, bh * 0.14);
     if (swingT >= 0 && swingT < 0.12) { // motion lines
       ctx.strokeStyle = 'rgba(18,58,99,.35)'; ctx.lineWidth = Math.max(1, s * 0.04);
       for (let k = 1; k <= 3; k++) { ctx.beginPath(); ctx.moveTo(-s * 0.3, -s * 0.3 + k * s * 0.15); ctx.lineTo(L * 0.9, -s * 0.3 + k * s * 0.15); ctx.stroke(); }
@@ -680,6 +694,12 @@ export function mount(root) {
     ctx.fillStyle = '#ff8fa3'; ctx.globalAlpha = 0.6;
     ctx.beginPath(); ctx.arc(-r * 0.42, -r * 0.2, r * 0.1, 0, TAU); ctx.arc(r * 0.42, -r * 0.2, r * 0.1, 0, TAU); ctx.fill();
     ctx.globalAlpha = 1;
+    // safety first: a blue helmet with a yellow stripe and goggles pushed up
+    ctx.fillStyle = '#2f7cf6';
+    ctx.beginPath(); ctx.ellipse(0, -r * 0.62, r * 0.76, r * 0.5, 0, Math.PI, TAU); ctx.fill();
+    ctx.fillStyle = '#ffd23f'; ctx.fillRect(-r * 0.08, -r * 1.12, r * 0.16, r * 0.5);
+    ctx.fillStyle = '#7fd3ff'; ctx.strokeStyle = '#1b1b1b'; ctx.lineWidth = Math.max(1, r * 0.05);
+    ctx.beginPath(); ctx.ellipse(-r * 0.3, -r * 0.74, r * 0.17, r * 0.12, 0, 0, TAU); ctx.ellipse(r * 0.3, -r * 0.74, r * 0.17, r * 0.12, 0, 0, TAU); ctx.fill(); ctx.stroke();
     if (scared) {
       // sooty and startled after a mine: smudges and wide eyes
       ctx.globalAlpha = Math.min(1, p.soot) * 0.75; ctx.fillStyle = '#3b3b3b';
