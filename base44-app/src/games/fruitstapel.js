@@ -31,14 +31,30 @@ const CSS = `
 .fs-next canvas{position:static;width:54px;height:54px;display:block;margin:2px auto 0;background:rgba(255,255,255,.55);border-radius:50%}
 `;
 
-function drawFruit(ctx, i, x, y, r) {
+// a pear that fills its (round) collision shape: wide belly, narrower neck
+function pearPath(ctx, r) {
+  const P = (x, y) => [x * r, y * r];
+  ctx.beginPath(); ctx.moveTo(...P(0, -0.9));
+  ctx.bezierCurveTo(...P(0.42, -0.9), ...P(0.42, -0.48), ...P(0.68, -0.16));
+  ctx.bezierCurveTo(...P(1.12, 0.3), ...P(0.95, 0.98), ...P(0, 0.98));
+  ctx.bezierCurveTo(...P(-0.95, 0.98), ...P(-1.12, 0.3), ...P(-0.68, -0.16));
+  ctx.bezierCurveTo(...P(-0.42, -0.48), ...P(-0.42, -0.9), ...P(0, -0.9));
+  ctx.closePath();
+}
+
+export function drawFruit(ctx, i, x, y, r, a = 0) {
   const f = FRUITS[i];
   ctx.save();
   ctx.translate(x, y);
+  ctx.save();
+  ctx.rotate(a);
   // body
-  if (i === 6) { // pear: two circles
-    ctx.fillStyle = f.c;
-    ctx.beginPath(); ctx.arc(0, r * 0.18, r * 0.86, 0, Math.PI * 2); ctx.arc(0, -r * 0.42, r * 0.56, 0, Math.PI * 2); ctx.fill();
+  if (i === 6) { // pear
+    const g = ctx.createRadialGradient(-r * 0.3, r * 0.1, r * 0.1, 0, r * 0.2, r);
+    g.addColorStop(0, '#e4f27a'); g.addColorStop(0.5, f.c); g.addColorStop(1, f.d);
+    ctx.fillStyle = g; pearPath(ctx, r); ctx.fill();
+    ctx.fillStyle = '#8fa82355';
+    for (const [a, b] of [[-0.3, 0.5], [0.35, 0.3], [0.1, 0.7], [-0.15, -0.3]]) { ctx.beginPath(); ctx.arc(a * r, b * r, r * 0.04, 0, Math.PI * 2); ctx.fill(); }
   } else {
     const g = ctx.createRadialGradient(-r * 0.35, -r * 0.35, r * 0.1, 0, 0, r);
     g.addColorStop(0, '#ffffff55'); g.addColorStop(0.25, f.c); g.addColorStop(1, f.d);
@@ -46,6 +62,7 @@ function drawFruit(ctx, i, x, y, r) {
     ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.fill();
   }
   ctx.lineWidth = Math.max(1, r * 0.08);
+  if (i === 9 || i === 10) { ctx.save(); ctx.beginPath(); ctx.arc(0, 0, r * 0.98, 0, Math.PI * 2); ctx.clip(); }
   if (i === 10) { // watermelon stripes
     ctx.strokeStyle = '#1b5a22';
     for (let k = -2; k <= 2; k++) { ctx.beginPath(); ctx.ellipse(k * r * 0.36, 0, r * 0.12, r * 0.95, 0, 0, Math.PI * 2); ctx.stroke(); }
@@ -54,11 +71,29 @@ function drawFruit(ctx, i, x, y, r) {
     ctx.strokeStyle = '#ffffff88';
     for (let k = -2; k <= 2; k++) { ctx.beginPath(); ctx.moveTo(k * r * 0.4 - r * 0.3, -r); ctx.lineTo(k * r * 0.4 + r * 0.3, r); ctx.stroke(); }
   }
-  if (i === 8) { // pineapple diamonds + crown
-    ctx.strokeStyle = '#b37800';
-    for (let k = -2; k <= 2; k++) { ctx.beginPath(); ctx.moveTo(k * r * 0.45 - r, -r); ctx.lineTo(k * r * 0.45 + r, r); ctx.stroke(); ctx.beginPath(); ctx.moveTo(k * r * 0.45 + r, -r); ctx.lineTo(k * r * 0.45 - r, r); ctx.stroke(); }
-    ctx.fillStyle = '#3aa34a';
-    ctx.beginPath(); ctx.moveTo(-r * 0.45, -r * 0.8); ctx.lineTo(-r * 0.2, -r * 1.35); ctx.lineTo(0, -r * 0.85); ctx.lineTo(r * 0.2, -r * 1.4); ctx.lineTo(r * 0.45, -r * 0.8); ctx.fill();
+  if (i === 9 || i === 10) ctx.restore();
+  if (i === 8) { // pineapple: diamond grid kept inside the fruit, an eye in every diamond, leafy crown
+    ctx.save();
+    ctx.beginPath(); ctx.arc(0, 0, r * 0.97, 0, Math.PI * 2); ctx.clip();
+    ctx.strokeStyle = '#b37800'; ctx.lineWidth = Math.max(1, r * 0.06);
+    const st = r * 0.5;
+    for (let k = -4; k <= 4; k++) {
+      ctx.beginPath(); ctx.moveTo(k * st - r * 1.2, -r * 1.2); ctx.lineTo(k * st + r * 1.2, r * 1.2); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(k * st + r * 1.2, -r * 1.2); ctx.lineTo(k * st - r * 1.2, r * 1.2); ctx.stroke();
+    }
+    // the crossing points sit on a grid of st/2; eyes go in the middle of each diamond
+    ctx.fillStyle = '#9a5f00';
+    for (let gx = -4; gx <= 4; gx++) for (let gy = -4; gy <= 4; gy++) {
+      if ((gx + gy) % 2 === 0) continue;
+      const ex = gx * st / 2, ey = gy * st / 2;
+      if (ex * ex + ey * ey > r * r * 0.8) continue;
+      ctx.beginPath(); ctx.arc(ex, ey, r * 0.045, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.restore();
+    ctx.fillStyle = '#3aa34a'; ctx.strokeStyle = '#257a32'; ctx.lineWidth = Math.max(1, r * 0.04);
+    ctx.beginPath(); ctx.moveTo(-r * 0.42, -r * 0.82);
+    for (const [lx, ly] of [[-0.42, -1.12], [-0.22, -0.92], [-0.12, -1.25], [0, -0.95], [0.12, -1.25], [0.22, -0.92], [0.42, -1.12], [0.42, -0.82]]) ctx.lineTo(lx * r, ly * r);
+    ctx.closePath(); ctx.fill(); ctx.stroke();
   }
   if (i === 2) { // strawberry seeds and leaves
     ctx.fillStyle = '#ffe9a0';
@@ -75,13 +110,14 @@ function drawFruit(ctx, i, x, y, r) {
     for (const [a, b] of [[-0.3, -0.2], [0.25, 0.1], [-0.1, 0.4], [0.4, -0.35]]) { ctx.beginPath(); ctx.arc(a * r, b * r, r * 0.06, 0, Math.PI * 2); ctx.fill(); }
   }
   if ([1, 5, 6, 7, 4].includes(i)) { // stem + leaf
-    const top = i === 6 ? -r * 0.95 : -r * 0.92;
+    const top = i === 6 ? -r * 0.88 : -r * 0.92;
     ctx.strokeStyle = '#6b3a12'; ctx.lineWidth = Math.max(1.2, r * 0.1); ctx.lineCap = 'round';
     ctx.beginPath(); ctx.moveTo(0, top); ctx.quadraticCurveTo(r * 0.05, top - r * 0.3, r * 0.15, top - r * 0.4); ctx.stroke();
     ctx.fillStyle = '#3aa34a';
     ctx.beginPath(); ctx.ellipse(r * 0.38, top - r * 0.2, r * 0.3, r * 0.13, -0.5, 0, Math.PI * 2); ctx.fill();
   }
-  // shine
+  ctx.restore();
+  // shine stays put while the fruit rolls
   ctx.fillStyle = '#ffffff88';
   ctx.beginPath(); ctx.ellipse(-r * 0.38, -r * 0.42, r * 0.18, r * 0.11, -0.7, 0, Math.PI * 2); ctx.fill();
   ctx.restore();
@@ -108,13 +144,13 @@ export function mount(root, { difficulty = 0 } = {}) {
     ox = (W - BW * sc) / 2; oy = Math.max(86, H - 16 - BOX_H * sc);
   });
 
-  let fruits, cur, next, aimX, cooldown, score, danger, over, raf = 0, last = 0, pops, closeDlg = null, best = store.get(bestKey, 0);
+  let fruits, seq = 0, cur, next, aimX, cooldown, score, danger, over, raf = 0, last = 0, pops, closeDlg = null, best = store.get(bestKey, 0);
   bestEl.textContent = best;
   const rnd = () => Math.floor(Math.random() * mode.spawn);
 
   function reset() {
     closeDlg && closeDlg(); closeDlg = null;
-    fruits = []; pops = []; cur = rnd(); next = rnd(); aimX = BW / 2; cooldown = 0; score = 0; danger = 0; over = false;
+    fruits = []; pops = []; seq = 0; cur = rnd(); next = rnd(); aimX = BW / 2; cooldown = 0; score = 0; danger = 0; over = false;
     scoreEl.textContent = '0'; drawNext();
   }
   function drawNext() {
@@ -126,7 +162,7 @@ export function mount(root, { difficulty = 0 } = {}) {
   function drop() {
     if (over || cooldown > 0) return;
     const r = FRUITS[cur].r;
-    fruits.push({ t: cur, x: clamp(aimX, r, BW - r), y: HOLD_Y, vx: 0, vy: 0, age: 0, r });
+    fruits.push({ t: cur, x: clamp(aimX, r, BW - r), y: HOLD_Y, vx: 0, vy: 0, a: 0, w: 0, age: 0, r, n: ++seq });
     sfx.tap();
     cur = next; next = rnd(); cooldown = 0.55; drawNext();
   }
@@ -155,9 +191,14 @@ export function mount(root, { difficulty = 0 } = {}) {
           if (rv < 0) {
             const imp = -rv * 1.1;
             a.vx -= nx * imp * ta; a.vy -= ny * imp * ta; b.vx += nx * imp * tb; b.vy += ny * imp * tb;
-            // a bit of friction along the contact
-            const tx = -ny, ty = nx, rt = (b.vx - a.vx) * tx + (b.vy - a.vy) * ty;
-            a.vx += tx * rt * 0.015; a.vy += ty * rt * 0.015; b.vx -= tx * rt * 0.015; b.vy -= ty * rt * 0.015;
+            // friction at the contact point makes the fruit spin, so they roll over each other
+            // (discs: I = m r^2 / 2, mass ~ r^2)
+            const tx = -ny, ty = nx;
+            const slip = (b.vx - a.vx) * tx + (b.vy - a.vy) * ty - a.w * a.r - b.w * b.r;
+            const ima = 1 / ma, imb = 1 / mb, jn = imp / (ima + imb);
+            const jf = clamp(slip / (3 * (ima + imb)), -0.4 * jn, 0.4 * jn);
+            a.vx += tx * jf * ima; a.vy += ty * jf * ima; b.vx -= tx * jf * imb; b.vy -= ty * jf * imb;
+            a.w += 2 * jf * ima / a.r; b.w += 2 * jf * imb / b.r;
           }
         }
       }
@@ -165,21 +206,27 @@ export function mount(root, { difficulty = 0 } = {}) {
       for (const f of fruits) {
         if (f.x < f.r) { f.x = f.r; f.vx = Math.abs(f.vx) * 0.2; }
         if (f.x > BW - f.r) { f.x = BW - f.r; f.vx = -Math.abs(f.vx) * 0.2; }
-        if (f.y > BOX_H - f.r) { f.y = BOX_H - f.r; f.vy = -Math.abs(f.vy) * 0.15; f.floor = true; }
+        if (f.y > BOX_H - f.r) {
+          f.y = BOX_H - f.r; f.vy = -Math.abs(f.vy) * 0.15; f.floor = true;
+          // grip on the floor: sliding turns into rolling
+          const slip = f.vx - f.w * f.r; f.vx -= slip / 3; f.w += (2 * slip) / (3 * f.r);
+        }
       }
     }
   }
 
   // rolling friction on the floor, so fruit rolls on but slowly comes to rest
-  function floorFriction(dt) { for (const f of fruits) if (f.floor) f.vx *= 1 - 1.2 * dt; }
+  function floorFriction(dt) { for (const f of fruits) if (f.floor) { f.vx *= 1 - 0.5 * dt; f.w *= 1 - 0.5 * dt; } }
 
   function merge(a, b) {
     a.dead = b.dead = true;
-    const x = (a.x + b.x) / 2, y = (a.y + b.y) / 2;
+    // the bigger fruit appears where the newest of the two was, so you steer where it grows
+    const nw = (a.n || 0) >= (b.n || 0) ? a : b;
+    const x = nw.x, y = nw.y;
     addScore(a.t + 1);
     if (a.t + 1 < FRUITS.length) {
       const t = a.t + 1, r = FRUITS[t].r;
-      fruits.push({ t, x, y, vx: (a.vx + b.vx) / 2, vy: Math.min(a.vy, b.vy) * 0.5 - 20, age: 1, r, grow: 0 });
+      fruits.push({ t, x: clamp(x, r, BW - r), y: Math.min(y, BOX_H - r), vx: nw.vx * 0.5, vy: Math.min(a.vy, b.vy) * 0.5 - 20, a: nw.a || 0, w: (nw.w || 0) * 0.5, age: 1, r, grow: 0, n: ++seq });
       tone(330 + t * 60, 0.14, 'triangle', 0.16, 200);
     } else { addScore(20); sfx.win(); }
     pops.push({ x, y, r: FRUITS[a.t].r * 1.6, life: 0.35, c: FRUITS[Math.min(a.t + 1, FRUITS.length - 1)].c });
@@ -188,7 +235,15 @@ export function mount(root, { difficulty = 0 } = {}) {
   function update(dt) {
     if (over) return;
     cooldown -= dt;
+    for (const f of fruits) { f.px = f.x; f.py = f.y; }
     for (let s = 0; s < 4; s++) { physics(dt / 4); floorFriction(dt / 4); }
+    // a fruit can only spin about as fast as it really rolls, so resting fruit doesn't keep turning
+    for (const f of fruits) {
+      if (f.px == null || dt <= 0) continue;
+      const lim = (Math.max(0, Math.hypot(f.x - f.px, f.y - f.py) - 0.06) / dt / f.r) * 1.3;
+      f.w = clamp(f.w, -lim, lim) * (1 - 0.4 * dt);
+      f.a += f.w * dt;
+    }
     for (const f of fruits) if (f.grow != null) { f.grow = Math.min(1, f.grow + dt * 6); if (f.grow >= 1) delete f.grow; }
     const risky = fruits.some((f) => f.age > 1.2 && f.y - f.r < LINE_Y && Math.abs(f.vy) < 40);
     danger = risky ? danger + dt : Math.max(0, danger - dt * 2);
@@ -223,7 +278,7 @@ export function mount(root, { difficulty = 0 } = {}) {
       drawFruit(ctx, cur, x, HOLD_Y, r);
       ctx.globalAlpha = 1;
     }
-    for (const f of fruits) drawFruit(ctx, f.t, f.x, f.y, f.r * (f.grow != null ? 0.6 + 0.4 * f.grow : 1));
+    for (const f of fruits) drawFruit(ctx, f.t, f.x, f.y, f.r * (f.grow != null ? 0.6 + 0.4 * f.grow : 1), f.a);
     for (const p of pops) {
       ctx.globalAlpha = p.life / 0.35; ctx.strokeStyle = p.c; ctx.lineWidth = 2;
       ctx.beginPath(); ctx.arc(p.x, p.y, p.r * (1.4 - p.life), 0, Math.PI * 2); ctx.stroke();
@@ -235,7 +290,7 @@ export function mount(root, { difficulty = 0 } = {}) {
   function frame(t) {
     raf = requestAnimationFrame(frame);
     const dt = Math.min(0.033, (t - (last || t)) / 1000); last = t;
-    update(dt);
+    update(dt); el._dbg = () => fruits;
     pops = pops.filter((p) => (p.life -= dt) > 0);
     draw();
   }
