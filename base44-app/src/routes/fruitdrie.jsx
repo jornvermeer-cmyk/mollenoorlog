@@ -1,3 +1,4 @@
+// Fruitdrie: tile matching game with a tray of seven.
 import { createFileRoute } from "@tanstack/react-router";
 import { GameShell } from "@/components/GameShell";
 import { mount } from "@/games/fruitdrie";
