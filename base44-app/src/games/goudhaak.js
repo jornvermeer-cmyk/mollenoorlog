@@ -1,4 +1,5 @@
 // Goudgraai: a mole on a cart swings a grabber. Tap to shoot it down, haul up gold and diamonds before time runs out.
+// Between levels there is a shop: dynamite, a faster winch, a strength potion (the mole grows big and strong) and extra time.
 import { clamp, dialog, fitCanvas, injectCss, sfx, store, tone, wakeAudio } from './common.js';
 
 const MODES = [
@@ -17,6 +18,13 @@ const KINDS = {
   bug: { r: 2.2, v: 1000, w: 0.3 }, // a golden beetle that crawls through the tunnels
 };
 const TOP = 20, ORX = 50, ORY = 15, TAU = Math.PI * 2;
+// shop: winch levels cost more each time; dynamite and potion are used up
+const SHOP = [
+  { k: 'dyn', icon: '🧨', name: 'Dynamiet', text: 'Blaas op wat aan je haak hangt. Handig bij zware stenen!', price: () => 120 },
+  { k: 'reel', icon: '⚡', name: 'Snelle lier', text: 'Haal alles sneller binnen. Blijft voor altijd.', price: (u) => [350, 700, 1100][u.reel] },
+  { k: 'potion', icon: '🧪', name: 'Krachtdrankje', text: 'Eén niveau supersterk: zware dingen zijn licht.', price: () => 250 },
+  { k: 'time', icon: '⏱️', name: 'Extra tijd', text: '15 seconden extra in het volgende niveau.', price: () => 150 },
+];
 
 const CSS = `
 .gh{position:absolute;inset:0;overflow:hidden;font-family:Nunito,system-ui,sans-serif;touch-action:manipulation;user-select:none;-webkit-user-select:none;cursor:pointer;background:#3b2414}
@@ -24,6 +32,25 @@ const CSS = `
 .gh-hud{position:absolute;top:8px;left:12px;right:12px;display:flex;justify-content:space-between;pointer-events:none;color:#3b2414;font:900 16px Nunito,sans-serif;line-height:1.25}
 .gh-hud b{font:24px Bungee,system-ui,sans-serif}
 .gh-hud .r{text-align:right}
+.gh-hud .pw{font-size:20px}
+.gh-dyn{position:absolute;left:12px;bottom:calc(14px + env(safe-area-inset-bottom));width:74px;height:74px;border:0;border-radius:22px;background:#e63946;color:#fff;font:900 14px Nunito,sans-serif;box-shadow:0 6px 0 #9b1c27;display:flex;flex-direction:column;align-items:center;justify-content:center;cursor:pointer}
+.gh-dyn span{font-size:30px;line-height:1}
+.gh-dyn:disabled{opacity:.35;box-shadow:none}
+.gh-dyn[hidden]{display:none}
+.gh-shop{position:absolute;inset:0;z-index:20;background:rgba(40,22,8,.82);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:16px;overflow:auto}
+.gh-shop h2{margin:0;color:#ffd23f;font:30px Bungee,system-ui,sans-serif;text-shadow:0 3px 0 #5a3a10}
+.gh-shop .bank{color:#fff;font:900 18px Nunito,sans-serif}
+.gh-shop .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;width:min(680px,100%)}
+.gh-shop .it{background:#fff6e0;border-radius:20px;padding:12px;text-align:center;color:#3b2414;display:flex;flex-direction:column;gap:4px;align-items:center}
+.gh-shop .it .ic{font-size:40px;line-height:1}
+.gh-shop .it b{font:900 17px Nunito,sans-serif}
+.gh-shop .it small{font:700 13px/1.3 Nunito,sans-serif;opacity:.75;min-height:34px}
+.gh-shop .it .own{font:800 12px Nunito,sans-serif;color:#1d7a30;min-height:16px}
+.gh-shop button{border:0;border-radius:14px;padding:10px 14px;font:900 16px Nunito,sans-serif;cursor:pointer;min-height:44px}
+.gh-shop .buy{background:#ffbe0b;color:#3b2414;box-shadow:0 4px 0 #b37800;width:100%}
+.gh-shop .buy:disabled{background:#ddd;color:#888;box-shadow:none}
+.gh-shop .go{background:#2fb24a;color:#fff;box-shadow:0 5px 0 #1d7a30;font-size:20px;padding:12px 28px}
+
 .gh-pop{position:absolute;pointer-events:none;font:22px Bungee,system-ui,sans-serif;color:#ffd23f;text-shadow:0 2px 0 #5a3a10;transform:translate(-50%,-50%);animation:ghup 1s ease-out forwards}
 @keyframes ghup{to{transform:translate(-50%,-160%);opacity:0}}
 `;
@@ -35,7 +62,8 @@ export function mount(root, { difficulty = 0 } = {}) {
   root.appendChild(el);
   injectCss(el, CSS);
   el.insertAdjacentHTML('beforeend', `<canvas></canvas>
-    <div class="gh-hud"><div>Geld: <b class="money">0</b><br>Doel: <span class="goal"></span></div><div class="r">Tijd: <b class="time"></b><br>Niveau <span class="lv"></span></div></div>`);
+    <div class="gh-hud"><div>Geld: <b class="money">0</b><br>Doel: <span class="goal"></span></div><div class="r">Tijd: <b class="time"></b><br>Niveau <span class="lv"></span> <span class="pw"></span></div></div>
+    <button class="gh-dyn" aria-label="Dynamiet gooien" hidden><span>🧨</span><i class="n"></i></button>`);
   const cv = el.querySelector('canvas'), ctx = cv.getContext('2d');
   const $ = (s) => el.querySelector(s);
   const lvKey = 'gh-level-' + difficulty;
@@ -43,6 +71,11 @@ export function mount(root, { difficulty = 0 } = {}) {
   let W = 300, H = 500, dpr = 1, sc = 3, WH = 140; // world is 100 wide, WH high
   const stopFit = fitCanvas(cv, (w, h, d) => { W = w; H = h; dpr = d; sc = W / 100; WH = H / sc; });
 
+  // the piggy bank and what you bought are kept per difficulty
+  const bankKey = 'gh-bank-' + difficulty, upKey = 'gh-up-' + difficulty;
+  let bank = store.get(bankKey, 0), up = { reel: 0, dyn: 0, potion: 0, time: 0, ...store.get(upKey, {}) }, power = false, booms = [];
+  const saveShop = () => { store.set(bankKey, bank); store.set(upKey, up); };
+  const dynBtn = $('.gh-dyn');
   let grunt = 0, level = store.get(lvKey, 1), money, goal, timeLeft, items, hook, t = 0, raf = 0, last = 0, playing = false, closeDlg = null;
 
   function lump(r, n = 9) { return Array.from({ length: n }, () => r * (0.8 + Math.random() * 0.3)); }
@@ -50,6 +83,9 @@ export function mount(root, { difficulty = 0 } = {}) {
   function buildLevel() {
     closeDlg && closeDlg(); closeDlg = null;
     money = 0; goal = mode.goal(level); timeLeft = mode.time;
+    // bought for this level: extra time and the potion are used up now
+    if (up.time) { timeLeft += 15; up.time = 0; }
+    power = !!up.potion; up.potion = 0; booms = []; saveShop();
     items = [];
     const list = [];
     const add = (k, n) => { for (let i = 0; i < n; i++) list.push(k); };
@@ -78,6 +114,9 @@ export function mount(root, { difficulty = 0 } = {}) {
     $('.time').textContent = Math.ceil(timeLeft);
     $('.lv').textContent = level;
     $('.money').style.color = money >= goal ? '#1d7a30' : '';
+    $('.pw').textContent = (power ? '💪' : '') + '⚡'.repeat(up.reel);
+    dynBtn.hidden = !up.dyn; dynBtn.querySelector('.n').textContent = '×' + up.dyn;
+    dynBtn.disabled = !(playing && hook && hook.state === 'back' && hook.item);
   }
 
   function popText(text, wx, wy) {
@@ -86,6 +125,17 @@ export function mount(root, { difficulty = 0 } = {}) {
     d.style.left = wx * sc + 'px'; d.style.top = wy * sc + 'px';
     el.appendChild(d); setTimeout(() => d.remove(), 1000);
   }
+
+  // dynamite: blow up whatever hangs on the hook, the claw comes back empty and fast
+  dynBtn.addEventListener('pointerdown', (e) => {
+    e.stopPropagation(); wakeAudio();
+    if (!playing || hook.state !== 'back' || !hook.item || up.dyn <= 0) return;
+    up.dyn--; saveShop();
+    const it = hook.item; hook.item = null;
+    for (let k = 0; k < 18; k++) { const a = Math.random() * TAU, v = 8 + Math.random() * 22; booms.push({ x: it.x, y: it.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 0.5 + Math.random() * 0.4, c: k % 3 ? '#ffb000' : '#5a5a5a' }); }
+    tone(70, 0.35, 'sawtooth', 0.2, -40); tone(160, 0.2, 'square', 0.1, -120);
+    popText('BOEM!', it.x, it.y); hud();
+  });
 
   el.addEventListener('pointerdown', () => {
     wakeAudio();
@@ -113,7 +163,7 @@ export function mount(root, { difficulty = 0 } = {}) {
     if (hook.state === 'swing') {
       hook.a = Math.sin(t * mode.swing) * 1.25;
     } else if (hook.state === 'out') {
-      hook.L += 70 * dt;
+      hook.L += 70 * (1 + up.reel * 0.15) * dt;
       const p = tip();
       for (const it of items) {
         if (Math.hypot(it.x - p.x, it.y - p.y) < it.r + 1.8) {
@@ -124,10 +174,11 @@ export function mount(root, { difficulty = 0 } = {}) {
       }
       if (hook.state === 'out' && (p.x < 1 || p.x > 99 || p.y > WH - 1)) hook.state = 'back';
     } else if (hook.state === 'back') {
-      const w = hook.item ? hook.item.w : 0;
+      const w = hook.item ? hook.item.w * (power ? 0.35 : 1) : 0;
       const strain = clamp((w - 2.5) / 4.5, 0, 1);
+      const reel = 1 + up.reel * 0.3;
       // heavy loads come up in tired, jerky pulls
-      hook.L -= (75 / (1 + w * 0.9)) * dt * (1 - strain * 0.55 + strain * 0.9 * Math.abs(Math.sin(t * 5)));
+      hook.L -= (75 * reel / (1 + w * 0.9)) * dt * (1 - strain * 0.55 + strain * 0.9 * Math.abs(Math.sin(t * 5)));
       if (strain > 0) { grunt -= dt; if (grunt <= 0) { grunt = 0.42; tone(95 + Math.random() * 20, 0.16, 'sawtooth', 0.05 + strain * 0.04, -30); } }
       if (hook.item) { const p = tip(); hook.item.x = p.x + Math.sin(hook.a) * hook.item.r * 0.8; hook.item.y = p.y + Math.cos(hook.a) * hook.item.r * 0.8; }
       if (hook.L <= 6) {
@@ -145,20 +196,50 @@ export function mount(root, { difficulty = 0 } = {}) {
         if (!items.some((o) => !o.k.startsWith('stone'))) endLevel();
       }
     }
-    if (Math.ceil(timeLeft) !== +$('.time').textContent) hud();
+    for (const b of booms) { b.life -= dt; b.x += b.vx * dt; b.y += b.vy * dt; b.vy += 20 * dt; }
+    booms = booms.filter((b) => b.life > 0);
+    const canDyn = hook.state === 'back' && !!hook.item;
+    if (Math.ceil(timeLeft) !== +$('.time').textContent || dynBtn.disabled === canDyn) hud();
   }
 
   function endLevel() {
     if (!playing) return;
     playing = false;
     const ok = money >= goal;
+    power = false; hud();
     if (ok) {
       level++; store.set(lvKey, level); sfx.win();
-      closeDlg = dialog(el, { title: 'Doel gehaald!', text: `Je hebt ${money} goudstukken. Op naar niveau ${level}!`, stars: money >= goal * 1.6 ? 3 : money >= goal * 1.25 ? 2 : 1, color: '#c98a00', buttons: [{ label: 'Volgend niveau', onClick: buildLevel }] });
+      bank += money; saveShop();
+      closeDlg = dialog(el, { title: 'Doel gehaald!', text: `Je hebt ${money} goudstukken. Ze gaan in je spaarpot: nu ${bank}.`, stars: money >= goal * 1.6 ? 3 : money >= goal * 1.25 ? 2 : 1, color: '#c98a00', buttons: [{ label: 'Naar de winkel', onClick: shop }] });
     } else {
       sfx.lose();
-      closeDlg = dialog(el, { title: 'Net niet!', text: `Je had ${money} van de ${goal} nodig.`, color: '#8b4513', buttons: [{ label: 'Probeer opnieuw', onClick: buildLevel }] });
+      bank += Math.round(money / 2); saveShop();
+      closeDlg = dialog(el, { title: 'Net niet!', text: `Je had ${money} van de ${goal} nodig. De helft gaat in je spaarpot.`, color: '#8b4513', buttons: [{ label: 'Naar de winkel', onClick: shop }, { label: 'Meteen opnieuw', alt: true, onClick: buildLevel }] });
     }
+  }
+
+  function shop() {
+    const ov = document.createElement('div');
+    ov.className = 'gh-shop';
+    const render = () => {
+      ov.innerHTML = `<h2>Winkel</h2><div class="bank">🐷 Spaarpot: ${bank} goud</div><div class="grid">${SHOP.map((s) => {
+        const pr = s.price(up), max = s.k === 'reel' ? up.reel >= 3 : s.k === 'dyn' ? up.dyn >= 5 : s.k === 'potion' || s.k === 'time' ? up[s.k] >= 1 : false;
+        const own = s.k === 'reel' ? (up.reel ? '⚡'.repeat(up.reel) + ` (${up.reel}/3)` : '') : up[s.k] ? (s.k === 'dyn' ? `Je hebt er ${up.dyn}` : 'Gekocht!') : '';
+        return `<div class="it"><div class="ic">${s.icon}</div><b>${s.name}</b><small>${s.text}</small><div class="own">${own}</div><button class="buy" data-k="${s.k}" ${max || pr > bank ? 'disabled' : ''}>${max ? 'Vol' : pr + ' goud'}</button></div>`;
+      }).join('')}</div><button class="go">Start niveau ${level} ▶</button>`;
+    };
+    render();
+    ov.addEventListener('pointerdown', (e) => e.stopPropagation());
+    ov.addEventListener('click', (e) => {
+      const b = e.target.closest('button'); if (!b) return;
+      if (b.classList.contains('go')) { ov.remove(); closeDlg = null; sfx.tap(); buildLevel(); return; }
+      const s = SHOP.find((q) => q.k === b.dataset.k), pr = s.price(up);
+      if (pr > bank) return;
+      bank -= pr; if (s.k === 'reel') up.reel++; else up[s.k] = (up[s.k] || 0) + 1;
+      saveShop(); sfx.good(); render();
+    });
+    el.appendChild(ov);
+    closeDlg = () => ov.remove();
   }
 
   // drawing -----------------------------------------------------------
@@ -203,14 +284,33 @@ export function mount(root, { difficulty = 0 } = {}) {
   }
 
   function drawMole() {
-    const strain = hook.state === 'back' && hook.item ? clamp((hook.item.w - 2.5) / 4.5, 0, 1) : 0;
+    const strain = hook.state === 'back' && hook.item ? clamp((hook.item.w * (power ? 0.35 : 1) - 2.5) / 4.5, 0, 1) : 0;
     const x = ORX + (strain ? Math.sin(t * 45) * 0.35 * strain : 0), y = ORY;
     // cart
     ctx.fillStyle = '#6b4a2b'; ctx.fillRect(x - 9, y - 4, 18, 6);
     ctx.fillStyle = '#3b2414'; ctx.beginPath(); ctx.arc(x - 6, y + 2.5, 2.2, 0, TAU); ctx.arc(x + 6, y + 2.5, 2.2, 0, TAU); ctx.fill();
+    // the mole grows with every winch upgrade and gets huge with the potion
+    // (mostly wider: the sky band has little room above its head)
+    const big = 1 + up.reel * 0.08 + (power ? 0.22 : 0), mus = big - 1;
+    ctx.save();
+    ctx.translate(x + 4, y - 3); ctx.scale(big, 1 + mus * 0.08); ctx.translate(-x - 4, -y + 3);
+    if (power) {
+      ctx.fillStyle = `rgba(120,255,140,${0.22 + 0.12 * Math.sin(t * 6)})`;
+      ctx.beginPath(); ctx.ellipse(x + 4, y - 7.5, 8, 7, 0, 0, TAU); ctx.fill();
+    }
     // mole body
     ctx.fillStyle = '#5d4a43'; ctx.beginPath(); ctx.ellipse(x + 4, y - 8, 5, 5.5, 0, 0, TAU); ctx.fill();
     ctx.fillStyle = '#8f7569'; ctx.beginPath(); ctx.ellipse(x + 4.6, y - 6.5, 3, 3.5, 0, 0, TAU); ctx.fill();
+    if (mus > 0) {
+      // a strong arm in front: the biceps bulges more with every upgrade, and flexes when it pulls
+      const flex = strain ? 0.6 + 0.4 * Math.abs(Math.sin(t * 5)) : 0.6 + 0.15 * Math.sin(t * 2);
+      ctx.strokeStyle = '#3b2c27'; ctx.lineWidth = 0.35; ctx.fillStyle = '#6a554d';
+      ctx.beginPath(); ctx.ellipse(x + 7.4, y - 4.6, 1.6 + mus * 2.4, 1 + mus * 1.2, 0.15, 0, TAU); ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.ellipse(x + 7.2, y - 5.4 - mus * 1.2 * flex, 0.9 + mus * 2.2 * flex, 0.7 + mus * 1.8 * flex, 0, Math.PI, TAU); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#ff8fa3'; ctx.beginPath(); ctx.arc(x + 9.4 + mus * 2.4, y - 4.6, 0.9, 0, TAU); ctx.fill(); // paw
+      ctx.strokeStyle = '#6e5850'; ctx.lineWidth = 0.25;
+      ctx.beginPath(); ctx.moveTo(x + 3, y - 8); ctx.quadraticCurveTo(x + 4.6, y - 7, x + 6.2, y - 8); ctx.stroke();
+    }
     ctx.fillStyle = '#ff8fa3'; ctx.beginPath(); ctx.arc(x + 8.8, y - 9, 1.4, 0, TAU); ctx.fill();
     if (strain) {
       // squeezed eyes, red cheeks and sweat
@@ -225,6 +325,7 @@ export function mount(root, { difficulty = 0 } = {}) {
     // helmet + lamp
     ctx.fillStyle = '#ffbe0b'; ctx.beginPath(); ctx.ellipse(x + 3.6, y - 12.6, 4.6, 2.6, 0, Math.PI, TAU); ctx.fill(); ctx.fillRect(x - 1.4, y - 12.9, 10, 1);
     ctx.fillStyle = '#fff6c2'; ctx.beginPath(); ctx.arc(x + 4, y - 14.4, 1.1, 0, TAU); ctx.fill();
+    ctx.restore();
     // winch
     ctx.fillStyle = '#9aa3b2'; ctx.beginPath(); ctx.arc(x - 4, y - 6, 2.6, 0, TAU); ctx.fill();
     const spin = t * (strain ? 2 : 6);
@@ -252,6 +353,8 @@ export function mount(root, { difficulty = 0 } = {}) {
     for (const sx of [-6, 6]) { ctx.beginPath(); ctx.arc(sx, -1.2, 1.4, 0, TAU); ctx.arc(sx, 1.2, 1.4, 0, TAU); ctx.fill(); }
     ctx.restore();
     items.forEach(drawItem);
+    for (const b of booms) { ctx.globalAlpha = Math.min(1, b.life * 2); ctx.fillStyle = b.c; ctx.beginPath(); ctx.arc(b.x, b.y, 0.6 + b.life, 0, TAU); ctx.fill(); }
+    ctx.globalAlpha = 1;
     drawMole();
     // rope + claw
     const p = tip();
@@ -273,6 +376,7 @@ export function mount(root, { difficulty = 0 } = {}) {
     draw();
   }
 
+  el._dbg = () => ({ up, bank, hook, power, items, endNow() { timeLeft = 0.01; } }); // for tests
   buildLevel();
   raf = requestAnimationFrame(frame);
   return { destroy() { cancelAnimationFrame(raf); stopFit(); closeDlg && closeDlg(); el.remove(); } };
