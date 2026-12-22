@@ -1,4 +1,4 @@
-// Pinguïnmep: a polar bear swings a stick at a penguin. Four modes, picked from a start menu:
+// Pinguïnmeppen: a polar bear swings a stick at a penguin. Four modes, picked from a start menu:
 // Klassiek (one tap, then watch), Albatros (tap to flap, mind the stamina),
 // Zeehonden (bounce up a glacier crevasse on seal heads) and Mijnenveld (cartoon mines and springs).
 // A steep landing plants the beak in the snow and ends the try at once.
@@ -9,7 +9,7 @@ const BAT_Y = 1.7, G = 9.8, TAU = Math.PI * 2, WIN = 1.0, FALL = 0.9, CANYON = 4
 const MODES = {
   klassiek: { name: 'Klassiek', emoji: '🐧', color: '#1f6fb2', unit: 'm ver', how: 'Tik om de pinguïn te laten springen en tik nog een keer als hij bij de knuppel is. Daarna vliegt hij vanzelf. Land niet te steil, anders zit je snavel in de sneeuw!' },
   albatros: { name: 'Albatros-vlucht', emoji: '🕊️', color: '#0f8a8a', unit: 'm ver', how: 'Mep, dan grijpt de pinguïn een albatros. Tik rustig om te klapperen. Te snel tikken maakt de vogel moe!' },
-  zeehond: { name: 'Zeehonden-stuiter', emoji: '🦭', color: '#5b4bb7', unit: 'm hoog', how: 'Mep omhoog de ijskloof in. Stuur met ◀ ▶ (of houd links/rechts ingedrukt) en stuiter op de zeehondenkoppen.' },
+  zeehond: { name: 'Zeehonden-stuiter', emoji: '🦭', color: '#5b4bb7', unit: 'm hoog', how: 'Mep omhoog de ijskloof in. Stuur met ◀ ▶ (of houd links/rechts ingedrukt) en stuiter op de zeehondenkoppen. Zeehonden met gouden bolletjes duiken na een paar keer stuiteren weg!' },
   mijnen: { name: 'Mijnenveld', emoji: '💥', color: '#d63b3b', unit: 'm ver', how: 'Een klassieke mep, maar de sneeuw ligt vol knalmijnen en veren. Elke knal schiet je verder. Pas op voor een steile landing!' },
 };
 const ORDER = ['klassiek', 'albatros', 'zeehond', 'mijnen'];
@@ -63,14 +63,14 @@ export function mount(root) {
   const recOf = (m) => store.get('pm-best-' + m, 0);
   let mode = null, rec = 0;
   let p, phase, t, swingT, camX, camY, zoom, best, stuckT, raf = 0, last = 0, closeDlg = null, msgTimer = 0;
-  let bird, stamina, lastFlap, flapT, steer = 0, seals, sealTop, bounces, mines, mineTop, puffs, landed;
+  let bird, stamina, lastFlap, flapT, steer = 0, seals, sealTop, bounces, topCam = 0, nextMile = 50, anchorY = 0, mines, mineTop, puffs, landed;
   const trail = [];
 
   // ---------- menu ----------
   function showMenu() {
     closeDlg && closeDlg(); closeDlg = null;
     mode = null; phase = 'menu';
-    menuEl.innerHTML = `<h2>Pinguïnmep</h2><div class="sub">Kies een spel</div><div class="pm-cards">${ORDER.map((k) => {
+    menuEl.innerHTML = `<h2>Pinguïnmeppen</h2><div class="sub">Kies een spel</div><div class="pm-cards">${ORDER.map((k) => {
       const m = MODES[k];
       return `<button class="pm-card" data-m="${k}" style="background:${m.color}"><div class="top"><span class="em">${m.emoji}</span><span class="nm">${m.name}</span></div><div class="how">${m.how}</div><div class="rec">🏆 Record: ${recOf(k)} ${m.unit}</div></button>`;
     }).join('')}</div>`;
@@ -96,7 +96,7 @@ export function mount(root) {
     p = { x: -1.6, y: 9.2, vx: 0, vy: 0, rot: 0, spin: 0, soot: 0 };
     phase = 'wait'; t = 0; swingT = -1; camX = 0; camY = 0; zoom = 1; best = 0; stuckT = 0; trail.length = 0; landed = false;
     bird = null; stamina = 1; lastFlap = -9; flapT = 9; steer = 0; puffs = [];
-    seals = []; sealTop = 7; bounces = 0;
+    seals = []; sealTop = 7; bounces = 0; topCam = 0; nextMile = 50; anchorY = 0;
     mines = []; mineTop = 12;
     distEl.textContent = '0 m';
     stamWrap.hidden = mode !== 'albatros'; stamBar.style.width = '100%';
@@ -218,6 +218,7 @@ export function mount(root) {
     mines.push({ x, kind: 'veer', used: false, sq: 0 });
   }
   function checkMines() {
+    const sliding = phase === 'slide';
     for (const m of mines) {
       if (m.used || Math.abs(p.x - m.x) > 0.8) continue;
       if (m.kind === 'mijn') {
@@ -231,10 +232,15 @@ export function mount(root) {
         tone(80, 0.35, 'sawtooth', 0.2, -40); tone(200, 0.2, 'square', 0.1, -150);
         say(['KABOEM!', 'BOEM!', 'PATS!'][Math.floor(Math.random() * 3)], 900);
       } else {
-        m.used = true; m.sq = 0.3; p.vy = 12; p.vx = Math.max(p.vx * 0.8, 6) + 4.5; phase = 'fly'; p.spin = -8; springAhead(0.5);
+        m.used = true; m.sq = 0.3;
+        // from a slide it is a smaller hop up; from the air the full launch
+        p.vy = sliding ? 8 + Math.min(3, p.vx * 0.25) : 12; p.vx = Math.max(p.vx * 0.8, 6) + (sliding ? 3.5 : 4.5);
+        phase = 'fly'; p.spin = -8; springAhead(0.5);
         tone(300, 0.25, 'triangle', 0.12, 600);
         say('Boing!', 800);
       }
+      // lift off the ice so the very same frame does not count as a landing again
+      p.y = Math.max(p.y, 0.65);
       return true;
     }
     return false;
@@ -244,9 +250,16 @@ export function mount(root) {
   function fillSeals() {
     let side = seals.length ? seals[seals.length - 1].side : 1;
     while (sealTop < camY + 60) {
+      // gaps grow a little with height
       sealTop += 5.5 + Math.random() * 3 + Math.min(3, sealTop / 80);
       side = Math.random() < 0.75 ? -side : side;
-      seals.push({ side, y: sealTop, sq: 0 });
+      const h = sealTop;
+      // above 30 m some seals only carry you 1-3 times before they dive back into the ice
+      let max = 0;
+      if (h > 30 && Math.random() < Math.min(0.7, (h - 30) / 150)) max = h < 80 ? 3 : h < 150 ? 2 + (Math.random() < 0.5 ? 1 : 0) : 1 + Math.floor(Math.random() * 3);
+      // above 60 m some seals slowly bob up and down along the wall
+      const bob = h > 60 && Math.random() < Math.min(0.5, (h - 60) / 200) ? 0.7 + Math.random() * 0.8 : 0;
+      seals.push({ side, y0: h, y: h, sq: 0, max, left: max, hide: -1, bob, ph: Math.random() * TAU });
     }
   }
 
@@ -262,7 +275,11 @@ export function mount(root) {
     puffs = puffs.filter((f) => f.life > 0);
     p.soot = Math.max(0, p.soot - dt);
     for (const m of mines) m.sq = Math.max(0, m.sq - dt);
-    for (const s of seals) s.sq = Math.max(0, s.sq - dt);
+    for (const s of seals) {
+      s.sq = Math.max(0, s.sq - dt);
+      if (s.bob) s.y = s.y0 + Math.sin(t * 1.3 + s.ph) * s.bob;
+      if (s.hide >= 0) s.hide += dt * 2;
+    }
 
     if (phase === 'wait') {
       p.rot = Math.sin(t * 8) * 0.12;
@@ -302,17 +319,32 @@ export function mount(root) {
       fillSeals();
       if (p.vy < 0) {
         for (const s of seals) {
+          if (s.hide >= 0) continue;
           const hx = s.side * (CANYON - 1.3), hy = s.y + 0.35;
           if (p.y > hy - 0.3 && Math.abs(p.x - hx) < 1.5 && p.y - hy < 0.9) {
-            p.vy = 13.6 + Math.min(3, bounces * 0.12); p.vx = -s.side * 1.2; p.spin = -6; s.sq = 0.25; bounces++;
+            // just high enough to reach the next seal (plus a little room): no skipping seals
+            const nx = seals.find((q) => q.y0 > s.y0 + 0.5 && q.hide < 0);
+            const rise = nx ? Math.max(4, nx.y0 + nx.bob - s.y) + 2.6 : 9;
+            p.vy = Math.sqrt(2 * G * rise); anchorY = Math.max(anchorY, s.y0); if (bounces === 2) tipEl.style.opacity = '0'; p.vx = -s.side * 1.2; p.spin = -6; s.sq = 0.25; bounces++;
             tone(420 + Math.min(400, bounces * 20), 0.12, 'triangle', 0.12, 200);
+            if (s.max) {
+              s.left--;
+              if (s.left <= 0) {
+                s.hide = 0; tone(180, 0.25, 'sine', 0.08, -80);
+                for (let k = 0; k < 10; k++) puffs.push({ x: hx, y: s.y, vx: (Math.random() - 0.5) * 3, vy: Math.random() * 2, r: 0.1 + Math.random() * 0.12, life: 0.6 + Math.random() * 0.4, col: '#ffffff', g: 1 });
+              }
+            }
             break;
           }
         }
       }
       best = Math.max(best, p.y);
       distEl.textContent = Math.max(0, Math.round(best)) + ' m';
-      if (p.y <= 0.45 || p.y < best - 30) {
+      if (best >= nextMile) { say(nextMile + ' m! Super!', 1200); sfx.win(); nextMile += 50; }
+      // seals that dropped out of view are gone for good, so are you if you fall out of view
+      const viewBottom = topCam - (H * 0.14) / baseScale();
+      seals = seals.filter((q) => q.y0 > viewBottom - 1.5 && q.hide < 1);
+      if (p.y <= 0.45 || (topCam > 0.5 && p.y < viewBottom - 1.5)) {
         p.y = Math.max(p.y, 0.45); phase = 'done'; t = 0;
         finish(Math.round(best));
       }
@@ -323,8 +355,11 @@ export function mount(root) {
     // camera
     if (mode === 'zeehond') {
       const view = H / baseScale();
-      const target = Math.max(0, p.y - view * 0.5);
+      // keep the seal you last bounced on near the bottom until you climb well above it
+      const follow = bounces ? Math.max(Math.min(p.y - view * 0.35, anchorY - 1.2), p.y - view * 0.72) : p.y - view * 0.5;
+      const target = Math.max(0, follow, topCam - view * 0.12);
       camY += (target - camY) * Math.min(1, dt * 5);
+      topCam = Math.max(topCam, camY);
     } else {
       const targetX = Math.max(0, p.x - 3);
       camX += (targetX - camX) * Math.min(1, dt * 6);
@@ -468,7 +503,10 @@ export function mount(root) {
     }
     // floor
     ctx.fillStyle = '#ffffff'; ctx.fillRect(wl, sy(0), wr - wl, H);
+    // seals are clipped to the crevasse, so one diving away disappears into the ice wall
+    ctx.save(); ctx.beginPath(); ctx.rect(wl, 0, wr - wl, H); ctx.clip();
     for (const s of seals) { const y = sy(s.y); if (y > -60 && y < H + 60) drawSeal(sx(s.side * CANYON), y, s, base); }
+    ctx.restore();
     drawLedge(sx(-2.4), sy(0), sy(8.75), base);
     drawBear(sx(-0.9), sy(0), base);
     ctx.fillStyle = 'rgba(18,58,99,.18)';
@@ -524,16 +562,36 @@ export function mount(root) {
 
   function drawSeal(wx, y, s, base) {
     const side = s.side, sq = s.sq > 0 ? 0.75 : 1;
-    ctx.save(); ctx.translate(wx, y); ctx.scale(-side, sq);
+    // a seal that has had enough slides back into its ice hole
+    const out = s.hide >= 0 ? Math.max(0, 1 - s.hide) : 1;
+    // hole in the ice
+    ctx.fillStyle = 'rgba(20,50,80,.55)';
+    ctx.beginPath(); ctx.ellipse(wx + side * base * 0.05, y, base * 0.18, base * 0.48, 0, 0, TAU); ctx.fill();
+    if (out <= 0) return;
+    ctx.save(); ctx.translate(wx + side * base * 1.6 * (1 - out), y); ctx.scale(-side * out, sq);
     // body comes out of the wall towards the middle (+x after the flip)
-    ctx.fillStyle = '#7b8794'; ctx.strokeStyle = '#4c5661'; ctx.lineWidth = 2;
+    ctx.fillStyle = s.max ? '#a3917d' : '#7b8794'; ctx.strokeStyle = s.max ? '#6b5a48' : '#4c5661'; ctx.lineWidth = 2;
     ctx.beginPath(); ctx.ellipse(base * 0.55, 0, base * 0.85, base * 0.42, 0, 0, TAU); ctx.fill(); ctx.stroke();
     ctx.beginPath(); ctx.ellipse(base * 1.35, -base * 0.18, base * 0.42, base * 0.36, 0, 0, TAU); ctx.fill(); ctx.stroke();
     ctx.fillStyle = '#1b1b1b';
     ctx.beginPath(); ctx.arc(base * 1.42, -base * 0.3, base * 0.07, 0, TAU); ctx.arc(base * 1.7, -base * 0.15, base * 0.07, 0, TAU); ctx.fill();
     ctx.strokeStyle = '#1b1b1b'; ctx.lineWidth = 1;
     ctx.beginPath(); ctx.moveTo(base * 1.6, -base * 0.05); ctx.lineTo(base * 1.95, -base * 0.12); ctx.moveTo(base * 1.6, -base * 0.02); ctx.lineTo(base * 1.95, base * 0.04); ctx.stroke();
+    if (s.max) {
+      ctx.fillStyle = 'rgba(80,60,40,.45)';
+      for (const [dx, dy] of [[0.3, -0.1], [0.65, 0.12], [0.9, -0.15]]) { ctx.beginPath(); ctx.arc(base * dx, base * dy, base * 0.07, 0, TAU); ctx.fill(); }
+    }
     ctx.restore();
+    if (s.max && s.hide < 0) {
+      // how many bounces this seal still gives: little gold dots above its head
+      const hx = wx - side * base * 1.35, hy = y - base * 0.85;
+      for (let k = 0; k < s.max; k++) {
+        const dx = (k - (s.max - 1) / 2) * base * 0.4;
+        ctx.beginPath(); ctx.arc(hx + dx, hy, base * 0.15, 0, TAU);
+        ctx.fillStyle = k < s.left ? '#ffcc33' : 'rgba(255,255,255,.35)'; ctx.fill();
+        ctx.lineWidth = 1.5; ctx.strokeStyle = '#7a5a00'; ctx.stroke();
+      }
+    }
   }
 
   function drawBird(x, y, s) {
@@ -638,6 +696,7 @@ export function mount(root) {
     const dt = Math.min(0.033, (now - (last || now)) / 1000); last = now;
     if (mode && phase !== 'done') step(dt);
     else if (mode) { for (const f of puffs) f.life -= dt; puffs = puffs.filter((f) => f.life > 0); }
+    el._dbg = () => ({ p, seals, phase, camY, topCam, anchorY, bounces });
     if (p) el.dataset.state = (mode || 'menu') + ':' + phase + ':' + p.y.toFixed(2) + ':' + p.x.toFixed(1) + ':' + (seals && seals.filter((q) => q.y < p.y - 0.5).map((q) => q.side).pop() || 0);
     if (mode) draw();
   }

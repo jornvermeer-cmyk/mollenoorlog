@@ -68,7 +68,7 @@ export function mount(root, { difficulty = 0 } = {}) {
   function newLevel() {
     closeDlg && closeDlg(); closeDlg = null;
     chain = []; pending = mode.balls + (level - 1) * 4; score = 0; shot = null; pops = [];
-    cur = randColor(); next = randColor(); aim = -Math.PI / 2; state = 'play'; intro = 1.6;
+    cur = randColor(); next = randColor(); aim = -Math.PI / 2; state = 'play'; intro = 1.6; aimId = null; wantShot = false;
     scEl.textContent = 0; lvEl.textContent = level;
   }
 
@@ -120,6 +120,7 @@ export function mount(root, { difficulty = 0 } = {}) {
         }
       }
     }
+    if (wantShot && !shot && cool <= 0) { wantShot = false; shoot(); }
     if (!chain.length && pending <= 0) win();
   }
 
@@ -158,7 +159,7 @@ export function mount(root, { difficulty = 0 } = {}) {
     if (shot || cool > 0 || state !== 'play') return;
     const v = D * 28;
     shot = { x: CX + Math.cos(aim) * D * 1.4, y: CY + Math.sin(aim) * D * 1.4, vx: Math.cos(aim) * v, vy: Math.sin(aim) * v, c: cur };
-    cur = next; next = chainColor(); cool = 0.18;
+    cur = next; next = chainColor(); cool = 0.18; el.dataset.shots = (+el.dataset.shots || 0) + 1;
     tone(380, 0.07, 'square', 0.06, 200);
   }
 
@@ -173,12 +174,13 @@ export function mount(root, { difficulty = 0 } = {}) {
 
   // input: hold a finger on the screen "behind" the frog and turn it around; let go to shoot.
   // The frog looks away from your finger, so to shoot at 3 o'clock your finger is at 9 o'clock.
-  let aimId = null;
+  let aimId = null, wantShot = false;
   const local = (e) => { const b = cv.getBoundingClientRect(); return [e.clientX - b.left, e.clientY - b.top]; };
   const aimAt = (x, y) => { if (Math.hypot(x - CX, y - CY) > 4) aim = Math.atan2(CY - y, CX - x); };
   el.addEventListener('pointerdown', (e) => {
     wakeAudio();
-    if (aimId !== null || state !== 'play') return;
+    if (state !== 'play') return;
+    // a new finger always takes over, so a lost "finger up" can never lock the controls
     tipEl.style.opacity = '0';
     const [x, y] = local(e);
     if (Math.hypot(x - CX, y - CY) < D * 1.6) { [cur, next] = [next, cur]; sfx.tap(); return; }
@@ -188,9 +190,9 @@ export function mount(root, { difficulty = 0 } = {}) {
   const letGo = (e) => {
     if (e.pointerId !== aimId) return;
     aimId = null;
-    if (e.type === 'pointerup') { aimAt(...local(e)); shoot(); }
+    if (e.type !== 'pointercancel') { if (e.type === 'pointerup') aimAt(...local(e)); wantShot = true; }
   };
-  el.addEventListener('pointerup', letGo); el.addEventListener('pointercancel', letGo);
+  el.addEventListener('pointerup', letGo); el.addEventListener('pointercancel', letGo); el.addEventListener('lostpointercapture', letGo);
 
   // drawing
   function ball(x, y, c, r = D / 2) {

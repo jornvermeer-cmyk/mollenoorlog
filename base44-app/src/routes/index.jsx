@@ -206,7 +206,7 @@ function PinballArt() {
 
 const GAMES = [
   { to: "/torenval", name: "Torenval", text: "Draai de toren en laat de bal door de gaten zakken. Pas op voor rood!", bg: "from-[#6fc3ff] to-[#2f6fd0]", Art: TowerArt },
-  { to: "/pinguinmep", name: "Pinguïnmep", text: "Vier spellen: klassiek, met een albatros, stuiteren op zeehonden of door een mijnenveld!", bg: "from-[#9ed8ff] to-[#1f6fb2]", Art: PenguinArt },
+  { to: "/pinguinmep", name: "Pinguïnmeppen", text: "Vier spellen: klassiek, met een albatros, stuiteren op zeehonden of door een mijnenveld!", bg: "from-[#9ed8ff] to-[#1f6fb2]", Art: PenguinArt },
   { to: "/kleursorteer", name: "Kleursorteer", text: "Giet de kleuren over tot elk buisje één kleur heeft.", bg: "from-[#a68bff] to-[#5b3fd1]", Art: TubesArt },
   { to: "/fruitstapel", name: "Fruitstapel", text: "Twee dezelfde fruitjes worden groter. Van bes tot watermeloen!", bg: "from-[#ffd27a] to-[#e0782a]", Art: FruitArt },
   { to: "/dierdoku", name: "Dierdoku", text: "Sudoku met dieren. Elk dier één keer per rij, kolom en blok.", bg: "from-[#8ee6c4] to-[#13876a]", Art: DokuArt },
