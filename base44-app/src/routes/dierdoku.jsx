@@ -4,6 +4,6 @@ import { mount } from "@/games/dierdoku";
 
 export const Route = createFileRoute("/dierdoku")({
   ssr: false,
-  head: () => ({ meta: [{ title: "Dierdoku · Speeldoos" }] }),
+  head: () => ({ meta: [{ title: "Dierdoku · Goeie Games" }] }),
   component: () => <GameShell id="dierdoku" title="Dierdoku" color="#13876a" mount={mount} />,
 });

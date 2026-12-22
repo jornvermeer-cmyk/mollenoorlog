@@ -5,7 +5,7 @@ import { useAuth } from "@/lib/AuthContext";
 import { displayName } from "@/lib/player";
 
 export const Route = createFileRoute("/mollenoorlog")({
-  head: () => ({ meta: [{ title: "Mollenoorlog · Speeldoos" }, { name: "description", content: "Beurtspel met teams mollen, tien wapens en een eiland dat kapot gaat. Speel tegen de computer of online tegen je vrienden." }] }),
+  head: () => ({ meta: [{ title: "Mollenoorlog · Goeie Games" }, { name: "description", content: "Beurtspel met teams mollen, tien wapens en een eiland dat kapot gaat. Speel tegen de computer of online tegen je vrienden." }] }),
   component: HomePage,
 });
 

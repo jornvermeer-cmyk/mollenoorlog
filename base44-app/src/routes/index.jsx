@@ -3,7 +3,7 @@ import { Mole } from "@/components/Brand";
 import { animalSvg } from "@/games/animals";
 
 export const Route = createFileRoute("/")({
-  head: () => ({ meta: [{ title: "Speeldoos" }, { name: "description", content: "Een doos vol simpele spelletjes: torenval, kaarten, fruit stapelen, dierenpuzzels, kleuren sorteren en Mollenoorlog." }] }),
+  head: () => ({ meta: [{ title: "Speeldoos · Goeie Games" }, { name: "description", content: "Een doos vol simpele spelletjes: torenval, kaarten, fruit stapelen, dierenpuzzels, kleuren sorteren en Mollenoorlog." }] }),
   component: Hub,
 });
 

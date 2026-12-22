@@ -435,7 +435,7 @@ export function mount(root) {
     // advertising boards
     ctx.fillStyle = '#fff'; ctx.fillRect(-400, 282, FW + 800, 22);
     ctx.font = '900 14px Nunito, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    const ads = ['SPEELDOOS', 'KOPPENVOETBAL', 'GOAL!', 'SPEELDOOS'];
+    const ads = ['GOEIE GAMES', 'KOPPENVOETBAL', 'GOAL!', 'GOEIE GAMES'];
     for (let i = 0; i < 8; i++) { ctx.fillStyle = ['#e63946', '#1f6fb2', '#2fb24a', '#f4a62a'][i % 4]; ctx.fillText(ads[i % 4], -200 + i * 190, 293); }
   }
 

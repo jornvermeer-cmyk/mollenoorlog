@@ -7,7 +7,7 @@ import { useAuth } from "@/lib/AuthContext";
 
 export const Route = createFileRoute("/sleelijn")({
   ssr: false,
-  head: () => ({ meta: [{ title: "Sleelijn · Speeldoos" }] }),
+  head: () => ({ meta: [{ title: "Sleelijn · Goeie Games" }] }),
   component: SleelijnPage,
 });
 
