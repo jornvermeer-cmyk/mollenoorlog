@@ -208,7 +208,21 @@ function PinballArt() {
   );
 }
 
+function NeonArt() {
+  return (
+    <svg viewBox="0 0 160 120" className="h-full w-full">
+      <rect width="160" height="120" fill="#0d0f1a" />
+      {[0, 1, 2, 3].map((i) => <rect key={i} x={8 + i * 40} y="8" width="24" height="24" rx="3" fill="#2a3044" stroke="#3cf0ff" strokeWidth="2" />)}
+      <rect x="88" y="48" width="24" height="24" fill="#3b2a52" stroke="#ff3fd2" strokeWidth="2" /><path d="M92 52 L108 68 M108 52 L92 68" stroke="#ff3fd2" strokeWidth="3" />
+      <rect x="40" y="88" width="80" height="12" fill="#ffae5a" opacity="0.9" /><rect x="74" y="54" width="12" height="46" fill="#ffae5a" opacity="0.9" /><circle cx="80" cy="94" r="10" fill="#fff6d0" />
+      <g transform="translate(40 60)"><circle r="11" fill="#5b21b6" /><circle cy="1" r="7" fill="#f2c29b" /><circle cx="-2.5" r="1.3" fill="#111" /><circle cx="2.5" r="1.3" fill="#111" /><rect x="-10" y="9" width="20" height="14" rx="5" fill="#6d28d9" /><rect x="12" y="2" width="6" height="10" rx="1.5" fill="#111522" /><rect x="13" y="3" width="4" height="7" fill="#ff3fd2" /></g>
+      <g transform="translate(134 60)"><circle r="9" fill="#20253a" stroke="#ff2f6d" strokeWidth="2" /><circle r="3.5" fill="#ff2f6d" /></g>
+    </svg>
+  );
+}
+
 const GAMES = [
+  { to: "/neonknal", name: "Neonknal", text: "Leg bommen in de neonstad, laat ze knallen met je telefoon en vind de geheime metropoort!", bg: "from-[#ff3fd2] to-[#3b1a7a]", Art: NeonArt },
   { to: "/torenval", name: "Torenval", text: "Draai de toren en laat de bal door de gaten zakken. Pas op voor rood!", bg: "from-[#6fc3ff] to-[#2f6fd0]", Art: TowerArt },
   { to: "/pinguinmep", name: "Pinguïnmeppen", text: "Vier spellen: klassiek, met een albatros, stuiteren op zeehonden of door een mijnenveld!", bg: "from-[#9ed8ff] to-[#1f6fb2]", Art: PenguinArt },
   { to: "/kleursorteer", name: "Kleursorteer", text: "Giet de kleuren over tot elk buisje één kleur heeft.", bg: "from-[#a68bff] to-[#5b3fd1]", Art: TubesArt },
