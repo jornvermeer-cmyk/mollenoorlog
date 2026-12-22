@@ -1,9 +1,79 @@
 // Shared bits for the small games: storage, win/lose dialog, sound, helpers.
 
-export const store = {
-  get(k, d) { try { const v = localStorage.getItem('sd:' + k); return v == null ? d : JSON.parse(v); } catch { return d; } },
-  set(k, v) { try { localStorage.setItem('sd:' + k, JSON.stringify(v)); } catch { /* private mode */ } },
+// ---- players: up to 4 per device, each with their own progress ----
+// The list lives on the device. Who is playing now lives in sessionStorage: it survives the app
+// going to the background, and is gone when the app is closed completely, so you pick again then.
+const PKEY = 'gg-players', AKEY = 'gg-active', MAXP = 4;
+const ss = { get(k) { try { return sessionStorage.getItem(k); } catch { return null; } }, set(k, v) { try { if (v == null) sessionStorage.removeItem(k); else sessionStorage.setItem(k, v); } catch { /* ignore */ } } };
+const rid = (n) => Array.from({ length: n }, () => 'abcdefghijkmnpqrstuvwxyz23456789'[Math.floor(Math.random() * 32)]).join('');
+export const AVATARS = ['🦊', '🐼', '🐸', '🦁', '🐧', '🐙', '🦄', '🐯', '🐨', '🐶', '🐱', '🦖'];
+export const players = {
+  max: MAXP,
+  list() { try { return JSON.parse(localStorage.getItem(PKEY)) || []; } catch { return []; } },
+  save(list) { try { localStorage.setItem(PKEY, JSON.stringify(list)); } catch { /* ignore */ } },
+  active() { const id = ss.get(AKEY); return id ? players.list().find((p) => p.id === id) || null : null; },
+  choose(id) { ss.set(AKEY, id); window.dispatchEvent(new Event('gg-player')); },
+  add(name, avatar) {
+    const list = players.list();
+    if (list.length >= MAXP) return null;
+    const p = { id: 'p' + rid(8), pid: (crypto.randomUUID && crypto.randomUUID()) || rid(24), name: cleanName(name), avatar };
+    // the very first player keeps the progress that was made before there were players
+    if (!list.length) {
+      try {
+        const old = [];
+        for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k.startsWith('sd:') && !/^sd:p[a-z0-9]{8}:/.test(k) && k !== 'sd:muted') old.push(k); }
+        for (const k of old) localStorage.setItem('sd:' + p.id + ':' + k.slice(3), localStorage.getItem(k));
+      } catch { /* ignore */ }
+    }
+    list.push(p); players.save(list);
+    return p;
+  },
+  rename(id, name, avatar) { players.save(players.list().map((p) => (p.id === id ? { ...p, name: cleanName(name), avatar: avatar || p.avatar } : p))); window.dispatchEvent(new Event('gg-player')); },
+  remove(id) {
+    players.save(players.list().filter((p) => p.id !== id));
+    try { const gone = []; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k.startsWith('sd:' + id + ':')) gone.push(k); } gone.forEach((k) => localStorage.removeItem(k)); } catch { /* ignore */ }
+    if (ss.get(AKEY) === id) players.choose(null);
+  },
 };
+// names are shown to everyone in the highscores: short, plain letters, no links
+const BAD = ['kut', 'lul', 'fuck', 'shit', 'sex', 'kanker', 'tering', 'tyfus', 'hoer', 'neuk', 'pik', 'bitch', 'nazi', 'hitler'];
+export function cleanName(n) {
+  let s = String(n || '').normalize('NFC').replace(/[^\p{L}\p{N} _-]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 12);
+  if (BAD.some((w) => s.toLowerCase().replace(/[^a-z]/g, '').includes(w))) s = '';
+  return s;
+}
+
+const GLOBAL = new Set(['muted']);
+const skey = (k) => { const a = ss.get(AKEY); return 'sd:' + (a && !GLOBAL.has(k) ? a + ':' : '') + k; };
+export const store = {
+  get(k, d) { try { const v = localStorage.getItem(skey(k)); return v == null ? d : JSON.parse(v); } catch { return d; } },
+  set(k, v) { try { localStorage.setItem(skey(k), JSON.stringify(v)); } catch { /* private mode */ } },
+};
+
+// ---- highscores: the game reports a result; a new personal best is sent to the shared list ----
+export const DIFFS = ['Makkelijk', 'Normaal', 'Moeilijk'];
+let sink = null;
+const PEND = 'gg-pending';
+export function setScoreSink(fn) {
+  sink = fn;
+  // send what could not be sent before (no internet at the time)
+  let pend = []; try { pend = JSON.parse(localStorage.getItem(PEND)) || []; localStorage.removeItem(PEND); } catch { /* ignore */ }
+  pend.forEach(send);
+}
+function send(rec) {
+  const keep = () => { try { const l = JSON.parse(localStorage.getItem(PEND)) || []; l.push(rec); localStorage.setItem(PEND, JSON.stringify(l.slice(-30))); } catch { /* ignore */ } };
+  if (!sink) return keep();
+  Promise.resolve().then(() => sink(rec)).catch(keep);
+}
+export function reportScore(game, value, { mode = '', unit = '', lower = false } = {}) {
+  const p = players.active();
+  if (!p || !p.name || !(value > 0)) return false;
+  const k = 'hs:' + game + ':' + mode, old = store.get(k, null);
+  if (old != null && (lower ? value >= old : value <= old)) return false;
+  store.set(k, value);
+  send({ game, mode, unit, lower, score: Math.round(value * 100) / 100, player: p.name, avatar: p.avatar, pid: p.pid });
+  return true;
+}
 
 export const shuffle = (a) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 export const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);

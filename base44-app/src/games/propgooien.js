@@ -1,5 +1,5 @@
 // Propgooien: swipe a paper ball into the bin. A desk fan blows it sideways.
-import { clamp, fitCanvas, injectCss, sfx, store, tone, wakeAudio } from './common.js';
+import { clamp, fitCanvas, injectCss, sfx, store, tone, wakeAudio, reportScore, DIFFS } from './common.js';
 
 const MODES = [
   { z: 3.2, rb: 0.36, wind: 2 },
@@ -105,6 +105,7 @@ export function mount(root, { difficulty = 0 } = {}) {
     if (ok) {
       streak++; stEl.textContent = streak; binShake = 0.6;
       if (streak > best) { best = streak; store.set(bestKey, best); bestEl.textContent = best; }
+      reportScore('propgooien', streak, { mode: DIFFS[difficulty], unit: 'op rij' });
       sfx.good();
       say(streak >= 10 ? 'Kampioen!' : streak >= 5 ? 'Wauw!' : 'Raak!');
     } else {

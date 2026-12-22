@@ -1,6 +1,8 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { Mole } from "@/components/Brand";
 import { animalSvg } from "@/games/animals";
+import { useState } from "react";
+import { Highscores, PlayerMenu, PlayerPicker, usePlayer, useScoreSink } from "@/components/Players";
 
 export const Route = createFileRoute("/")({
   head: () => ({ meta: [{ title: "Speeldoos · Goeie Games" }, { name: "description", content: "Een doos vol simpele spelletjes: torenval, kaarten, fruit stapelen, dierenpuzzels, kleuren sorteren en Mollenoorlog." }] }),
@@ -242,12 +244,23 @@ const GAMES = [
 ];
 
 function Hub() {
+  useScoreSink();
+  const { ready, active, list } = usePlayer();
+  const [switching, setSwitching] = useState(false);
+  const [scores, setScores] = useState(false);
   return (
     <div className="min-h-[100dvh] bg-[radial-gradient(120%_60%_at_50%_0%,#2b3570_0%,#141a33_60%)] font-[Nunito,system-ui,sans-serif] text-white">
+      {ready && (!active || switching) && <PlayerPicker list={list} onClose={active ? () => setSwitching(false) : null} />}
+      {scores && <Highscores list={list} onClose={() => setScores(false)} />}
       <div className="mx-auto w-full max-w-[1100px] px-4 pb-[calc(28px+env(safe-area-inset-bottom))] pt-[calc(22px+env(safe-area-inset-top))] sm:px-6">
+        {active && (
+          <div className="mb-2 flex justify-end">
+            <PlayerMenu active={active} onSwitch={() => setSwitching(true)} onScores={() => setScores(true)} />
+          </div>
+        )}
         <header className="mb-6 text-center">
           <h1 className="font-['Bungee',sans-serif] text-[clamp(40px,9vw,72px)] leading-none text-[#ffbe0b] [text-shadow:0_4px_0_#b5452a,0_8px_18px_rgba(0,0,0,.35)]">Speeldoos</h1>
-          <p className="mt-2 text-lg font-bold text-white/80">Kies een spelletje</p>
+          <p className="mt-2 text-lg font-bold text-white/80">{active ? `Hoi ${active.name}! Kies een spelletje` : "Kies een spelletje"}</p>
         </header>
         <main className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {GAMES.map(({ to, name, text, bg, Art, online }) => (

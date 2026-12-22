@@ -1,5 +1,5 @@
 // Torenval: turn the tower so the bouncing ball drops through the gaps. Avoid red pieces.
-import { clamp, dialog, fitCanvas, injectCss, sfx, store, wakeAudio } from './common.js';
+import { clamp, dialog, fitCanvas, injectCss, sfx, store, wakeAudio, reportScore, DIFFS } from './common.js';
 
 const SEG = 12, SW = (Math.PI * 2) / SEG, TAU = Math.PI * 2;
 const THEMES = [
@@ -139,6 +139,7 @@ export function mount(root, { difficulty = 0 } = {}) {
     const opts = difficulty === 0
       ? [{ label: 'Ga verder', onClick: () => respawn(i) }, { label: 'Opnieuw', alt: true, onClick: restart }]
       : [{ label: 'Probeer opnieuw', onClick: restart }];
+    reportScore('torenval', score, { mode: DIFFS[difficulty], unit: 'punten' });
     setTimeout(() => { if (best < score) { best = score; store.set('tv-best-' + difficulty, best); } sfx.lose(); closeDlg = dialog(el, { title: 'Oei!', text: difficulty === 0 ? 'De bal raakte een rood stuk. Ga verder waar je was!' : 'De bal raakte een rood stuk.', color: '#d62839', buttons: opts }); }, 450);
   }
   function respawn(i) {
@@ -152,6 +153,7 @@ export function mount(root, { difficulty = 0 } = {}) {
     burst(W / 2, sy(ballY) + midR() * E, theme[2], 24);
     level++; store.set(lvKey, level);
     if (best < score) { best = score; store.set('tv-best-' + difficulty, best); }
+    reportScore('torenval', score, { mode: DIFFS[difficulty], unit: 'punten' });
     setTimeout(() => { closeDlg = dialog(el, { title: 'Gehaald!', text: `Niveau ${level - 1} klaar. Score: ${score}`, stars: 3, color: theme[1], buttons: [{ label: 'Volgend niveau', onClick: buildLevel }] }); }, 600);
   }
 

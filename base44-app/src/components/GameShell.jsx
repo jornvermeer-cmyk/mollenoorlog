@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react";
-import { Link } from "@tanstack/react-router";
+import { Link, useNavigate } from "@tanstack/react-router";
 import { ArrowLeft, Volume2, VolumeX } from "lucide-react";
-import { store, wakeAudio } from "@/games/common";
+import { players, store, wakeAudio } from "@/games/common";
+import { usePlayer, useScoreSink } from "@/components/Players";
 
 const LEVELS = ["Makkelijk", "Normaal", "Moeilijk"];
 const LEVEL_STYLE = [
@@ -14,15 +15,22 @@ const LEVEL_STYLE = [
 // Games with levels first show a screen to pick the difficulty; the game starts after that.
 export function GameShell({ id, title, color, mount, levels = LEVELS }) {
   const ref = useRef(null);
-  const [diff, setDiff] = useState(() => store.get(`diff-${id}`, 0));
+  useScoreSink();
+  const { ready, active } = usePlayer();
+  const navigate = useNavigate();
+  // you pick who plays in the main menu; without a player, go there first
+  useEffect(() => { if (ready && !players.active()) navigate({ to: "/" }); }, [ready, navigate]);
+  // each player has their own last chosen difficulty
+  useEffect(() => { if (active) setDiff(store.get(`diff-${id}`, 0)); }, [active, id]);
+  const [diff, setDiff] = useState(0);
   const [muted, setMuted] = useState(() => store.get("muted", false));
   const [chosen, setChosen] = useState(!levels);
 
   useEffect(() => {
-    if (!chosen) return undefined;
+    if (!chosen || !active) return undefined;
     const api = mount(ref.current, { difficulty: diff });
     return () => api.destroy();
-  }, [mount, diff, chosen]);
+  }, [mount, diff, chosen, active]);
 
   useEffect(() => {
     // keep the page still on iPad: no scrolling or rubber-band bounce while swiping in a game

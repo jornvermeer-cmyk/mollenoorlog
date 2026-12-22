@@ -1,5 +1,5 @@
 // Muurwacht: stickman archers on three walls hold off waves of enemies. Earn coins, buy archers and better arrows.
-import { clamp, dialog, fitCanvas, injectCss, sfx, store, tone, wakeAudio } from './common.js';
+import { clamp, dialog, fitCanvas, injectCss, sfx, store, tone, wakeAudio, reportScore, DIFFS } from './common.js';
 
 const MODES = [
   { hp: 0.75, reward: 1.3, wall: 1.3 },
@@ -283,6 +283,7 @@ export function mount(root, { difficulty = 0 } = {}) {
       coins += bonus; sfx.win();
       floaters.push({ x: V * 0.6, y: GY - 32, text: `Golf ${wave} gehaald! +${bonus}`, t: 2.2, big: true });
       if (wave > store.get(bestKey, 0)) store.set(bestKey, wave);
+      reportScore('muurwacht', wave, { mode: DIFFS[difficulty], unit: 'golven' });
       nextT = 3; goBtn.style.display = '';
       updateUI();
     }

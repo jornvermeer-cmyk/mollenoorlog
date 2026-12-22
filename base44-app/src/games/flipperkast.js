@@ -1,7 +1,7 @@
 // Flipperkast: three classic pinball tables (space, pirates, circus) with flippers, pop bumpers,
 // slingshots, drop targets, rollover lanes, a kicker hole and two raised wire ramps.
 // Lamps light up for missions; a dot-matrix style display shows the score. Three balls, a record per table.
-import { clamp, dialog, fitCanvas, injectCss, sfx, store, tone, wakeAudio } from './common.js';
+import { clamp, dialog, fitCanvas, injectCss, sfx, store, tone, wakeAudio, reportScore, DIFFS } from './common.js';
 
 const TW = 480, TH = 860, BR = 11, GRAV = 1250, VMAX = 2300, TAU = Math.PI * 2;
 const FL = 64, F_UP = -0.52, F_DOWN = 0.5;          // flipper length, up and rest angles (left flipper)
@@ -352,6 +352,7 @@ export function mount(root) {
     state = 'over'; plEl.hidden = true;
     const rec = score > (best[tab] || 0);
     if (rec) { best[tab] = score; store.set('fk-best', best); }
+    reportScore('flipperkast', score, { mode: TABLES[tab].name, unit: 'punten' });
     (rec ? sfx.win : sfx.lose)();
     closeDlg = dialog(el, {
       title: rec ? 'Nieuw record!' : 'Game over',

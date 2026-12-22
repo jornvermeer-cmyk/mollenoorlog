@@ -1,5 +1,5 @@
 // Fruitstapel: drop fruit, two of the same merge into the next one. From berry to watermelon.
-import { clamp, dialog, fitCanvas, injectCss, rr, sfx, store, tone, wakeAudio } from './common.js';
+import { clamp, dialog, fitCanvas, injectCss, rr, sfx, store, tone, wakeAudio, reportScore, DIFFS } from './common.js';
 
 export const FRUITS = [
   { n: 'Bes', r: 4.6, c: '#4b4fd6', d: '#2c2f9e' },
@@ -258,6 +258,7 @@ export function mount(root, { difficulty = 0 } = {}) {
     over = true; sfx.lose();
     const rec = score > best;
     if (rec) { best = score; store.set(bestKey, best); bestEl.textContent = best; }
+    reportScore('fruitstapel', score, { mode: DIFFS[difficulty], unit: 'punten' });
     setTimeout(() => { closeDlg = dialog(el, { title: 'Vol!', text: rec ? `Nieuw record: ${score} punten!` : `Je hebt ${score} punten.`, color: '#d66d00', buttons: [{ label: 'Nog een keer', onClick: reset }] }); }, 400);
   }
 

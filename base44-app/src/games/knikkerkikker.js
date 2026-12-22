@@ -1,6 +1,6 @@
 // Bubbelbaai: an octopus on the sea floor shoots coloured bubbles into a rolling chain. Three of a kind pop.
 // (The file keeps its old name so saved levels and the /knikkerkikker link keep working.)
-import { dialog, fitCanvas, injectCss, sfx, store, tone, wakeAudio } from './common.js';
+import { dialog, fitCanvas, injectCss, sfx, store, tone, wakeAudio, reportScore, DIFFS } from './common.js';
 
 const COLORS = ['#ff4d4d', '#ffd23f', '#3ccf4e', '#2f8cff', '#b45cff', '#ff8ad8'];
 const MODES = [
@@ -170,6 +170,7 @@ export function mount(root, { difficulty = 0 } = {}) {
   }
   function win() {
     state = 'won'; level++; store.set(lvKey, level); sfx.win();
+    reportScore('knikkerkikker', level - 1, { mode: DIFFS[difficulty], unit: 'niveaus' });
     closeDlg = dialog(el, { title: 'Alles weg!', text: `${score} punten. Op naar niveau ${level}!`, stars: 3, color: '#1d7a30', buttons: [{ label: 'Volgend niveau', onClick: newLevel }] });
   }
 

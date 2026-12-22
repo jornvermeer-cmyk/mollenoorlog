@@ -1,6 +1,6 @@
 // Crossmotor: ride a motorbike from left to right over a course of ramps, gaps, seesaws and crates.
 // Gas, brake and leaning; land flips for time bonus; the helmet may not touch the ground.
-import { clamp, dialog, engineSound, fitCanvas, injectCss, sfx, store, tone, wakeAudio } from './common.js';
+import { clamp, dialog, engineSound, fitCanvas, injectCss, sfx, store, tone, wakeAudio, reportScore, DIFFS } from './common.js';
 
 const GRAV = 1500, WR = 17, HRAD = 11, WB = 74, VMAX = 780, TAU = Math.PI * 2;
 
@@ -457,6 +457,7 @@ export function mount(root) {
     const old = best[lv], isBest = !old || tt < old.t;
     best[lv] = { t: isBest ? tt : old.t, stars: Math.max(stars, old ? old.stars : 0) };
     store.set('cm-best', best);
+    reportScore('crossmotor', tt, { mode: 'Baan ' + (lv + 1), unit: 'sec', lower: true });
     sfx.win();
     for (let k = 0; k < 40; k++) parts.push({ x: R.x + (Math.random() - 0.5) * 200, y: R.y - 200, vx: (Math.random() - 0.5) * 200, vy: -100 - Math.random() * 200, life: 1.8, col: ['#ffd400', '#e63946', '#2fb24a', '#2f7cf6'][k % 4], r: 4, g: 0.3 });
     setTimeout(() => {

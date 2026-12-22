@@ -1,0 +1,24 @@
+{
+  // A personal best of one player in one game, shown to everyone in the highscores.
+  // Players have no account: they pick a name on their device. Anyone can add a score and
+  // read the list; only the app's admin can change or remove entries.
+  "name": "Highscore",
+  "type": "object",
+  "properties": {
+    "game": { "type": "string", "description": "Game id, e.g. neonknal" },
+    "mode": { "type": "string", "description": "Difficulty, table or track, e.g. Normaal" },
+    "unit": { "type": "string", "description": "What the number means, e.g. punten, m ver, sec" },
+    "lower": { "type": "boolean", "default": false, "description": "True when a lower score is better (times)" },
+    "score": { "type": "number", "description": "The result" },
+    "player": { "type": "string", "maxLength": 12, "description": "Name the player chose" },
+    "avatar": { "type": "string", "description": "Animal emoji of the player" },
+    "pid": { "type": "string", "description": "Random id of the player profile on its device" }
+  },
+  "required": ["game", "score", "player", "pid"],
+  "rls": {
+    "read": {},
+    "create": {},
+    "update": { "user_condition": { "role": "admin" } },
+    "delete": { "user_condition": { "role": "admin" } }
+  }
+}

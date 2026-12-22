@@ -2,7 +2,7 @@
 // Klassiek (one tap, then watch), Albatros (tap to flap, mind the stamina),
 // Zeehonden (bounce up a glacier crevasse on seal heads) and Mijnenveld (cartoon mines and springs).
 // A steep landing plants the beak in the snow and ends the try at once.
-import { clamp, dialog, fitCanvas, injectCss, sfx, store, tone, wakeAudio } from './common.js';
+import { clamp, dialog, fitCanvas, injectCss, sfx, store, tone, wakeAudio, reportScore, DIFFS } from './common.js';
 
 const BAT_Y = 1.7, G = 9.8, TAU = Math.PI * 2, WIN = 1.0, FALL = 0.9, CANYON = 4.5;
 
@@ -380,6 +380,7 @@ export function mount(root) {
     const unit = MODES[mode].unit;
     const newRec = m > rec;
     if (newRec) { rec = m; store.set('pm-best-' + mode, m); recEl.textContent = m; }
+    reportScore('pinguinmep', m, { mode: MODES[mode].name, unit: MODES[mode].unit });
     if (!stuck && m > 0) sfx.good();
     setTimeout(() => {
       if (!mode || phase !== 'done') return;

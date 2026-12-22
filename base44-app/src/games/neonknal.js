@@ -1,6 +1,6 @@
 // Neonknal: an original maze game in the bomb-laying genre with a neon street look.
 // Vonk, a kid in a hoodie, drops EMP packs, sets them off with his phone and looks for the hidden metro portal.
-import { dialog, fitCanvas, injectCss, sfx, store, tone, wakeAudio } from './common.js';
+import { dialog, fitCanvas, injectCss, sfx, store, tone, wakeAudio, reportScore, DIFFS } from './common.js';
 
 const COLS = 15, ROWS = 13, EMPTY = 0, WALL = 1, CRATE = 2;
 const FUSE = 3, FIRE = 0.5, BOX = 0.4, TAU = Math.PI * 2;
@@ -464,12 +464,14 @@ export function mount(root, { difficulty = 0 } = {}) {
   function levelDone() {
     playing = false; sfx.win();
     score += 500 + lives * 50; level++; hud();
+    reportScore('neonknal', score, { mode: DIFFS[difficulty], unit: 'punten' });
     closeDlg = dialog(el, { title: 'Level gehaald!', text: `Je glipt de metro in. Score: ${score}. Op naar level ${level}!`, stars: 3, color: '#1aa7c4', buttons: [{ label: 'Volgend level', onClick: () => { closeDlg = null; buildLevel(); playing = true; } }] });
   }
 
   function gameOver() {
     playing = false;
     const best = Math.max(score, store.get(bestKey, 0)); store.set(bestKey, best);
+    reportScore('neonknal', score, { mode: DIFFS[difficulty], unit: 'punten' });
     setTimeout(() => tone(300, 0.5, 'sawtooth', 0.08, -240), 0);
     closeDlg = dialog(el, { title: 'Game over', text: `Je score: ${score} · Beste: ${best}. Je kwam tot level ${level}.`, color: '#c0124a', buttons: [{ label: 'Opnieuw spelen', onClick: () => { closeDlg = null; restart(); } }] });
   }

@@ -1,6 +1,6 @@
 // Goudgraai: a mole on a cart swings a grabber. Tap to shoot it down, haul up gold and diamonds before time runs out.
 // Between levels there is a shop: dynamite, a faster winch, a strength potion (the mole grows big and strong) and extra time.
-import { clamp, dialog, fitCanvas, injectCss, sfx, store, tone, wakeAudio } from './common.js';
+import { clamp, dialog, fitCanvas, injectCss, sfx, store, tone, wakeAudio, reportScore, DIFFS } from './common.js';
 
 const MODES = [
   { time: 75, stones: 3, swing: 1.3 },
@@ -222,6 +222,7 @@ export function mount(root, { difficulty = 0 } = {}) {
     playing = false;
     power = false;
     level++; store.set(lvKey, level); sfx.win();
+    reportScore('goudhaak', level - 1, { mode: DIFFS[difficulty], unit: 'niveaus' });
     bank += money; saveShop(); hud();
     const part = total ? money / total : 0;
     closeDlg = dialog(el, { title: part >= 0.95 ? 'Alles binnen!' : 'Tijd om!', text: `Je hebt ${money} goud gevonden. In je spaarpot zit nu ${bank}.`, stars: part >= 0.8 ? 3 : part >= 0.5 ? 2 : 1, color: '#c98a00', buttons: [{ label: 'Naar de winkel', onClick: shop }, { label: 'Volgend niveau', alt: true, onClick: buildLevel }] });
