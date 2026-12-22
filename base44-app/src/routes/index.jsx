@@ -223,7 +223,28 @@ function NeonArt() {
   );
 }
 
+function StapelArt() {
+  return (
+    <svg viewBox="0 0 160 120" className="h-full w-full">
+      <rect width="160" height="120" fill="#8ed16f" />
+      <ellipse cx="40" cy="96" rx="40" ry="14" fill="#7fc463" /><ellipse cx="130" cy="30" rx="36" ry="12" fill="#7fc463" />
+      <ellipse cx="118" cy="88" rx="22" ry="6" fill="rgba(30,50,20,.18)" />
+      <rect x="114" y="62" width="8" height="26" rx="3" fill="#8b5a2b" />
+      <circle cx="104" cy="56" r="15" fill="#2f9a46" /><circle cx="132" cy="56" r="15" fill="#2f9a46" /><circle cx="118" cy="44" r="18" fill="#3fb257" />
+      {[[106, 54], [126, 46], [132, 60], [114, 62]].map(([x, y]) => <circle key={x + "-" + y} cx={x} cy={y} r="4.5" fill="#e63946" />)}
+      <ellipse cx="62" cy="104" rx="14" ry="5" fill="rgba(30,50,20,.18)" />
+      <rect x="55" y="88" width="6" height="15" rx="3" fill="#3a6ea5" /><rect x="63" y="88" width="6" height="15" rx="3" fill="#3a6ea5" />
+      <rect x="52" y="72" width="20" height="20" rx="8" fill="#ffd166" /><rect x="55" y="82" width="14" height="10" rx="4" fill="#3a6ea5" />
+      <circle cx="62" cy="62" r="12" fill="#ffd3b0" /><path d="M49 59 A13 13 0 0 1 75 59 Z" fill="#e63946" /><ellipse cx="70" cy="58" rx="7" ry="2.5" fill="#c1121f" />
+      <circle cx="58" cy="63" r="1.6" fill="#2b2d42" /><circle cx="66" cy="63" r="1.6" fill="#2b2d42" /><path d="M58 67 Q62 70 66 67" stroke="#7a3b2e" strokeWidth="1.4" fill="none" />
+      {[0, 1, 2, 3, 4].map((i) => <g key={i}><circle cx={46 - i * 0.8} cy={62 - i * 11} r="6" fill="#e63946" /><circle cx={44 - i * 0.8} cy={60 - i * 11} r="1.6" fill="#ff8a8a" /></g>)}
+      <rect x="10" y="20" width="36" height="16" rx="8" fill="#fff" /><circle cx="20" cy="28" r="5" fill="#ffd23f" /><rect x="28" y="25" width="12" height="6" rx="3" fill="#7a4b00" />
+    </svg>
+  );
+}
+
 const GAMES = [
+  { to: "/stapeldorp", name: "Stapeldorp", text: "Pluk appels, melk koeien en bak taarten. Stapel alles op je rug, verkoop het aan de dieren en bouw je eigen dorp!", bg: "from-[#a8e07a] to-[#2b8a3e]", Art: StapelArt },
   { to: "/neonknal", name: "Neonknal", text: "Leg bommen in de neonstad, laat ze knallen met je telefoon en vind de geheime metropoort!", bg: "from-[#ff3fd2] to-[#3b1a7a]", Art: NeonArt },
   { to: "/torenval", name: "Torenval", text: "Draai de toren en laat de bal door de gaten zakken. Pas op voor rood!", bg: "from-[#6fc3ff] to-[#2f6fd0]", Art: TowerArt },
   { to: "/pinguinmep", name: "Pinguïnmeppen", text: "Vier spellen: klassiek, met een albatros, stuiteren op zeehonden of door een mijnenveld!", bg: "from-[#9ed8ff] to-[#1f6fb2]", Art: PenguinArt },
@@ -232,7 +253,7 @@ const GAMES = [
   { to: "/dierdoku", name: "Dierdoku", text: "Sudoku met dieren. Elk dier één keer per rij, kolom en blok.", bg: "from-[#8ee6c4] to-[#13876a]", Art: DokuArt },
   { to: "/kleurkaart", name: "Kleurkaart", text: "Leg dezelfde kleur of hetzelfde teken. Wie het eerst geen kaarten meer heeft wint.", bg: "from-[#45c486] to-[#14724a]", Art: CardsArt },
   { to: "/muurwacht", name: "Muurwacht", text: "Boogschutters op drie muren houden de vijand tegen. Verdien munten en koop meer schutters en betere pijlen!", bg: "from-[#d9b98a] to-[#6b4a2b]", Art: WallArt },
-  { to: "/goudhaak", name: "Goudgraai", text: "Laat de grijper zakken en graai goud en diamanten uit de diepe mijn. Haal het doel voor de tijd op is!", bg: "from-[#f0b04a] to-[#8a5228]", Art: MinerArt },
+  { to: "/goudhaak", name: "Goudgraai", text: "Laat de grijper zakken en graai goud en diamanten uit de diepe mijn. Koop dynamiet en een spierdrankje in de winkel!", bg: "from-[#f0b04a] to-[#8a5228]", Art: MinerArt },
   { to: "/knikkerkikker", name: "Bubbelbaai", text: "Help de octopus: schiet bubbels in de rij. Drie dezelfde knappen, voor ze de schelp in rollen!", bg: "from-[#3fb7e0] to-[#0b3d6b]", Art: MarbleArt },
   { to: "/boogschieter", name: "Boogschieter", text: "Trek je boog naar achteren en schiet. Tegen de computer of met z'n tweeën.", bg: "from-[#9fdcff] to-[#1f6fb2]", Art: BowArt },
   { to: "/sleelijn", name: "Sleelijn", text: "Teken een baan met je vinger en kijk hoe het sleetje naar beneden racet.", bg: "from-[#c2c9ff] to-[#3b4a8f]", Art: SledArt },
