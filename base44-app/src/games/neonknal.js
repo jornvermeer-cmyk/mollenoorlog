@@ -33,6 +33,10 @@ const CSS = `
 .nk-hud .ph.ready{animation:nkpulse .7s ease-in-out infinite alternate}
 @keyframes nkpulse{to{box-shadow:0 0 34px #ff3fd2,0 5px 0 #4a0a55;transform:scale(1.08)}}
 .nk-hud b{font:17px Bungee,system-ui,sans-serif;color:#3cf0ff;text-shadow:0 0 8px #3cf0ffaa}
+.nk-hud .bo{gap:1px}
+.nk-hud .bo i{font-style:normal;font-size:18px;opacity:.2;filter:grayscale(1);transition:opacity .15s}
+.nk-hud .bo i.on{opacity:1;filter:none}
+.nk.small .nk-hud .bo i{font-size:15px}
 .nk-hud .ph{opacity:.3;filter:grayscale(1);transition:.2s}
 .nk-hud .ph.on{opacity:1;filter:none;text-shadow:0 0 10px #ff3fd2}
 .nk-stage{position:relative;flex:1;min-height:0}
@@ -66,7 +70,7 @@ export function mount(root, { difficulty = 0 } = {}) {
   el.insertAdjacentHTML('beforeend', `
     <div class="nk-hud">
       <span>Score <b class="sc">0</b></span><span>Level <b class="lv">1</b></span>
-      <span>❤️ <b class="li">3</b></span><span>💣 <b class="bo">1</b></span><span>🔥 <b class="ra">2</b></span>
+      <span>❤️ <b class="li">3</b></span><span class="bo" title="Bommen die je kunt leggen"></span><span>🔥 <b class="ra">2</b></span>
       <span class="ph" title="Telefoon-ontsteker">📱 5G</span>
       <button class="nk-pause" aria-label="Pauze">⏸</button>
     </div>
@@ -162,7 +166,8 @@ export function mount(root, { difficulty = 0 } = {}) {
   function hud() {
     $('.sc').textContent = score; $('.lv').textContent = level; $('.li').textContent = Math.max(0, lives);
     const left = P.bombs - bombs.filter((b) => b.own).length;
-    $('.bo').textContent = `${left}/${P.bombs}`; $('.ra').textContent = P.range;
+    // one bomb icon per bomb you may lay; a bomb on the field shows as a grey, empty spot until it goes off
+    $('.bo').innerHTML = Array.from({ length: P.bombs }, (_, i) => `<i class="${i < left ? 'on' : ''}">💣</i>`).join(''); $('.ra').textContent = P.range;
     const waiting = bombs.some((b) => b.own && b.remote);
     $('.ph').classList.toggle('on', P.remote);
     const tel = $('.nk-tel'); if (tel) { tel.classList.toggle('off', !P.remote); tel.classList.toggle('ready', waiting); }
@@ -751,6 +756,7 @@ export function mount(root, { difficulty = 0 } = {}) {
       <li><kbd>Spatie</kbd> bom leggen${touch ? ' · 💣 knop' : ''}</li>
       <li>Bommen knallen vanzelf na 3 tellen. Pas op voor je eigen vuur!</li>
       <li>Met de <b style="color:#ff3fd2">5G-app</b> wachten je bommen: jij laat ze knallen met <kbd>E</kbd> / <kbd>Shift</kbd>${touch ? ' of 📱 Knal' : ''}. Zet een val voor de drones!</li>
+      <li>Bovenin zie je je bommen: 💣 = klaar om te leggen, grijs = ligt al op straat.</li>
       <li><b style="color:#3cf0ff">+1 bom</b> · <b style="color:#ff8a1f">grotere knal</b> · <b style="color:#7dff6a">sneller</b> · <b style="color:#ff3fd2">5G-app</b></li>
       <li>Blaas je de open poort op? Dan komen er 2 snelle bots bij!</li>
     </ul>
