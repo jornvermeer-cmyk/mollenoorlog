@@ -5,7 +5,7 @@ import { useState } from "react";
 import { Highscores, PlayerMenu, PlayerPicker, usePlayer, useScoreSink } from "@/components/Players";
 
 export const Route = createFileRoute("/")({
-  head: () => ({ meta: [{ title: "Speeldoos · Goeie Games" }, { name: "description", content: "Een doos vol simpele spelletjes: torenval, kaarten, fruit stapelen, dierenpuzzels, kleuren sorteren en Mollenoorlog." }] }),
+  head: () => ({ meta: [{ title: "Goeie Games" }, { name: "description", content: "Neonknal, Goudgraai, Bubbelbaai, Sleelijn, Mollenoorlog en nog veel meer spelletjes. Kies je speler en jaag op de highscores!" }, { property: "og:title", content: "Goeie Games" }, { property: "og:description", content: "Neonknal, Goudgraai, Bubbelbaai, Sleelijn, Mollenoorlog en nog veel meer spelletjes. Kies je speler en jaag op de highscores!" }, { property: "og:site_name", content: "Goeie Games" }] }),
   component: Hub,
 });
 
