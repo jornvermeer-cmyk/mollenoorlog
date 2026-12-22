@@ -19,6 +19,9 @@ export const HS_GAMES = [
   { id: "fladderbij", name: "Fladderbij", emoji: "🐝" },
   { id: "kleurstuiter", name: "Kleurstuiter", emoji: "🔴" },
   { id: "blokkenval", name: "Blokkenval", emoji: "🧱" },
+  { id: "fruitdrie", name: "Fruitdrie", emoji: "🍐" },
+  { id: "memory", name: "Memory", emoji: "🃏" },
+  { id: "patience", name: "Patience", emoji: "♠️" },
 ];
 
 // New personal bests go to the shared Highscore list. Set once, on the first screen that loads.

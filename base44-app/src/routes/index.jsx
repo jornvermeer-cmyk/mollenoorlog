@@ -297,8 +297,63 @@ function BlocksArt() {
   );
 }
 
+function TileArt() {
+  const t = [[30, 20, "🍎"], [62, 20, "🍐"], [94, 20, "🥕"], [46, 44, "🍇"], [78, 44, "🍌"], [62, 68, "🍓"]];
+  return (
+    <svg viewBox="0 0 160 120" className="h-full w-full">
+      {t.map(([x, y, e], i) => <g key={i}><rect x={x} y={y} width="30" height="30" rx="6" fill="#c9c3b0" /><rect x={x} y={y - 3} width="30" height="30" rx="6" fill="#fffdf6" /><text x={x + 15} y={y + 19} textAnchor="middle" fontSize="18">{e}</text></g>)}
+      <rect x="20" y="100" width="120" height="16" rx="6" fill="#1f4a80" />
+    </svg>
+  );
+}
+
+function MemoryArt() {
+  return (
+    <svg viewBox="0 0 160 120" className="h-full w-full">
+      {[0, 1, 2, 3].map((i) => <g key={i} transform={`translate(${18 + i * 32} ${i % 2 ? 22 : 30}) rotate(${(i - 1.5) * 6})`}><rect width="28" height="28" rx="6" fill={i % 3 ? "#e63971" : "#fff"} /><text x="14" y="19" textAnchor="middle" fontSize="16">{["🐶", "", "", "🐶"][i] || "🍓"}</text></g>)}
+      {[0, 1, 2, 3].map((i) => <rect key={i} x={18 + i * 32} y="72" width="28" height="28" rx="6" fill="#e63971" opacity=".85" />)}
+    </svg>
+  );
+}
+
+function CardsSolArt() {
+  const c = [["A", "♠", "#1b2140"], ["K", "♥", "#d62839"], ["7", "♦", "#d62839"], ["3", "♣", "#1b2140"]];
+  return (
+    <svg viewBox="0 0 160 120" className="h-full w-full">
+      {c.map(([r, s, col], i) => <g key={i} transform={`translate(${22 + i * 30} ${14 + i * 14})`}><rect width="40" height="56" rx="5" fill="#fff" stroke="#ccc" /><text x="5" y="15" fontSize="13" fontWeight="900" fill={col}>{r}</text><text x="20" y="44" textAnchor="middle" fontSize="22" fill={col}>{s}</text></g>)}
+    </svg>
+  );
+}
+
+function DominoArt() {
+  const d = (x, y, a, b, v) => <g transform={`translate(${x} ${y}) ${v ? "" : ""}`}><rect width={v ? 22 : 44} height={v ? 44 : 22} rx="4" fill="#fffdf7" stroke="#b9ad94" />{[a, b].map((n, k) => [...Array(n)].map((_, j) => <circle key={k + "" + j} cx={(v ? 11 : 11 + k * 22) + ((j % 2) * 8 - 4)} cy={(v ? 11 + k * 22 : 11) + (Math.floor(j / 2) * 7 - 4)} r="2.4" fill="#1b2140" />))}</g>;
+  return (
+    <svg viewBox="0 0 160 120" className="h-full w-full">
+      {d(14, 50, 1, 3)}{d(60, 50, 3, 4)}{d(106, 39, 4, 4, true)}{d(60, 82, 2, 2, false)}
+    </svg>
+  );
+}
+
+function LudoArt() {
+  const cols = ["#e63946", "#ffbe0b", "#2a9d4b", "#3a86ff"];
+  return (
+    <svg viewBox="0 0 160 120" className="h-full w-full">
+      <rect x="30" y="4" width="100" height="100" rx="10" fill="#fff7e6" />
+      {cols.map((c, i) => <rect key={i} x={i % 3 ? 100 : 34} y={i < 2 ? 8 : 70} width="26" height="26" rx="6" fill={c} opacity=".35" />)}
+      {[...Array(9)].map((_, i) => <circle key={i} cx={48 + i * 8} cy="54" r="3.2" fill="#fff" stroke="#b08a5a" />)}
+      {cols.map((c, i) => <path key={i} d={`M${60 + i * 12} 112 q6 -24 12 0z`} fill={c} />)}
+      <rect x="118" y="80" width="30" height="30" rx="7" fill="#fff" stroke="#ddd" /><circle cx="126" cy="88" r="3" fill="#1b2140" /><circle cx="133" cy="95" r="3" fill="#1b2140" /><circle cx="140" cy="102" r="3" fill="#1b2140" />
+    </svg>
+  );
+}
+
 const GAMES = [
   { to: "/stapeldorp", name: "Stapeldorp", text: "Pluk appels, melk koeien en bak taarten. Stapel alles op je rug, verkoop het aan de dieren en bouw je eigen dorp!", bg: "from-[#a8e07a] to-[#2b8a3e]", Art: StapelArt },
+  { to: "/fruitdrie", name: "Fruitdrie", text: "Tik het fruit naar het bakje. Drie dezelfde verdwijnen. Maak het bord leeg voor het bakje vol is!", bg: "from-[#5aa1e6] to-[#1f4a80]", Art: TileArt },
+  { to: "/memory", name: "Memory", text: "Zoek de paren! Elk level een ander thema: dieren, bloemen, pizza en ijs, voertuigen en meer. Alleen of samen.", bg: "from-[#ffb3cc] to-[#d63f8c]", Art: MemoryArt },
+  { to: "/pionnenrace", name: "Pionnenrace", text: "Gooi zes om te beginnen en race je pionnen rond. Spring op een ander en hij moet terug! Met 1 tot 4 kinderen.", bg: "from-[#ffe3a8] to-[#d99a2b]", Art: LudoArt },
+  { to: "/domino", name: "Domino", text: "Leg de stenen met hetzelfde aantal stipjes tegen elkaar. Wie is het eerst door zijn stenen heen?", bg: "from-[#5cc08a] to-[#1d5c3d]", Art: DominoArt },
+  { to: "/patience", name: "Patience", text: "Het bekende kaartspel. Leg alle kaarten op volgorde, van aas tot heer.", bg: "from-[#3fae6c] to-[#14572f]", Art: CardsSolArt },
   { to: "/blokkenval", name: "Blokkenval", text: "Vallende blokken van vier vierkantjes. Draai en schuif ze tot een rij helemaal vol is!", bg: "from-[#4d7cff] to-[#1b2350]", Art: BlocksArt },
   { to: "/verdubbel", name: "Verdubbel", text: "Schuif de tegels. Twee dezelfde getallen worden er één. Kom jij tot 2048?", bg: "from-[#ffe1a8] to-[#c98a3e]", Art: MergeArt },
   { to: "/slang", name: "Slang", text: "De klassieke slang. Eet appels en word steeds langer, maar bijt niet in je eigen staart!", bg: "from-[#9bd977] to-[#2b7a3d]", Art: SnakeArt },
