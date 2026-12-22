@@ -425,7 +425,7 @@ const GAMES = [
   { to: "/koppenvoetbal", name: "Koppenvoetbal", text: "Voetbal met grote hoofden: koppen, schoppen en power-ups. Tegen de computer of met z'n tweeën.", bg: "from-[#8fe08a] to-[#2b8a3e]", Art: HeadsArt },
   { to: "/crossmotor", name: "Crossmotor", text: "Rij over schansen, ravijnen en wipwaps. Maak flips voor tijdbonus, maar land niet op je helm!", bg: "from-[#ffd08a] to-[#b5834c]", Art: MotoArt },
   { to: "/flipperkast", name: "Flipperkast", text: "Drie flipperkasten: ruimte, piraten en circus. Raak de bumpers en haal een record!", bg: "from-[#a68bff] to-[#2a1a5e]", Art: PinballArt },
-  { to: "/mollenoorlog", name: "Mollenoorlog", text: "Mollen met wapens op een eiland. Tegen de computer of online.", bg: "from-[#8fd0ee] to-[#2f80c4]", Art: () => <Mole className="h-full w-full drop-shadow-lg" color="#e63946" />, online: true },
+  { to: "/mollenoorlog", name: "Mollenoorlog", text: "Mollen met wapens op een eiland. Tegen de computer of samen op één scherm.", bg: "from-[#8fd0ee] to-[#2f80c4]", Art: () => <Mole className="h-full w-full drop-shadow-lg" color="#e63946" /> },
 ];
 
 function Hub() {

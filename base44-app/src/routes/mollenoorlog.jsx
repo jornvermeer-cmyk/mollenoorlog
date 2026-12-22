@@ -1,30 +1,20 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { ArrowLeft, Gamepad2, Globe2, LogIn } from "lucide-react";
-import { Mole, Sky, btnLight, btnRed, title } from "@/components/Brand";
-import { useAuth } from "@/lib/AuthContext";
-import { displayName } from "@/lib/player";
+import { ArrowLeft, Gamepad2 } from "lucide-react";
+import { Mole, Sky, btnRed, title } from "@/components/Brand";
 
 export const Route = createFileRoute("/mollenoorlog")({
-  head: () => ({ meta: [{ title: "Mollenoorlog · Goeie Games" }, { name: "description", content: "Beurtspel met teams mollen, tien wapens en een eiland dat kapot gaat. Speel tegen de computer of online tegen je vrienden." }] }),
+  head: () => ({ meta: [{ title: "Mollenoorlog · Goeie Games" }, { name: "description", content: "Beurtspel met teams mollen, tien wapens en een eiland dat kapot gaat. Speel tegen de computer of samen op één scherm." }] }),
   component: HomePage,
 });
 
 const WEAPONS = ["Bazooka", "Granaat", "Clusterbom", "Zoekraket", "Jachtgeweer", "Knuppel", "Dynamiet", "Mijn", "Luchtaanval", "Teleport"];
 
 function HomePage() {
-  const { user, isLoadingAuth, navigateToLogin, logout } = useAuth();
+  // Online play (and the account it needs) is switched off for now; the /online routes stay for later.
   return (
     <Sky>
-      <header className="flex items-center justify-end gap-3 text-sm font-extrabold text-white">
+      <header className="flex items-center gap-3 text-sm font-extrabold text-white">
         <Link to="/" className="mr-auto inline-flex items-center gap-1 rounded-xl bg-white/20 px-3 py-2 hover:bg-white/30"><ArrowLeft className="h-4 w-4" />Alle spellen</Link>
-        {!isLoadingAuth && (user ? (
-          <>
-            <span className="truncate">Ingelogd als {displayName(user)}</span>
-            <button onClick={logout} className="rounded-xl bg-white/20 px-3 py-2 hover:bg-white/30">Uitloggen</button>
-          </>
-        ) : (
-          <button onClick={navigateToLogin} className="inline-flex items-center gap-2 rounded-xl bg-white/20 px-3 py-2 hover:bg-white/30"><LogIn className="h-4 w-4" />Inloggen</button>
-        ))}
       </header>
 
       <main className="grid flex-1 items-center gap-6 py-6 md:grid-cols-[minmax(0,1.1fr)_minmax(0,.9fr)]">
@@ -34,15 +24,8 @@ function HomePage() {
             Twee legers mollen, één eiland. Mik, vuur en blaas de tegenpartij de zee in.
           </p>
           <div className="flex flex-col gap-3 sm:max-w-[420px]">
-            <Link to="/online" className={btnRed}><Globe2 className="h-5 w-5" />Online spelen tegen vrienden</Link>
-            <Link to="/lokaal" className={btnLight}><Gamepad2 className="h-5 w-5" />Tegen de computer of op één scherm</Link>
+            <Link to="/lokaal" className={btnRed}><Gamepad2 className="h-5 w-5" />Spelen: tegen de computer of op één scherm</Link>
           </div>
-          {!isLoadingAuth && !user && (
-            <p className="text-sm font-bold text-white/95">
-              Voor online spelen heb je een account nodig.{" "}
-              <Link to="/register" className="underline underline-offset-2">Maak er gratis een aan</Link>.
-            </p>
-          )}
         </div>
         <div className="relative hidden h-full min-h-[260px] md:block" aria-hidden="true">
           <Mole className="absolute bottom-[18%] left-[8%] w-[46%] drop-shadow-xl" color="#e63946" />
