@@ -347,8 +347,58 @@ function LudoArt() {
   );
 }
 
+function HedgeArt() {
+  return (
+    <svg viewBox="0 0 160 120" className="h-full w-full">
+      <rect x="8" y="8" width="144" height="104" rx="10" fill="#e9d8a6" />
+      {[[8, 8, 144, 12], [8, 100, 144, 12], [8, 8, 12, 104], [140, 8, 12, 104], [40, 34, 34, 12], [88, 34, 34, 12], [40, 70, 80, 12]].map(([x, y, w, h], i) => <rect key={i} x={x} y={y} width={w} height={h} rx="5" fill="#3f9a45" />)}
+      {[30, 44, 58, 72, 86, 100, 114, 128].map((x) => <circle key={x} cx={x} cy="58" r="3" fill="#7b2cbf" />)}
+      <g transform="translate(46 58)"><circle r="11" fill="#5c3d2e" /><ellipse cx="5" cy="1" rx="7" ry="6" fill="#f2d0a4" /><circle cx="11" cy="1" r="1.8" fill="#1b2140" /><circle cx="5" cy="-2" r="1.4" fill="#1b2140" /></g>
+      <g transform="translate(124 26)"><ellipse rx="9" ry="7" fill="#ffcf33" /><rect x="-9" y="-2" width="18" height="3" fill="#ff595e" /><circle cx="-3" cy="-2" r="2" fill="#fff" /><circle cx="3" cy="-2" r="2" fill="#fff" /></g>
+      <path d="M130 88 q-6 -8 0 -12 q6 4 0 12z" fill="#e63946" />
+    </svg>
+  );
+}
+
+function GuessArt() {
+  const c = ["#f5c84c", "#8a5a2b", "#2b2118", "#d9582b"];
+  return (
+    <svg viewBox="0 0 160 120" className="h-full w-full">
+      {c.map((h, i) => <g key={i} transform={`translate(${14 + i * 35} ${i % 2 ? 26 : 16})`}><rect width="30" height="40" rx="5" fill="#fff" /><circle cx="15" cy="18" r="9" fill="#f1c27d" /><path d={`M6 16 Q6 6 15 6 Q24 6 24 16 Q20 11 15 11 Q10 11 6 16Z`} fill={h} /><circle cx="12" cy="18" r="1.3" fill="#1b2140" /><circle cx="18" cy="18" r="1.3" fill="#1b2140" /></g>)}
+      <text x="80" y="104" textAnchor="middle" fontSize="30" fontWeight="900" fill="#fff">?</text>
+    </svg>
+  );
+}
+
+function ArenaArt() {
+  const s = (pts, a, b) => pts.map(([x, y], i) => <circle key={i} cx={x} cy={y} r="6" fill={i % 2 ? b : a} />);
+  return (
+    <svg viewBox="0 0 160 120" className="h-full w-full">
+      <circle cx="80" cy="60" r="56" fill="#1b2a52" stroke="#ff4d6d" strokeWidth="3" />
+      {[[50, 40], [110, 70], [70, 90], [95, 30], [40, 75], [120, 45]].map(([x, y], i) => <circle key={i} cx={x} cy={y} r="3" fill={["#ffd23f", "#4cc9f0", "#ff8fab"][i % 3]} />)}
+      {s([[40, 60], [48, 56], [56, 53], [64, 52], [72, 54], [80, 58]], "#ff595e", "#ffca3a")}
+      {s([[120, 90], [112, 86], [104, 80], [98, 72], [94, 64]], "#8ac926", "#1982c4")}
+      <circle cx="82" cy="57" r="2" fill="#fff" />
+    </svg>
+  );
+}
+
+function RollArt() {
+  return (
+    <svg viewBox="0 0 160 120" className="h-full w-full">
+      {[[6, 30, 22, "#6c8ebf"], [30, 50, 18, "#e38b6f"], [118, 36, 20, "#8fb9a8"], [136, 56, 20, "#b08ad9"]].map(([x, y, w, c], i) => <rect key={i} x={x} y={y} width={w} height="70" fill={c} />)}
+      <path d="M72 46 L88 46 L130 120 L30 120Z" fill="#ffb3c6" /><path d="M72 46 L76 46 L40 120 L30 120Z M84 46 L88 46 L130 120 L120 120Z" fill="#ff6b6b" />
+      <rect x="74" y="62" width="12" height="4" fill="#2b3a67" /><circle cx="80" cy="96" r="12" fill="#ff7aa8" /><ellipse cx="80" cy="96" rx="12" ry="3" fill="none" stroke="#fff" strokeWidth="2" opacity=".6" />
+    </svg>
+  );
+}
+
 const GAMES = [
   { to: "/stapeldorp", name: "Stapeldorp", text: "Pluk appels, melk koeien en bak taarten. Stapel alles op je rug, verkoop het aan de dieren en bouw je eigen dorp!", bg: "from-[#a8e07a] to-[#2b8a3e]", Art: StapelArt },
+  { to: "/stadsrol", name: "Stadsrol", text: "Je bal rolt over een baan hoog boven de stad. Schuif naar links en rechts, spring over gaten en pak de munten!", bg: "from-[#9fd8ff] to-[#3d7fd0]", Art: RollArt },
+  { to: "/slangenarena", name: "Slangenarena", text: "Eet lichtbolletjes en word de langste slang. Snij de andere slangen af en pak al hun bolletjes!", bg: "from-[#3b4f8f] to-[#121a33]", Art: ArenaArt },
+  { to: "/bessenjacht", name: "Bessenjacht", text: "Eet alle bessen in het doolhof. Pas op voor de wespen! Na een aardbei worden ze bang en jaag jij ze weg.", bg: "from-[#7cc576] to-[#2e6b34]", Art: HedgeArt },
+  { to: "/wieishet", name: "Wie ben ik", text: "Raad wie de computer is! Stel vragen als 'heeft je persoon een hoed?' en klap de kaartjes om.", bg: "from-[#ffe08a] to-[#e09a36]", Art: GuessArt },
   { to: "/fruitdrie", name: "Fruitdrie", text: "Tik het fruit naar het bakje. Drie dezelfde verdwijnen. Maak het bord leeg voor het bakje vol is!", bg: "from-[#5aa1e6] to-[#1f4a80]", Art: TileArt },
   { to: "/memory", name: "Memory", text: "Zoek de paren! Elk level een ander thema: dieren, bloemen, pizza en ijs, voertuigen en meer. Alleen of samen.", bg: "from-[#ffb3cc] to-[#d63f8c]", Art: MemoryArt },
   { to: "/pionnenrace", name: "Pionnenrace", text: "Gooi zes om te beginnen en race je pionnen rond. Spring op een ander en hij moet terug! Met 1 tot 4 kinderen.", bg: "from-[#ffe3a8] to-[#d99a2b]", Art: LudoArt },
