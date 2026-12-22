@@ -1,9 +1,9 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { GameShell } from "@/components/GameShell";
 import { mount } from "@/games/bessenjacht";
-// Bessenjacht: a maze with a hedgehog, berries and wasps.
+// Dronejacht (kept on the old bessenjacht route): neon arcade maze with drones.
 export const Route = createFileRoute("/bessenjacht")({
   ssr: false,
-  head: () => ({ meta: [{ title: "Bessenjacht · Goeie Games" }] }),
-  component: () => <GameShell id="bessenjacht" title="Bessenjacht" color="#2e6b34" mount={mount} />,
+  head: () => ({ meta: [{ title: "Dronejacht · Goeie Games" }] }),
+  component: () => <GameShell id="bessenjacht" title="Dronejacht" color="#1b2a6b" mount={mount} />,
 });
