@@ -3,7 +3,7 @@
 import { injectCss, store, sfx, tone, wakeAudio, dialog, fitCanvas, reportScore, DIFFS } from './common.js';
 
 const MODES = [{ v0: 2600, vmax: 4600, lives: 3, hard: 0 }, { v0: 3200, vmax: 6000, lives: 1, hard: 0.5 }, { v0: 3800, vmax: 7400, lives: 1, hard: 1 }];
-const SEG = 200, CAMH = 900, DEPTH = 0.84, DRAW = 140, BALL = 110;
+const SEG = 200, CAMH = 900, DEPTH = 0.84, DRAW = 110, BALL = 110;
 const CSS = `
 .sr{position:absolute;inset:0;overflow:hidden;background:#87cefa;font-family:Nunito,system-ui,sans-serif;touch-action:none;user-select:none;-webkit-user-select:none}
 .sr canvas{position:absolute;inset:0;width:100%;height:100%}
@@ -74,7 +74,8 @@ export function mount(root, { difficulty = 0 } = {}) {
     const s = segAt(z + 900), pct = speed / M.vmax;
     // steering
     if (keyDir) ball.x += keyDir * 2200 * dt;
-    ball.x -= s.curve * pct * 260 * dt * 2.2; // the bend pushes outward
+    // the bend gently pushes the ball outward; steering adds to that instead of overwriting it
+    ball.x -= s.curve * pct * (difficulty === 0 ? 70 : 95) * dt;
     // jumping
     if (s.ramp && ball.h <= 0) { ball.vh = 1700 + speed * 0.15; sfx.pop(); }
     if (ball.h > 0 || ball.vh > 0) { ball.vh -= 4200 * dt; ball.h += ball.vh * dt; if (ball.h <= 0) { ball.h = 0; ball.vh = 0; tone(140, 0.08, 'sine', 0.15); } }
@@ -135,7 +136,7 @@ export function mount(root, { difficulty = 0 } = {}) {
         const bx = a.x + bd.side * (s.w + bd.off + bd.w / 2) * a.s, bw = bd.w * a.s, bh = bd.h * a.s, top = a.y + 2600 * a.s - bh;
         if (bx + bw / 2 < 0 || bx - bw / 2 > W) continue;
         ctx.fillStyle = bd.c; ctx.fillRect(bx - bw / 2, top, bw, H - top + 2000 * a.s);
-        if (bw > 12) { ctx.fillStyle = 'rgba(255,255,255,.55)'; const ww = bw / 7; for (let r = 0; r < 6; r++) for (let c = 0; c < 3; c++) ctx.fillRect(bx - bw / 2 + ww * (1 + c * 2), top + bh * (0.08 + r * 0.14), ww, bh * 0.07); }
+        if (bw > 22) { ctx.fillStyle = 'rgba(255,255,255,.55)'; const ww = bw / 7; for (let r = 0; r < 6; r++) for (let c = 0; c < 3; c++) ctx.fillRect(bx - bw / 2 + ww * (1 + c * 2), top + bh * (0.08 + r * 0.14), ww, bh * 0.07); }
         ctx.fillStyle = 'rgba(0,0,0,.12)'; ctx.fillRect(bx - bw / 2, top, bw * 0.12, H);
       }
       const dark = Math.floor(s.i / 3) % 2;
@@ -181,10 +182,10 @@ export function mount(root, { difficulty = 0 } = {}) {
 
   el.addEventListener('pointerdown', (e) => {
     if (e.target.closest('.sd-ov')) return; wakeAudio();
-    drag = { x: e.clientX, bx: ball.x };
+    drag = { x: e.clientX };
     if (state === 'ready') { state = 'play'; tip.style.opacity = '0'; }
   });
-  el.addEventListener('pointermove', (e) => { if (!drag || state !== 'play') return; ball.x = drag.bx + (e.clientX - drag.x) * (2400 / Math.min(W, 700)); });
+  el.addEventListener('pointermove', (e) => { if (!drag || state !== 'play') return; ball.x += (e.clientX - drag.x) * (2400 / Math.min(W, 700)); drag.x = e.clientX; });
   el.addEventListener('pointerup', () => { drag = null; });
   const kd = (e) => { if (e.key === 'ArrowLeft') keyDir = -1; else if (e.key === 'ArrowRight') keyDir = 1; else if (e.key === ' ' && state === 'ready') { state = 'play'; tip.style.opacity = '0'; } else return; e.preventDefault(); };
   const ku = (e) => { if ((e.key === 'ArrowLeft' && keyDir < 0) || (e.key === 'ArrowRight' && keyDir > 0)) keyDir = 0; };

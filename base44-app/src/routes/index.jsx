@@ -400,8 +400,24 @@ function RollArt() {
   );
 }
 
+function SweetsArt() {
+  return (
+    <svg viewBox="0 0 160 120" className="h-full w-full">
+      <rect x="14" y="10" width="132" height="100" rx="16" fill="#fff" opacity=".55" />
+      <rect x="26" y="24" width="30" height="24" rx="10" fill="#e8202a" /><ellipse cx="35" cy="31" rx="7" ry="3" fill="#fff" opacity=".6" />
+      <g transform="translate(80 36)"><rect x="-10" y="-15" width="20" height="30" rx="9" fill="#fff4f8" /><path d="M-10 -6 L10 -14 L10 -9 L-10 -1Z M-10 6 L10 -2 L10 3 L-10 11Z" fill="#ff7eb6" /></g>
+      <path d="M108 30 A18 18 0 0 0 136 30" stroke="#ffd23f" strokeWidth="9" fill="none" strokeLinecap="round" />
+      <rect x="24" y="62" width="34" height="22" rx="5" fill="#5ad15a" />
+      <rect x="70" y="60" width="22" height="22" rx="4" fill="#2b232b" transform="rotate(45 81 71)" />
+      <g transform="translate(122 74)"><circle r="17" fill="#d48c32" /><path d="M-11 -11 L11 11 M-11 0 L0 11 M0 -11 L11 0 M11 -11 L-11 11 M0 -11 L-11 0 M11 0 L0 11" stroke="#8c4b14" strokeWidth="2" opacity=".6" /></g>
+      <g transform="translate(80 98) rotate(-12)"><rect x="-34" y="-6" width="68" height="12" rx="6" fill="#ff5fa2" /><path d="M-26 -6 L-20 6 M-12 -6 L-6 6 M2 -6 L8 6 M16 -6 L22 6" stroke="#fff" strokeWidth="4" /></g>
+    </svg>
+  );
+}
+
 const GAMES = [
   { to: "/stapeldorp", name: "Stapeldorp", text: "Pluk appels, melk koeien en bak taarten. Stapel alles op je rug, verkoop het aan de dieren en bouw je eigen dorp!", bg: "from-[#a8e07a] to-[#2b8a3e]", Art: StapelArt },
+  { to: "/snoepfeest", name: "Snoepfeest", text: "Wissel snoepjes en maak rijtjes van drie: drop, spekjes, winegums en meer. 20 levels, steeds een beetje moeilijker!", bg: "from-[#ffb3d6] to-[#ff7a59]", Art: SweetsArt },
   { to: "/stadsrol", name: "Stadsrol", text: "Je bal rolt over een baan hoog boven de stad. Schuif naar links en rechts, spring over gaten en pak de munten!", bg: "from-[#9fd8ff] to-[#3d7fd0]", Art: RollArt },
   { to: "/slangenarena", name: "Slangenarena", text: "Eet lichtbolletjes en word de langste slang. Snij de andere slangen af en pak al hun bolletjes!", bg: "from-[#3b4f8f] to-[#121a33]", Art: ArenaArt },
   { to: "/bessenjacht", name: "Dronejacht", text: "Arcade-doolhof in neon. Eet alle stipjes en ontwijk de vier drones. Pak een energiekern en zap ze terug naar hun dock!", bg: "from-[#1b2a6b] to-[#04050d]", Art: DroneArt },

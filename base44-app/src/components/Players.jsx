@@ -22,6 +22,7 @@ export const HS_GAMES = [
   { id: "fruitdrie", name: "Fruitdrie", emoji: "🍐" },
   { id: "memory", name: "Memory", emoji: "🃏" },
   { id: "patience", name: "Patience", emoji: "♠️" },
+  { id: "snoepfeest", name: "Snoepfeest", emoji: "🍬" },
   { id: "bessenjacht", name: "Dronejacht", emoji: "🛸" },
   { id: "slangenarena", name: "Slangenarena", emoji: "🐍" },
   { id: "stadsrol", name: "Stadsrol", emoji: "⚪" },
