@@ -26,7 +26,7 @@ const CSS = `
 .fk-msg{position:absolute;left:0;right:0;top:30%;text-align:center;font:clamp(22px,5vw,40px) Bungee,system-ui,sans-serif;color:#ffd400;text-shadow:0 4px 0 #14233d,0 8px 14px rgba(0,0,0,.4);pointer-events:none;transition:opacity .3s}
 .fk-menu{position:absolute;inset:0;z-index:10;overflow:auto;display:flex;flex-direction:column;align-items:center;gap:14px;padding:18px;background:radial-gradient(circle at 50% 20%,#3b2a7a,#101426 70%);color:#fff}
 .fk-menu[hidden]{display:none}
-.fk-menu h2{margin:6px 0 0;font:clamp(28px,4.5vw,44px) Bungee,system-ui,sans-serif;color:#ffd400;text-shadow:0 4px 0 #c8102e}
+.fk-menu h2{margin:6px 0 0;font:900 clamp(28px,4.5vw,44px) Nunito,system-ui,sans-serif;color:#ffd400;text-shadow:0 4px 0 #c8102e}
 .fk-tb{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px;width:100%;max-width:820px}
 .fk-tb button{border:3px solid rgba(255,255,255,.5);border-radius:22px;padding:16px;color:#fff;cursor:pointer;text-align:left;box-shadow:0 6px 0 rgba(0,0,0,.35);font-family:Nunito,sans-serif;min-height:160px;display:flex;flex-direction:column;gap:6px}
 .fk-tb .i{font-size:40px;line-height:1}.fk-tb .n{font:20px Bungee,system-ui,sans-serif}.fk-tb .d{font-weight:800;font-size:14px;opacity:.95;flex:1}

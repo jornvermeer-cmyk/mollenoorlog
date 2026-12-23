@@ -23,7 +23,7 @@ export const HS_GAMES = [
   { id: "memory", name: "Memory", emoji: "🃏" },
   { id: "patience", name: "Patience", emoji: "♠️" },
   { id: "snoepfeest", name: "Zoete Inval", emoji: "🍬" },
-  { id: "bessenjacht", name: "PekNonBinair", emoji: "🙏" },
+  { id: "bessenjacht", name: "Pek-NonBinair", emoji: "🙏" },
   { id: "slangenarena", name: "SlangenPit", emoji: "🐍" },
 ];
 

@@ -45,7 +45,7 @@ const CSS = `
 .sf canvas{position:absolute;inset:0;width:100%;height:100%}
 .sf-map{position:absolute;inset:0;z-index:2;background:linear-gradient(160deg,#ff9ac9 0%,#ffb86b 55%,#ffe07a 100%);overflow:auto;padding:18px 14px 30px;display:flex;flex-direction:column;align-items:center;gap:10px}
 .sf-map[hidden]{display:none}
-.sf-map h2{margin:6px 0 2px;font:clamp(28px,7vw,44px) Bungee,system-ui,sans-serif;color:#fff;text-shadow:0 4px 0 #d94f8c}
+.sf-map h2{margin:6px 0 2px;font:900 clamp(28px,7vw,44px) Nunito,system-ui,sans-serif;color:#fff;text-shadow:0 4px 0 #d94f8c}
 .sf-map p{margin:0 0 6px;font:800 15px Nunito,sans-serif;color:#7a2350;text-align:center}
 .sf-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;width:min(100%,460px)}
 .sf-lv{aspect-ratio:1;border:0;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff 0 12%,#ff5fa2 13% 70%,#d93a7e 71%);color:#fff;font:clamp(20px,5vw,28px) Bungee,system-ui,sans-serif;box-shadow:0 6px 0 #a8285f;position:relative;cursor:pointer;text-shadow:0 2px 0 rgba(0,0,0,.25)}

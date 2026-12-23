@@ -21,7 +21,7 @@ const CSS = `
 .bs-mid b{display:block;font:18px Bungee,system-ui,sans-serif}
 .bs-start{position:absolute;inset:0;display:grid;place-items:center;background:rgba(10,20,40,.45);z-index:5}
 .bs-start div{background:#fff;border-radius:28px;padding:24px 22px;display:flex;flex-direction:column;gap:12px;width:min(340px,90%);text-align:center}
-.bs-start h2{margin:0 0 4px;font:28px Bungee,system-ui,sans-serif;color:#1f6fb2}
+.bs-start h2{margin:0 0 4px;font:900 28px Nunito,system-ui,sans-serif;color:#1f6fb2}
 .bs-tip{position:absolute;bottom:calc(16px + env(safe-area-inset-bottom));left:0;right:0;text-align:center;font:900 17px Nunito,sans-serif;color:#10203a;pointer-events:none}
 `;
 

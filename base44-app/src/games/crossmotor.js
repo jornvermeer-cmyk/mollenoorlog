@@ -21,7 +21,7 @@ const CSS = `
 .cm-menu,.cm-rot{position:absolute;inset:0;z-index:10;overflow:auto;display:flex;flex-direction:column;align-items:center;gap:14px;padding:18px;background:linear-gradient(#59b7f0,#a8dcff 60%,#e9c08a 60%,#b9844c);color:#14233d}
 .cm-rot{z-index:30;justify-content:center;text-align:center;font:900 22px Nunito,sans-serif}
 .cm-menu[hidden],.cm-rot[hidden]{display:none}
-.cm-menu h2{margin:6px 0 0;font:clamp(28px,4.5vw,44px) Bungee,system-ui,sans-serif;color:#fff;text-shadow:0 4px 0 #14233d}
+.cm-menu h2{margin:6px 0 0;font:900 clamp(28px,4.5vw,44px) Nunito,system-ui,sans-serif;color:#fff;text-shadow:0 4px 0 #14233d}
 .cm-lv{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:14px;width:100%;max-width:820px}
 .cm-lv button{border:0;border-radius:22px;padding:16px;color:#fff;cursor:pointer;text-align:left;box-shadow:0 6px 0 rgba(0,0,0,.25);font-family:Nunito,sans-serif;min-height:150px;display:flex;flex-direction:column;gap:6px}
 .cm-lv .n{font:20px Bungee,system-ui,sans-serif}.cm-lv .d{font-weight:800;font-size:14px;opacity:.95;flex:1}

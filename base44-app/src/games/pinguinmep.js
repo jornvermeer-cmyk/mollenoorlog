@@ -28,7 +28,7 @@ const CSS = `
 .pm-steer{position:absolute;bottom:calc(14px + env(safe-area-inset-bottom));width:84px;height:84px;border-radius:50%;background:rgba(18,58,99,.18);color:#123a63;font:900 34px Nunito,sans-serif;display:flex;align-items:center;justify-content:center;pointer-events:none}
 .pm-steer[hidden]{display:none}.pm-steer.l{left:14px}.pm-steer.r{right:14px}.pm-steer.on{background:rgba(18,58,99,.45);color:#fff}
 .pm-menu{position:absolute;inset:0;z-index:5;overflow:auto;padding:18px;background:linear-gradient(#7cc4f5,#d8f0ff 70%,#fff);display:flex;flex-direction:column;align-items:center;gap:14px;cursor:default}
-.pm-menu h2{margin:6px 0 0;font:clamp(24px,4vw,34px) Bungee,system-ui,sans-serif;color:#fff;text-shadow:0 3px 0 #123a63;text-align:center}
+.pm-menu h2{margin:6px 0 0;font:900 clamp(24px,4vw,34px) Nunito,system-ui,sans-serif;color:#fff;text-shadow:0 3px 0 #123a63;text-align:center}
 .pm-menu .sub{font:900 15px Nunito,sans-serif;color:#123a63;text-align:center;margin-top:-6px}
 .pm-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px;width:100%;max-width:900px}
 .pm-card{border:0;border-radius:22px;padding:16px 16px 14px;text-align:left;color:#fff;cursor:pointer;box-shadow:0 6px 0 rgba(0,0,0,.25);display:flex;flex-direction:column;gap:6px;font-family:Nunito,sans-serif;min-height:170px;transition:transform .1s}

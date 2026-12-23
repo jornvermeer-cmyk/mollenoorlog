@@ -50,7 +50,7 @@ export function GameShell({ id, title, color, mount, levels = LEVELS }) {
         <Link to="/" aria-label="Terug naar alle spellen" className="inline-flex h-11 w-11 items-center justify-center rounded-2xl bg-black/20 active:bg-black/30">
           <ArrowLeft className="h-6 w-6" />
         </Link>
-        <h1 className="mr-auto truncate font-['Bungee',sans-serif] text-[20px] leading-none [text-shadow:0_2px_0_rgba(0,0,0,.25)]">{title}</h1>
+        <h1 className="mr-auto truncate font-['Nunito',sans-serif] text-[22px] font-black leading-none [text-shadow:0_2px_0_rgba(0,0,0,.25)]">{title}</h1>
         {levels && chosen && (
           <button
             onClick={() => setChosen(false)}
@@ -74,7 +74,7 @@ export function GameShell({ id, title, color, mount, levels = LEVELS }) {
             style={{ background: "radial-gradient(120% 70% at 50% 0%, #2b3570 0%, #141a33 65%)" }}
           >
             <div className="text-center">
-              <span className="inline-flex items-center rounded-full bg-white/10 px-4 py-1.5 text-[13px] font-black uppercase tracking-wider text-white/75 ring-1 ring-white/15">{title}</span>
+              <span className="inline-flex items-center rounded-full bg-white/10 px-4 py-1.5 text-[14px] font-black tracking-wide text-white/75 ring-1 ring-white/15">{title}</span>
               <h2 className="mt-3 font-['Bungee',sans-serif] text-[clamp(28px,6vw,40px)] leading-none text-[#ffbe0b] [text-shadow:0_3px_0_#b5452a,0_6px_14px_rgba(0,0,0,.35)]">Kies je niveau</h2>
             </div>
             <div className="flex w-full max-w-[720px] flex-wrap justify-center gap-4">

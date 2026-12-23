@@ -7,7 +7,7 @@ import { useState } from "react";
 import { Highscores, PlayerMenu, PlayerPicker, usePlayer, useScoreSink } from "@/components/Players";
 
 export const Route = createFileRoute("/")({
-  head: () => ({ meta: [{ title: "Goeie Games" }, { name: "description", content: "WitteCross, SlangenPit, PekNonBinair, TedRizz, Mollenoorlog en nog veel meer spelletjes. Kies je speler en jaag op de highscores!" }, { property: "og:title", content: "Goeie Games" }, { property: "og:description", content: "WitteCross, SlangenPit, PekNonBinair, TedRizz, Mollenoorlog en nog veel meer spelletjes. Kies je speler en jaag op de highscores!" }, { property: "og:site_name", content: "Goeie Games" }] }),
+  head: () => ({ meta: [{ title: "Goeie Games" }, { name: "description", content: "WitteCross, SlangenPit, Pek-NonBinair, TedRizz, Mollenoorlog en nog veel meer spelletjes. Kies je speler en jaag op de highscores!" }, { property: "og:title", content: "Goeie Games" }, { property: "og:description", content: "WitteCross, SlangenPit, Pek-NonBinair, TedRizz, Mollenoorlog en nog veel meer spelletjes. Kies je speler en jaag op de highscores!" }, { property: "og:site_name", content: "Goeie Games" }] }),
   component: Hub,
 });
 
@@ -15,7 +15,7 @@ const GAMES = [
   { to: "/stapeldorp", name: "Boer zoekt Taart", text: "Pluk appels, melk koeien en bak taarten. Stapel alles op je rug, verkoop het aan de dieren en bouw je eigen dorp!", bg: "from-[#a8e07a] to-[#2b8a3e]", Art: StapelArt },
   { to: "/snoepfeest", name: "Zoete Inval", text: "Wissel snoepjes en maak rijtjes van drie: drop, spekjes, winegums en meer. 20 levels, steeds een beetje moeilijker!", bg: "from-[#ffb3d6] to-[#ff7a59]", Art: SweetsArt },
   { to: "/slangenarena", name: "SlangenPit", text: "Eet lichtbolletjes en word de langste slang. Snij de andere slangen af en pak al hun bolletjes!", bg: "from-[#3b4f8f] to-[#121a33]", Art: ArenaArt },
-  { to: "/bessenjacht", name: "PekNonBinair", text: "Een mini-non in de Matrix. Eet alle enen en nullen, ontwijk de drones en zap ze met een grote 1!", bg: "from-[#1b2a6b] to-[#04050d]", Art: DroneArt },
+  { to: "/bessenjacht", name: "Pek-NonBinair", text: "Een mini-non in de Matrix. Eet alle enen en nullen, ontwijk de drones en zap ze met een grote 1!", bg: "from-[#1b2a6b] to-[#04050d]", Art: DroneArt },
   { to: "/wieishet", name: "Wie ben ik", text: "Raad wie de computer is! Stel vragen als 'heeft je persoon een hoed?' en klap de kaartjes om.", bg: "from-[#ffe08a] to-[#e09a36]", Art: GuessArt },
   { to: "/fruitdrie", name: "Appeltje Eitje", text: "Tik het fruit naar het bakje. Drie dezelfde verdwijnen. Maak het bord leeg voor het bakje vol is!", bg: "from-[#5aa1e6] to-[#1f4a80]", Art: TileArt },
   { to: "/memory", name: "Memory", text: "Zoek de paren! Elk level een ander thema: dieren, bloemen, pizza en ijs, voertuigen en meer. Alleen of samen.", bg: "from-[#ffb3cc] to-[#d63f8c]", Art: MemoryArt },
@@ -76,7 +76,7 @@ function Hub() {
               <div className="flex h-[92px] items-center justify-center p-2 sm:h-[130px] sm:p-3 transition group-hover:scale-[1.04]"><Art /></div>
               <div className="flex-1 bg-black/15 px-3 pb-3 pt-2 sm:px-4 sm:pb-4">
                 <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                  <h2 className="font-['Bungee',sans-serif] text-[clamp(12px,3.6vw,22px)] leading-tight [overflow-wrap:anywhere] [text-shadow:0_2px_0_rgba(0,0,0,.2)]">{name}</h2>
+                  <h2 className="font-['Nunito',sans-serif] font-black text-[clamp(13px,3.9vw,23px)] leading-tight [overflow-wrap:anywhere] [text-shadow:0_2px_0_rgba(0,0,0,.2)]">{name}</h2>
                   {online && <span className="rounded-full bg-white/25 px-2 py-0.5 text-xs font-black">ook online</span>}
                 </div>
                 <p className="mt-1 line-clamp-3 text-[12px] font-bold leading-snug text-white/90 sm:text-[14px]">{text}</p>

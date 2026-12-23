@@ -37,7 +37,7 @@ const CSS = `
 .kv-menu,.kv-rot{position:absolute;inset:0;z-index:10;overflow:auto;display:flex;flex-direction:column;align-items:center;gap:12px;padding:16px;background:radial-gradient(120% 80% at 50% 0%,#2f8a3a,#14451c);color:#fff}
 .kv-rot{z-index:30;justify-content:center;text-align:center;font:900 22px Nunito,sans-serif;background:#14451c}
 .kv-rot[hidden],.kv-menu[hidden]{display:none}
-.kv-menu h2{margin:4px 0 0;font:clamp(26px,4vw,40px) Bungee,system-ui,sans-serif;text-shadow:0 3px 0 #0b2a10}
+.kv-menu h2{margin:4px 0 0;font:900 clamp(26px,4vw,40px) Nunito,system-ui,sans-serif;text-shadow:0 3px 0 #0b2a10}
 .kv-row{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;align-items:center}
 .kv-row .lb{font-weight:900;min-width:110px;text-align:right}
 .kv-opt{border:0;border-radius:14px;padding:10px 16px;min-height:48px;font:900 16px Nunito,sans-serif;background:rgba(255,255,255,.18);color:#fff;cursor:pointer}
@@ -435,7 +435,7 @@ export function mount(root) {
     // advertising boards
     ctx.fillStyle = '#fff'; ctx.fillRect(-400, 282, FW + 800, 22);
     ctx.font = '900 14px Nunito, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    const ads = ['GOEIE GAMES', 'KOPBAL', 'GOAL!', 'GOEIE GAMES'];
+    const ads = ['Goeie Games', 'KopBal', 'GOAL!', 'Goeie Games'];
     for (let i = 0; i < 8; i++) { ctx.fillStyle = ['#e63946', '#1f6fb2', '#2fb24a', '#f4a62a'][i % 4]; ctx.fillText(ads[i % 4], -200 + i * 190, 293); }
   }
 

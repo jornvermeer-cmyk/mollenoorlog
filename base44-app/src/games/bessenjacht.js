@@ -1,4 +1,4 @@
-// PekNonBinair (route: bessenjacht): an arcade maze chase in a green 'matrix' style.
+// Pek-NonBinair (route: bessenjacht): an arcade maze chase in a green 'matrix' style.
 // You are a little nun who eats the binary dots (ones and zeros); four security drones hunt you.
 // Grab a power core and the drones glitch: now you can zap them back to their dock.
 // Classic rules (scatter/chase waves, combo points, bonus items, extra life) with a modern glow.
