@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { GameShell } from "@/components/GameShell";
 import { mount } from "@/games/crossmotor";
-// Motor trial game: levels are chosen in the game's own menu.
+// WitteCross (motor trial game): levels are chosen in the game's own menu.
 
 export const Route = createFileRoute("/crossmotor")({
   ssr: false,
