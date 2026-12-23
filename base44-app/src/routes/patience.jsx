@@ -4,6 +4,6 @@ import { mount } from "@/games/patience";
 // Patience: Het klassieke kaartspel voor één.
 export const Route = createFileRoute("/patience")({
   ssr: false,
-  head: () => ({ meta: [{ title: "Kaartenhuis · Goeie Games" }] }),
-  component: () => <GameShell id="patience" title="Kaartenhuis" color="#14572f" mount={mount} />,
+  head: () => ({ meta: [{ title: "Patience · Goeie Games" }] }),
+  component: () => <GameShell id="patience" title="Patience" color="#14572f" mount={mount} />,
 });

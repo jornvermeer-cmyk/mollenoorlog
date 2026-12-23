@@ -1,5 +1,5 @@
-// Dronejacht (route: bessenjacht): an arcade maze chase with a neon look.
-// You are Byte, a little chomping bot. Eat every energy dot; four security drones hunt you.
+// PekNonBinair (route: bessenjacht): an arcade maze chase in a green 'matrix' style.
+// You are a little nun who eats the binary dots (ones and zeros); four security drones hunt you.
 // Grab a power core and the drones glitch: now you can zap them back to their dock.
 // Classic rules (scatter/chase waves, combo points, bonus items, extra life) with a modern glow.
 import { injectCss, store, sfx, tone, wakeAudio, dialog, fitCanvas, reportScore, DIFFS } from './common.js';
@@ -57,7 +57,7 @@ const DRONES = [
 const BONUS = [['🔋', 100], ['💾', 300], ['🛰️', 500], ['💎', 700], ['🚀', 1000], ['👾', 2000]];
 const DIRS = { L: [-1, 0], R: [1, 0], U: [0, -1], D: [0, 1] };
 const OPP = { L: 'R', R: 'L', U: 'D', D: 'U' };
-const WALL = '#2d6bff';
+const WALL = '#00e05a';
 const CSS = `
 .bj{position:absolute;inset:0;overflow:hidden;background:#04050d;font-family:Nunito,system-ui,sans-serif;touch-action:none;user-select:none;-webkit-user-select:none}
 .bj canvas{position:absolute;inset:0;width:100%;height:100%}
@@ -219,7 +219,7 @@ export function mount(root, { difficulty = 0 } = {}) {
         state = 'over'; say('GAME OVER', 0, true);
         reportScore('bessenjacht', score, { mode: DIFFS[difficulty], unit: 'punten' });
         const best = store.get(hiKey, 0); if (score > best) store.set(hiKey, score);
-        setTimeout(() => dialog(el, { title: 'Game over', text: `${score} punten, level ${level}.${score > best ? ' Nieuwe hi-score!' : ''}`, stars: level >= 4 ? 3 : level >= 2 ? 2 : 1, buttons: [{ label: 'Opnieuw', onClick: () => { msgEl.style.opacity = '0'; level = 1; score = 0; extra = false; lives = M.lives; scEl.textContent = 0; load(1); } }] }), 1200);
+        setTimeout(() => dialog(el, { title: 'Error 404: non not found', text: `${score} punten, level ${level}.${score > best ? ' Nieuwe hi-score!' : ''}`, stars: level >= 4 ? 3 : level >= 2 ? 2 : 1, buttons: [{ label: 'Opnieuw', onClick: () => { msgEl.style.opacity = '0'; level = 1; score = 0; extra = false; lives = M.lives; scEl.textContent = 0; load(1); } }] }), 1200);
       }
     }, 1900);
   }
@@ -234,7 +234,7 @@ export function mount(root, { difficulty = 0 } = {}) {
     const c = document.createElement('canvas'); c.width = W * dpr; c.height = H * dpr; const g = c.getContext('2d'); g.scale(dpr, dpr);
     const wall = (x, y) => x >= 0 && x < MW && y >= 0 && y < MH && grid[y][x] === '#';
     const inset = T * 0.32, r = T * 0.3;
-    g.fillStyle = '#0a1030';
+    g.fillStyle = '#020c06';
     for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) if (wall(x, y)) g.fillRect(ox + x * T, oy + y * T, T, T);
     // outline: trace each wall edge that touches a corridor, a bit inside the block
     g.strokeStyle = col; g.lineWidth = Math.max(2, T * 0.12); g.lineCap = 'round'; g.shadowColor = col; g.shadowBlur = T * 0.5;
@@ -267,36 +267,40 @@ export function mount(root, { difficulty = 0 } = {}) {
   function drawDots() {
     for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) {
       const c = grid[y][x], px = ox + (x + 0.5) * T, py = oy + (y + 0.5) * T;
-      if (c === '.') { ctx.fillStyle = '#ffd8b0'; ctx.fillRect(px - T * 0.08, py - T * 0.08, T * 0.16, T * 0.16); }
+      if (c === '.') { ctx.fillStyle = '#c8ffd6'; ctx.font = `900 ${T * 0.42}px ui-monospace, Menlo, monospace`; ctx.fillText((x * 7 + y * 3) % 3 ? '0' : '1', px, py + T * 0.02); }
       if (c === 'o') {
         const s = T * 0.3;
-        ctx.save(); ctx.globalAlpha = state === 'play' && Math.sin(t * 8) < -0.3 ? 0.35 : 1; ctx.shadowColor = '#ff6ad5'; ctx.shadowBlur = T * 0.8;
-        ctx.fillStyle = '#ffb3ef'; ctx.beginPath(); ctx.arc(px, py, s, 0, 7); ctx.fill();
-        ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(px - s * 0.25, py - s * 0.25, s * 0.35, 0, 7); ctx.fill();
-        ctx.restore();
+        ctx.save(); ctx.globalAlpha = state === 'play' && Math.sin(t * 8) < -0.3 ? 0.35 : 1; ctx.shadowColor = '#3dff7a'; ctx.shadowBlur = T * 0.8;
+        ctx.fillStyle = '#eaffef'; ctx.font = `900 ${T * 0.95}px ui-monospace, Menlo, monospace`; ctx.fillText('1', px, py + T * 0.04);
+        ctx.restore(); void s;
       }
     }
   }
   function drawHero() {
+    // a little nun: round face that chomps, black veil with a white band and a tiny golden cross
     const px = ox + (hero.x + 0.5) * T, py = oy + (hero.y + 0.5) * T, r = T * 0.48, [dx, dy] = DIRS[hero.dir];
-    // mouth half-angle in radians: chomps while moving, opens all the way when caught
     let open = state === 'play' || state === 'ready' ? (hero.moving ? Math.abs(Math.sin(hero.mouth)) : 0.5) * 0.7 + 0.04 : 0.3;
     let rr = r;
     if (state === 'dead') { const k = Math.min(1, Math.max(0, deadT - 0.4) / 1.1); open = 0.3 + k * (Math.PI - 0.3); rr = r * (1 - k * 0.2); if (k >= 1) return; }
-    const ang = Math.atan2(dy, dx);
-    ctx.save(); ctx.translate(px, py); ctx.rotate(state === 'dead' ? -Math.PI / 2 : ang);
-    ctx.shadowColor = '#7dffb0'; ctx.shadowBlur = T * 0.6;
-    const g = ctx.createRadialGradient(-rr * 0.3, -rr * 0.35, rr * 0.1, 0, 0, rr);
-    g.addColorStop(0, '#eafff3'); g.addColorStop(0.45, '#56f5a0'); g.addColorStop(1, '#14b86a');
-    ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(0, 0); ctx.arc(0, 0, rr, open, Math.PI * 2 - open); ctx.closePath(); ctx.fill();
-    ctx.shadowBlur = 0;
-    if (state !== 'dead') {
-      // visor eye and a little antenna
-      const flip = dx < 0 ? 1 : -1;
-      ctx.fillStyle = '#0b2a1d'; ctx.beginPath(); ctx.ellipse(rr * 0.08, flip * rr * 0.5, rr * 0.2, rr * 0.14, 0, 0, 7); ctx.fill();
-      ctx.fillStyle = '#b8ffe0'; ctx.beginPath(); ctx.arc(rr * 0.13, flip * rr * 0.5, rr * 0.06, 0, 7); ctx.fill();
-      ctx.strokeStyle = '#14b86a'; ctx.lineWidth = Math.max(1.5, T * 0.07); ctx.beginPath(); ctx.moveTo(-rr * 0.5, flip * rr * 0.8); ctx.lineTo(-rr * 0.7, flip * rr * 1.15); ctx.stroke();
-      ctx.fillStyle = '#ff3b5c'; ctx.beginPath(); ctx.arc(-rr * 0.7, flip * rr * 1.15, rr * 0.1, 0, 7); ctx.fill();
+    nun(px, py, rr, state === 'dead' ? -Math.PI / 2 : Math.atan2(dy, dx), open, dx, dy, state !== 'dead');
+  }
+  function nun(px, py, rr, ang, open, dx, dy, alive) {
+    const mouth = () => { ctx.beginPath(); ctx.rect(-T * 2, -T * 2, T * 4, T * 4); ctx.moveTo(0, 0); ctx.arc(0, 0, rr * 1.6, ang - open, ang + open); ctx.closePath(); };
+    ctx.save(); ctx.translate(px, py);
+    ctx.save(); mouth(); ctx.clip('evenodd');
+    // black veil around the head with a light edge so it shows on the dark screen
+    ctx.fillStyle = '#16131f'; ctx.strokeStyle = '#d9d3ff'; ctx.lineWidth = Math.max(1.2, rr * 0.09);
+    ctx.beginPath(); ctx.moveTo(-rr * 1.08, rr * 0.75); ctx.arc(0, -rr * 0.02, rr * 1.1, Math.PI * 0.9, Math.PI * 2.1); ctx.lineTo(rr * 1.08, rr * 0.75); ctx.quadraticCurveTo(0, rr * 1.05, -rr * 1.08, rr * 0.75); ctx.fill(); ctx.stroke();
+    // white band (coif) and the face inside it
+    ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(0, rr * 0.06, rr * 0.86, 0, 7); ctx.fill();
+    ctx.shadowColor = '#7dffb0'; ctx.shadowBlur = T * 0.2;
+    ctx.fillStyle = '#ffd9b8'; ctx.beginPath(); ctx.arc(0, rr * 0.14, rr * 0.68, 0, 7); ctx.fill(); ctx.shadowBlur = 0;
+    ctx.restore();
+    if (alive) {
+      // eyes stay upright; they sit away from the mouth
+      const eyes = dy !== 0 ? [[-rr * 0.26, dy < 0 ? rr * 0.4 : -rr * 0.05], [rr * 0.26, dy < 0 ? rr * 0.4 : -rr * 0.05]] : [[dx * rr * 0.02, -rr * 0.3]];
+      for (const [ex, ey] of eyes) { ctx.fillStyle = '#1b1b1b'; ctx.beginPath(); ctx.arc(ex, ey, rr * 0.11, 0, 7); ctx.fill(); }
+      ctx.fillStyle = '#ffd23f'; ctx.fillRect(-rr * 0.05, -rr * 1.42, rr * 0.1, rr * 0.34); ctx.fillRect(-rr * 0.15, -rr * 1.34, rr * 0.3, rr * 0.09);
     }
     ctx.restore();
   }
@@ -337,11 +341,25 @@ export function mount(root, { difficulty = 0 } = {}) {
     }
     ctx.restore();
   }
+  // matrix rain: columns of falling ones and zeros behind the maze
+  const rain = Array.from({ length: 60 }, (_, i) => ({ y: Math.random() * 40, v: 4 + Math.random() * 6, seed: i * 13 }));
+  function drawRain(alpha) {
+    const cw = Math.max(10, T * 0.7), cols = Math.ceil(W / cw), rows = Math.ceil(H / cw) + 1;
+    ctx.font = `700 ${cw * 0.8}px ui-monospace, Menlo, monospace`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    for (let c = 0; c < cols; c++) {
+      const r = rain[c % rain.length], head = (r.y + t * r.v * (state === 'win' ? 3 : 1)) % (rows + 14);
+      for (let k = 0; k < 14; k++) {
+        const row = Math.floor(head) - k; if (row < 0 || row > rows) continue;
+        ctx.fillStyle = k === 0 ? `rgba(220,255,230,${alpha})` : `rgba(0,230,90,${alpha * (1 - k / 14)})`;
+        ctx.fillText(Math.sin(row * 12.9898 + c * 78.233 + r.seed + (k === 0 ? Math.floor(t * 8) : 0)) * 43758.5 % 1 > 0 ? '1' : '0', c * cw + cw / 2, row * cw);
+      }
+    }
+  }
   function draw() {
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.fillStyle = '#04050d'; ctx.fillRect(0, 0, W, H);
     // faint scanline grid in the background
-    ctx.fillStyle = 'rgba(60,90,200,.05)'; for (let y = 0; y < H; y += 4) ctx.fillRect(0, y, W, 1);
+    drawRain(state === 'win' ? 0.7 : 0.22);
     const flashing = state === 'win' && Math.floor(flashT * 5) % 2 === 1;
     if (!mazeCv || mazeCv._f !== flashing) { mazeCv = buildMaze(flashing ? '#ffffff' : WALL); mazeCv._f = flashing; }
     ctx.drawImage(mazeCv, 0, 0, W, H);
@@ -357,7 +375,7 @@ export function mount(root, { difficulty = 0 } = {}) {
     // lives and bonus history at the bottom
     const by = oy + MH * T + 22, r = Math.min(13, T * 0.45);
     for (let i = 0; i < Math.min(6, lives - (state === 'play' || state === 'ready' ? 1 : 0)); i++) {
-      const x = ox + 14 + i * (r * 2 + 8); ctx.fillStyle = '#56f5a0'; ctx.beginPath(); ctx.moveTo(x, by); ctx.arc(x, by, r, 0.6, Math.PI * 2 - 0.6); ctx.closePath(); ctx.fill();
+      nun(ox + 16 + i * (r * 2 + 10), by + 2, r, 0, 0.6, 1, 0, true);
     }
     ctx.font = `${r * 1.6}px system-ui`; ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
     for (let i = 0; i < Math.min(level, 6); i++) ctx.fillText(BONUS[Math.min(BONUS.length - 1, level - 1 - i)][0], ox + MW * T - 6 - i * r * 2.3, by);

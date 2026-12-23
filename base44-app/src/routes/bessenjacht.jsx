@@ -4,6 +4,6 @@ import { mount } from "@/games/bessenjacht";
 // Dronejacht (kept on the old bessenjacht route): neon arcade maze with drones.
 export const Route = createFileRoute("/bessenjacht")({
   ssr: false,
-  head: () => ({ meta: [{ title: "Hap Hap Hoera · Goeie Games" }] }),
-  component: () => <GameShell id="bessenjacht" title="Hap Hap Hoera" color="#1b2a6b" mount={mount} />,
+  head: () => ({ meta: [{ title: "PekNonBinair · Goeie Games" }] }),
+  component: () => <GameShell id="bessenjacht" title="PekNonBinair" color="#1b2a6b" mount={mount} />,
 });

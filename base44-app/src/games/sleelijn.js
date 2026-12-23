@@ -1,4 +1,4 @@
-// Sleelijn: draw lines with your finger, press play and watch the sledder ride them.
+// Sleeridder (route: sleelijn): draw lines with your finger, press play and watch the knight on his sled ride them.
 // Extra: ready-made tricks (looping, ramp, bumps) you drag into place, undo/redo (5 steps),
 // and with an account 3 save slots (the route passes a `cloud` helper for that).
 import { clamp, dialog, fitCanvas, injectCss, sfx, store, tone, wakeAudio } from './common.js';
@@ -502,14 +502,18 @@ export function mount(root, { cloud = null } = {}) {
     ctx.strokeStyle = '#8a5a2b'; ctx.lineWidth = 3; ctx.lineCap = 'round';
     ctx.beginPath(); ctx.moveTo(-14, R - 1); ctx.lineTo(10, R - 1); ctx.quadraticCurveTo(17, R - 1, 16, R - 8); ctx.stroke();
     ctx.fillStyle = '#c98a4b'; ctx.fillRect(-13, R - 7, 22, 4);
-    // kid
-    ctx.fillStyle = '#2f7cf6'; ctx.beginPath(); ctx.ellipse(-3, -4, 6, 7, 0, 0, TAU); ctx.fill();
-    ctx.strokeStyle = '#2f7cf6'; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(9, 2); ctx.stroke();
-    ctx.fillStyle = '#ffd9b3'; ctx.beginPath(); ctx.arc(-2, -15, 5.5, 0, TAU); ctx.fill();
-    ctx.fillStyle = '#e63946'; ctx.beginPath(); ctx.arc(-2, -17, 5.8, Math.PI, TAU); ctx.fill();
-    ctx.beginPath(); ctx.arc(-8.5, -19, 2.5, 0, TAU); ctx.fill();
-    ctx.strokeStyle = '#e63946'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(-6, -10); ctx.quadraticCurveTo(-14, -9, -18 - Math.min(10, Math.abs(rider.vx) / 30), -12); ctx.stroke();
-    ctx.fillStyle = '#111'; ctx.beginPath(); ctx.arc(1, -15, 1, 0, TAU); ctx.fill();
+    // knight: red cape that flutters with speed, silver armour, helmet with visor slit and a plume, lance forward
+    const flap = Math.min(12, Math.abs(rider.vx) / 25);
+    ctx.fillStyle = '#c1121f'; ctx.beginPath(); ctx.moveTo(-6, -11); ctx.quadraticCurveTo(-16 - flap, -10, -20 - flap, -3 + Math.sin(dist * 0.05) * 2); ctx.lineTo(-8, 0); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#aeb8c4'; ctx.beginPath(); ctx.ellipse(-3, -4, 6.5, 7.5, 0, 0, TAU); ctx.fill();
+    ctx.strokeStyle = '#6b7684'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(-8, -3); ctx.lineTo(2, -3); ctx.stroke();
+    ctx.strokeStyle = '#8d5a2b'; ctx.lineWidth = 2.2; ctx.beginPath(); ctx.moveTo(-2, 0); ctx.lineTo(22, -5); ctx.stroke();
+    ctx.fillStyle = '#d9dee5'; ctx.beginPath(); ctx.moveTo(22, -6.5); ctx.lineTo(28, -5.6); ctx.lineTo(22, -3.6); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#ffd23f'; ctx.beginPath(); ctx.arc(-3, -3, 2.2, 0, TAU); ctx.fill();
+    ctx.fillStyle = '#c7cfd9'; ctx.beginPath(); ctx.arc(-2, -15, 6, Math.PI, TAU); ctx.fill();
+    ctx.beginPath(); ctx.roundRect(-8, -18, 12, 10, 3); ctx.fill();
+    ctx.fillStyle = '#1b1b24'; ctx.fillRect(-1, -15.5, 5, 1.6);
+    ctx.fillStyle = '#e63946'; ctx.beginPath(); ctx.moveTo(-3, -21); ctx.quadraticCurveTo(-9 - flap * 0.4, -27, -15 - flap * 0.6, -22); ctx.quadraticCurveTo(-9, -22, -3, -19); ctx.closePath(); ctx.fill();
     ctx.restore();
   }
 

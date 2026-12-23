@@ -70,7 +70,7 @@ export function mount(root) {
   function showMenu() {
     closeDlg && closeDlg(); closeDlg = null;
     mode = null; phase = 'menu';
-    menuEl.innerHTML = `<h2>Elfpinguïnentocht</h2><div class="sub">Kies een spel</div><div class="pm-cards">${ORDER.map((k) => {
+    menuEl.innerHTML = `<h2>Pinguïnmeppen</h2><div class="sub">Kies een spel</div><div class="pm-cards">${ORDER.map((k) => {
       const m = MODES[k];
       return `<button class="pm-card" data-m="${k}" style="background:${m.color}"><div class="top"><span class="em">${m.emoji}</span><span class="nm">${m.name}</span></div><div class="how">${m.how}</div><div class="rec">🏆 Record: ${recOf(k)} ${m.unit}</div></button>`;
     }).join('')}</div>`;

@@ -74,17 +74,19 @@ export function ArenaArt() {
 }
 
 export function DroneArt() {
+  const bits = "1011001110100101";
   return (
     <Svg>
-      <rect x="6" y="10" width="148" height="100" rx="14" fill="#05060f" stroke="#2e6bff" strokeWidth="4" />
-      <path d="M6 60 H40 V36 M154 60 H120 V84 M60 10 V30 H100" fill="none" stroke="#2e6bff" strokeWidth="4" />
-      {[50, 62, 74, 86, 98, 110].map((x) => <circle key={x} cx={x} cy="60" r="2.5" fill="#ffd8a8" />)}
-      <circle cx="122" cy="60" r="6" fill="#ffd8a8" />
-      <path d="M38 60 L58 47 A22 22 0 1 0 58 73 Z" transform="translate(-6 0)" fill="#3dff7a" stroke="#c8ffd8" strokeWidth="2" />
-      <g transform="translate(118 30)">
-        <rect x="-22" y="-3" width="44" height="6" rx="3" fill="#ff4d6d" />
-        {[-20, 20].map((x) => <ellipse key={x} cx={x} cy="-6" rx="11" ry="3" fill="#ffb3c1" opacity=".9" />)}
-        <circle r="10" fill="#ff4d6d" stroke="#ffe0e6" strokeWidth="2" /><circle r="4" fill="#fff" /><circle r="2" fill="#05060f" />
+      <rect x="6" y="10" width="148" height="100" rx="14" fill="#020c06" stroke="#00e05a" strokeWidth="4" />
+      {[22, 46, 112, 136].map((x, i) => [0, 1, 2, 3].map((k) => <text key={`${x}${k}`} x={x} y={30 + k * 22} fontSize="14" fontFamily="monospace" fontWeight="700" fill="#00e05a" opacity={0.25 + ((i + k) % 3) * 0.2} textAnchor="middle">{bits[(i * 4 + k) % 16]}</text>))}
+      {[96, 112, 128, 144].map((x, i) => <text key={x} x={x} y="66" fontSize="13" fontFamily="monospace" fontWeight="700" fill="#c8ffd6" textAnchor="middle">{i % 2 ? "0" : "1"}</text>)}
+      <g transform="translate(62 62)">
+        <path d="M-27 18 A28 28 0 1 1 27 18 Q0 28 -27 18Z" fill="#16131f" stroke="#d9d3ff" strokeWidth="2.5" />
+        <circle cy="2" r="22" fill="#fff" />
+        <path d="M0 4 L24 -9 A21 21 0 0 1 24 17Z" fill="#020c06" />
+        <path d="M0 4 L23 -8 A20 20 0 1 0 23 16Z" fill="#ffd9b8" />
+        <circle cx="-2" cy="-6" r="3" fill={O} />
+        <rect x="-2" y="-40" width="4" height="12" fill="#ffd23f" /><rect x="-6" y="-36" width="12" height="4" fill="#ffd23f" />
       </g>
     </Svg>
   );
@@ -217,6 +219,7 @@ export function BlocksArt() {
       {cells}
       {[[3, 1], [4, 1], [5, 1], [4, 2]].map(([c, r]) => cell(c, r, "#c77dff"))}
       <path d="M100 24 l10 0 M100 32 l14 0" stroke="#fff" strokeWidth="3" opacity=".5" />
+      <text x="40" y="44" fontSize="26">😏</text><text x="112" y="64" fontSize="22">🔥</text><text x="8" y="100" fontSize="20" transform="rotate(-12 8 100)">💅</text>
     </Svg>
   );
 }
@@ -288,15 +291,30 @@ export function SwitchArt() {
   );
 }
 
-export function NeonArt() {
+export function BoomerArt() {
   return (
     <Svg>
-      <rect x="6" y="6" width="148" height="108" rx="12" fill="#0d0f1a" stroke="#3cf0ff" strokeWidth="3" />
-      {[0, 1, 2].map((r) => [0, 1, 2, 3].map((c) => (r + c) % 2 === 0 && <rect key={`${r}${c}`} x={22 + c * 34} y={18 + r * 34} width="22" height="22" rx="4" fill="#2a3044" stroke="#3cf0ff" strokeWidth="2" />))}
-      <rect x="56" y="54" width="54" height="14" rx="7" fill="#ffae5a" opacity=".95" /><rect x="76" y="34" width="14" height="54" rx="7" fill="#ffae5a" opacity=".95" />
-      <circle cx="83" cy="61" r="10" fill="#fff6d0" />
-      <g transform="translate(34 92)"><circle r="12" fill="#6d28d9" stroke="#e9d5ff" strokeWidth="2" /><circle cy="1" r="7" fill="#f2c29b" /><circle cx="-2.5" r="1.4" fill="#111" /><circle cx="2.5" r="1.4" fill="#111" /></g>
-      <g transform="translate(132 92)"><circle r="11" fill="#111522" stroke="#ff3fd2" strokeWidth="2.5" /><path d="M6 -8 q6 -6 10 -2" stroke="#ffae5a" strokeWidth="2.5" fill="none" /><circle cx="16" cy="-10" r="3" fill="#ffd23f" /></g>
+      <rect x="6" y="6" width="148" height="108" rx="12" fill="#79c955" stroke={O} strokeWidth="3" />
+      {[[24, 24], [80, 24], [136, 24]].map(([x, y]) => <rect key={x} x={x - 12} y={y - 12} width="24" height="24" rx="4" fill="#a7b3bf" stroke={O} strokeWidth="2" />)}
+      <rect x="104" y="62" width="26" height="26" rx="4" fill="#c98a4a" stroke={O} strokeWidth="2" /><path d="M108 66 L126 84 M104 75 H130" stroke="#8a5a2b" strokeWidth="2.5" />
+      <rect x="22" y="58" width="56" height="14" rx="7" fill="#ff6b1c" /><rect x="22" y="61" width="56" height="8" rx="4" fill="#ffe066" />
+      <g transform="translate(40 96)">
+        <circle r="11" fill="#1e1e28" stroke={O} strokeWidth="2" /><circle cx="-4" cy="-4" r="3" fill="#fff" opacity=".4" />
+        <path d="M6 -8 q5 -8 10 -5" stroke="#b08a5a" strokeWidth="2.5" fill="none" /><circle cx="16" cy="-13" r="3.5" fill="#ffd23f" />
+      </g>
+      <g transform="translate(86 74)">
+        <path d="M12 -2 H30 M28 -2 L32 26 M14 -2 L12 26" stroke="#9aa3ad" strokeWidth="3" fill="none" />
+        <circle cx="12" cy="28" r="4" fill="#2b2b33" /><circle cx="32" cy="28" r="4" fill="#2b2b33" /><rect x="12" y="6" width="18" height="6" rx="2" fill="#4a90d9" />
+        <rect x="-12" y="10" width="18" height="16" rx="4" fill="#6b6f7a" stroke={O} strokeWidth="2" />
+        <rect x="-16" y="-10" width="26" height="24" rx="8" fill="#a0522d" stroke={O} strokeWidth="2.5" />
+        <path d="M8 0 L16 -1" stroke="#ffd2a6" strokeWidth="5" />
+        <circle cy="-22" r="13" fill="#ffd2a6" stroke={O} strokeWidth="2.5" />
+        <circle cx="-9" cy="-19" r="5" fill="#ddd" />
+        <path d="M-14 -27 A14 8 0 0 1 14 -29 L19 -27 Q8 -24 -14 -27Z" fill="#5a6b3a" stroke={O} strokeWidth="2" />
+        <circle cx="5" cy="-22" r="4" fill="#fff" stroke={O} strokeWidth="1.8" /><circle cx="6" cy="-22" r="1.4" fill={O} />
+        <path d="M1 -27.5 L10 -26" stroke={O} strokeWidth="2" />
+        <ellipse cx="6" cy="-14" rx="7" ry="3" fill="#eee" stroke={O} strokeWidth="1.5" />
+      </g>
     </Svg>
   );
 }
@@ -438,15 +456,26 @@ export function MinerArt() {
 
 export function MarbleArt() {
   const cols = ["#ff595e", "#ffca3a", "#8ac926", "#1982c4", "#c77dff", "#ff595e", "#ffca3a", "#1982c4"];
+  const Bub = ({ x, y, r, c }) => (
+    <g>
+      <circle cx={x} cy={y} r={r} fill={c} fillOpacity=".35" stroke={c} strokeWidth="2.5" />
+      <path d={`M${x - r * 0.75} ${y + r * 0.2} A${r * 0.78} ${r * 0.78} 0 0 1 ${x + r * 0.1} ${y - r * 0.76}`} stroke="#ff9fd0" strokeWidth="1.8" fill="none" opacity=".8" />
+      <path d={`M${x + r * 0.3} ${y + r * 0.7} A${r * 0.78} ${r * 0.78} 0 0 0 ${x + r * 0.76} ${y + r * 0.1}`} stroke="#7de8ff" strokeWidth="1.8" fill="none" opacity=".8" />
+      <ellipse cx={x - r * 0.38} cy={y - r * 0.4} rx={r * 0.24} ry={r * 0.14} transform={`rotate(-40 ${x - r * 0.38} ${y - r * 0.4})`} fill="#fff" />
+    </g>
+  );
   return (
     <Svg>
+      <rect x="6" y="6" width="148" height="108" rx="12" fill="#1f86c7" stroke={O} strokeWidth="3" />
       <path d="M14 24 Q80 -6 140 26 Q160 70 120 92 Q80 112 46 96" fill="none" stroke="#f1d8a8" strokeWidth="22" />
-      {cols.map((c, i) => { const t = i / 8, x = 14 + t * 130, y = 22 - Math.sin(t * Math.PI) * 14 + t * t * 20; return <circle key={i} cx={x} cy={y} r="9" fill={c} stroke={O} strokeWidth="2" />; })}
-      <g transform="translate(78 70)">
+      {cols.map((c, i) => { const t = i / 8, x = 14 + t * 130, y = 22 - Math.sin(t * Math.PI) * 14 + t * t * 20; return <Bub key={i} x={x} y={y} r={9.5} c={c} />; })}
+      <g transform="translate(70 72)">
         <circle r="22" fill="#ff7eb6" stroke={O} strokeWidth="3" />
         {[-14, -5, 5, 14].map((x) => <path key={x} d={`M${x} 18 q-2 10 ${x > 0 ? 4 : -4} 14`} stroke="#ff7eb6" strokeWidth="6" fill="none" />)}
-        <Eyes x={0} y={-4} r={5} gap={14} look={0} /><circle cy="12" r="5" fill="#1982c4" stroke={O} strokeWidth="2" />
+        <Eyes x={0} y={-4} r={5} gap={14} look={1} /><path d="M14 6 L26 2" stroke="#ff7eb6" strokeWidth="6" />
       </g>
+      <Bub x={112} y={62} r={13} c="#8ac926" />
+      {[[100, 44], [124, 46], [128, 76]].map(([x, y]) => <circle key={x} cx={x} cy={y} r="3" fill="#fff" opacity=".8" />)}
     </Svg>
   );
 }
@@ -467,11 +496,16 @@ export function SledArt() {
   return (
     <Svg>
       <rect x="6" y="6" width="148" height="108" rx="12" fill="#fffdf6" stroke={O} strokeWidth="3" />
-      <path d="M16 34 Q50 34 70 74 T140 92" stroke={O} strokeWidth="5" fill="none" />
-      <path d="M16 34 Q50 34 70 74" stroke="#e63946" strokeWidth="5" fill="none" />
-      <g transform="translate(64 60) rotate(52)"><rect x="-14" y="-4" width="28" height="7" rx="3" fill="#8d5a2b" stroke={O} strokeWidth="2" /><circle cy="-12" r="7" fill="#3a86ff" stroke={O} strokeWidth="2" /><circle cx="2" cy="-14" r="1.5" fill="#fff" /></g>
-      <g transform="translate(128 26) rotate(40)"><rect x="-4" y="-18" width="8" height="30" rx="2" fill="#ffd23f" stroke={O} strokeWidth="2" /><path d="M-4 12 L0 20 L4 12Z" fill={O} /></g>
-      <Star x={112} y={60} r={8} />
+      <path d="M12 30 Q56 30 78 74 T148 96" stroke={O} strokeWidth="5" fill="none" />
+      <g transform="translate(66 50) rotate(40)">
+        <path d="M-14 -26 Q-30 -24 -36 -12 L-16 -12Z" fill="#c1121f" stroke={O} strokeWidth="2" />
+        <path d="M-24 12 H18 Q26 12 24 4" stroke="#8d5a2b" strokeWidth="4" fill="none" /><rect x="-22" y="2" width="38" height="7" rx="3" fill="#c98a4b" stroke={O} strokeWidth="2" />
+        <ellipse cx="-4" cy="-8" rx="11" ry="12" fill="#aeb8c4" stroke={O} strokeWidth="2.5" /><circle cx="-4" cy="-6" r="3" fill="#ffd23f" />
+        <path d="M-2 -4 L44 -14" stroke="#8d5a2b" strokeWidth="3.5" /><path d="M44 -17 L54 -15 L44 -11Z" fill="#d9dee5" stroke={O} strokeWidth="1.5" />
+        <path d="M-14 -24 A10 10 0 0 1 6 -24 V-14 H-14Z" fill="#c7cfd9" stroke={O} strokeWidth="2.5" /><rect x="-3" y="-23" width="8" height="3" fill={O} />
+        <path d="M-4 -34 Q-16 -44 -26 -34 Q-14 -36 -4 -30Z" fill="#e63946" stroke={O} strokeWidth="2" />
+      </g>
+      <Star x={130} y={30} r={9} />
     </Svg>
   );
 }

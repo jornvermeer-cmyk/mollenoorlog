@@ -1,4 +1,4 @@
-// Bubbelbaai: an octopus on the sea floor shoots coloured bubbles into a rolling chain. Three of a kind pop.
+// Bellenblaas (route: knikkerkikker): an octopus blows coloured soap bubbles into a rolling chain. Three or more of a kind pop.
 // (The file keeps its old name so saved levels and the /knikkerkikker link keep working.)
 import { dialog, fitCanvas, injectCss, sfx, store, tone, wakeAudio, reportScore, DIFFS } from './common.js';
 
@@ -146,7 +146,7 @@ export function mount(root, { difficulty = 0 } = {}) {
     while (b < chain.length - 1 && chain[b + 1].c === c && touching(b)) b++;
     const n = b - a + 1;
     if (n >= 3) {
-      for (let k = a; k <= b; k++) { const p = at(chain[k].s); pops.push({ x: p[0], y: p[1], c: COLORS[c], life: 0.4 }); }
+      for (let k = a; k <= b; k++) { const p = at(chain[k].s); pops.push({ x: p[0], y: p[1], c: COLORS[c], life: 0.4 }); setTimeout(() => tone(900 + Math.random() * 500, 0.05, 'sine', 0.06, 1800), (k - a) * 45); }
       chain.splice(a, n);
       score += n * 10 * (combo ? 2 : 1);
       scEl.textContent = score;
@@ -166,7 +166,7 @@ export function mount(root, { difficulty = 0 } = {}) {
 
   function lose() {
     state = 'lost'; sfx.lose();
-    closeDlg = dialog(el, { title: 'In het gat!', text: `De knikkers zijn bij het gat. Je had ${score} punten.`, color: '#b51f1f', buttons: [{ label: 'Probeer opnieuw', onClick: newLevel }] });
+    closeDlg = dialog(el, { title: 'Plof!', text: `De bellen zijn bij de schelp. Je had ${score} punten.`, color: '#b51f1f', buttons: [{ label: 'Probeer opnieuw', onClick: newLevel }] });
   }
   function win() {
     state = 'won'; level++; store.set(lvKey, level); sfx.win();
@@ -197,12 +197,19 @@ export function mount(root, { difficulty = 0 } = {}) {
   el.addEventListener('pointerup', letGo); el.addEventListener('pointercancel', letGo); el.addEventListener('lostpointercapture', letGo);
 
   // drawing
+  let tNow = 0;
+  // a soap bubble: see-through colour, a coloured rim, a rainbow shimmer and a shiny window
+  const SHEEN = ['#ff6b9a', '#ffd23f', '#7dff9a', '#5ad1ff', '#b98cff'];
   function ball(x, y, c, r = D / 2) {
-    const g = ctx.createRadialGradient(x - r * 0.35, y - r * 0.35, r * 0.1, x, y, r);
-    g.addColorStop(0, '#ffffff'); g.addColorStop(0.3, COLORS[c]); g.addColorStop(1, shade(COLORS[c]));
+    const g = ctx.createRadialGradient(x, y, r * 0.2, x, y, r);
+    g.addColorStop(0, 'rgba(255,255,255,.25)'); g.addColorStop(0.55, COLORS[c] + '88'); g.addColorStop(1, COLORS[c]);
     ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fill();
-    ctx.strokeStyle = 'rgba(255,255,255,.55)'; ctx.lineWidth = Math.max(1, r * 0.12);
-    ctx.beginPath(); ctx.arc(x, y, r * 0.78, 3.6, 4.6); ctx.stroke();
+    ctx.strokeStyle = COLORS[c]; ctx.lineWidth = Math.max(1.2, r * 0.12); ctx.beginPath(); ctx.arc(x, y, r * 0.94, 0, TAU); ctx.stroke();
+    const w = (x * 0.02 + y * 0.013 + tNow * 0.8) % TAU; ctx.lineWidth = Math.max(1, r * 0.09);
+    for (let k = 0; k < SHEEN.length; k++) { ctx.strokeStyle = SHEEN[k]; ctx.globalAlpha = 0.55; ctx.beginPath(); ctx.arc(x, y, r * 0.8, w + k * 0.22, w + k * 0.22 + 0.24); ctx.stroke(); }
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = 'rgba(255,255,255,.9)'; ctx.beginPath(); ctx.ellipse(x - r * 0.38, y - r * 0.4, r * 0.22, r * 0.13, -0.7, 0, TAU); ctx.fill();
+    ctx.beginPath(); ctx.arc(x + r * 0.42, y + r * 0.38, r * 0.07, 0, TAU); ctx.fill();
   }
   function shade(hex) { const n = parseInt(hex.slice(1), 16); return `rgb(${((n >> 16) & 255) * 0.6 | 0},${((n >> 8) & 255) * 0.6 | 0},${(n & 255) * 0.6 | 0})`; }
 
@@ -225,7 +232,12 @@ export function mount(root, { difficulty = 0 } = {}) {
     // chain
     for (const b of chain) { if (b.s < 0) continue; const p = at(b.s); ball(p[0], p[1], b.c); }
     if (shot) ball(shot.x, shot.y, shot.c);
-    for (const p of pops) { ctx.globalAlpha = p.life / 0.4; ctx.strokeStyle = p.c; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(p.x, p.y, D * (1.3 - p.life), 0, TAU); ctx.stroke(); }
+    // pop: a thin ring that bursts outward plus tiny soap droplets
+    for (const p of pops) {
+      const k = 1 - p.life / 0.4; ctx.globalAlpha = p.life / 0.4; ctx.strokeStyle = p.c; ctx.lineWidth = 2;
+      ctx.setLineDash([D * 0.18, D * 0.14]); ctx.beginPath(); ctx.arc(p.x, p.y, D * (0.5 + k * 0.6), 0, TAU); ctx.stroke(); ctx.setLineDash([]);
+      ctx.fillStyle = '#fff'; for (let i = 0; i < 6; i++) { const a = i * 1.05 + p.x * 0.1; ctx.beginPath(); ctx.arc(p.x + Math.cos(a) * D * (0.5 + k), p.y + Math.sin(a) * D * (0.5 + k), D * 0.06, 0, TAU); ctx.fill(); }
+    }
     ctx.globalAlpha = 1;
     drawAim();
     drawOctopus();
@@ -323,6 +335,7 @@ export function mount(root, { difficulty = 0 } = {}) {
   function frame(now) {
     raf = requestAnimationFrame(frame);
     const dt = Math.min(0.033, (now - (last || now)) / 1000); last = now;
+    tNow = now / 1000;
     cool -= dt;
     step(dt);
     pops = pops.filter((p) => (p.life -= dt) > 0);

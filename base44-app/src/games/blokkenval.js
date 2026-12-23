@@ -1,4 +1,5 @@
-// Blokkenval: falling blocks made of four squares. Fill a whole row to clear it.
+// TedRizz (route: blokkenval): falling blocks made of four squares. Fill a whole row to clear it.
+// Every cleared row gets some 'rizz': emoji float up and a banner pops up (four rows at once is a W).
 // Touch: drag left/right to move, tap to turn, swipe down to drop. Buttons at the bottom too.
 import { injectCss, store, sfx, tone, wakeAudio, dialog, fitCanvas, reportScore, DIFFS } from './common.js';
 
@@ -33,7 +34,9 @@ export function mount(root, { difficulty = 0 } = {}) {
     ox = wide ? (w - T * COLS) / 2 - T * 2 : 14 + Math.max(0, (w - 130 - T * COLS) / 2); oy = 14; side = ox + T * COLS + 16;
   });
 
-  let grid, cur, next, bag, score, lines, level, fallT, state, clearing, flash, t = 0, raf = 0, last = 0, lockT = 0, parts = [];
+  let grid, cur, next, bag, score, lines, level, fallT, state, clearing, flash, t = 0, raf = 0, last = 0, lockT = 0, parts = [], emo = [], banner = null;
+  const RIZZ = ['😏', '🔥', '💅', '✨', '😎', '💯', '🤙'];
+  const BANNERS = [null, ['rizz ✨', '#ffd23f'], ['rizzler 😏', '#ff7eb6'], ['unspoken rizz 🔥', '#ff9f43'], ['W RIZZ 💯', '#3dff7a']];
   function newBag() { const b = Object.keys(SHAPES); for (let i = b.length - 1; i > 0; i--) { const j = (Math.random() * (i + 1)) | 0; [b[i], b[j]] = [b[j], b[i]]; } return b; }
   function take() { if (!bag.length) bag = newBag(); return bag.pop(); }
   function piece(k) { return { k, cells: SHAPES[k].map((c) => [...c]), x: 3, y: k === 'I' ? -1 : 0 }; }
@@ -57,7 +60,9 @@ export function mount(root, { difficulty = 0 } = {}) {
       clearing = { rows: full, t: 0 }; score += [0, 100, 300, 500, 800][full.length] * level; lines += full.length;
       [523, 659, 784, 1047].slice(0, full.length + 1).forEach((f, i) => setTimeout(() => tone(f, 0.12, 'triangle', 0.12), i * 70));
       for (const y of full) for (let x = 0; x < COLS; x++) for (let i = 0; i < 2; i++) parts.push({ x: ox + (x + 0.5) * T, y: oy + (y + 0.5) * T, vx: (Math.random() - 0.5) * 300, vy: -Math.random() * 300, t: 0, c: COLOR[grid[y][x]] });
-      if (navigator.vibrate) navigator.vibrate(30);
+      for (const y of full) for (let i = 0; i < 2 + full.length; i++) emo.push({ e: RIZZ[(Math.random() * RIZZ.length) | 0], x: ox + Math.random() * COLS * T, y: oy + (y + 0.5) * T, vx: (Math.random() - 0.5) * 60, vy: -120 - Math.random() * 120, t: 0, s: T * (0.8 + Math.random() * 0.6) });
+      banner = { s: BANNERS[full.length][0], c: BANNERS[full.length][1], t: 0, big: full.length === 4 };
+      if (navigator.vibrate) navigator.vibrate(full.length === 4 ? [40, 40, 80] : 30);
     } else { tone(150, 0.05, 'sine', 0.08); spawn(); }
   }
   function finishClear() {
@@ -68,12 +73,14 @@ export function mount(root, { difficulty = 0 } = {}) {
     state = 'over'; sfx.lose();
     if (score > best) { best = score; store.set(bestKey, best); }
     reportScore('blokkenval', score, { mode: DIFFS[difficulty], unit: 'punten' });
-    setTimeout(() => dialog(el, { title: 'Tot de rand!', text: `${score} punten, ${lines} rijen.`, stars: lines >= 40 ? 3 : lines >= 10 ? 2 : 1, buttons: [{ label: 'Opnieuw', onClick: reset }] }), 500);
+    setTimeout(() => dialog(el, { title: 'L rizz 💀', text: `${score} punten, ${lines} rijen.`, stars: lines >= 40 ? 3 : lines >= 10 ? 2 : 1, buttons: [{ label: 'Opnieuw', onClick: reset }] }), 500);
   }
   function update(dt) {
     t += dt;
     for (const p of parts) { p.t += dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 900 * dt; } parts = parts.filter((p) => p.t < 0.9);
     if (state !== 'play') return;
+    for (const m of emo) { m.t += dt; m.x += m.vx * dt; m.y += m.vy * dt; m.vy += 40 * dt; } emo = emo.filter((m) => m.t < 1.4);
+    if (banner) { banner.t += dt; if (banner.t > 1.3) banner = null; }
     if (clearing) { clearing.t += dt; if (clearing.t > 0.28) finishClear(); return; }
     fallT += dt;
     if (fallT >= speed()) { fallT = 0; if (fits(cur.cells, cur.x, cur.y + 1)) cur.y++; }
@@ -110,6 +117,17 @@ export function mount(root, { difficulty = 0 } = {}) {
     y += pT * 3 + 26;
     for (const [lab, v] of rows.slice(1)) { ctx.fillStyle = 'rgba(255,255,255,.7)'; ctx.font = '900 13px Nunito'; ctx.fillText(lab, sxp, y); ctx.fillStyle = '#fff'; ctx.font = '22px Bungee, system-ui'; ctx.fillText(String(v), sxp, y + 25); y += 52; }
     for (const p of parts) { ctx.globalAlpha = 1 - p.t / 0.9; ctx.fillStyle = p.c; ctx.fillRect(p.x - 3, p.y - 3, 6, 6); ctx.globalAlpha = 1; }
+    // rizz: floating emoji and a banner over the board
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    for (const m of emo) { ctx.globalAlpha = Math.max(0, 1 - m.t / 1.4); ctx.font = `${m.s}px system-ui`; ctx.fillText(m.e, m.x, m.y); ctx.globalAlpha = 1; }
+    if (banner) {
+      const k = banner.t, sc = k < 0.15 ? 0.6 + k * 2.6 : 1, cx = ox + (COLS * T) / 2, cy = oy + ROWS * T * 0.38 - k * 20;
+      ctx.save(); ctx.globalAlpha = Math.min(1, (1.3 - k) * 2); ctx.translate(cx, cy); ctx.rotate(-0.06); ctx.scale(sc, sc);
+      ctx.font = `${Math.min(COLS * T / (banner.s.length * 0.62), T * (banner.big ? 1.6 : 1.2))}px Bungee, system-ui`;
+      ctx.lineWidth = 6; ctx.strokeStyle = '#1b1240'; ctx.strokeText(banner.s, 0, 0); ctx.fillStyle = banner.c; ctx.fillText(banner.s, 0, 0);
+      ctx.restore();
+    }
+    ctx.textBaseline = 'alphabetic';
   }
   function frame(now) { raf = requestAnimationFrame(frame); const dt = Math.min(0.05, (now - last) / 1000 || 0); last = now; update(dt); draw(); }
 

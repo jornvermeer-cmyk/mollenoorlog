@@ -1,48 +1,48 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { Mole } from "@/components/Brand";
 import {
-  TowerArt, CardsArt, FruitArt, DokuArt, TubesArt, PenguinArt, MinerArt, MarbleArt, BowArt, SledArt, TossArt, WallArt, HeadsArt, MotoArt, PinballArt, NeonArt, StapelArt, MergeArt, SnakeArt, BeeArt, SwitchArt, BlocksArt, TileArt, MemoryArt, CardsSolArt, DominoArt, LudoArt, DroneArt, GuessArt, ArenaArt, SweetsArt,
+  TowerArt, CardsArt, FruitArt, DokuArt, TubesArt, PenguinArt, MinerArt, MarbleArt, BowArt, SledArt, TossArt, WallArt, HeadsArt, MotoArt, PinballArt, BoomerArt, StapelArt, MergeArt, SnakeArt, BeeArt, SwitchArt, BlocksArt, TileArt, MemoryArt, CardsSolArt, DominoArt, LudoArt, DroneArt, GuessArt, ArenaArt, SweetsArt,
 } from "@/components/GameArt";
 import { useState } from "react";
 import { Highscores, PlayerMenu, PlayerPicker, usePlayer, useScoreSink } from "@/components/Players";
 
 export const Route = createFileRoute("/")({
-  head: () => ({ meta: [{ title: "Goeie Games" }, { name: "description", content: "WitteCross, Kronkel ArenA, Hap Hap Hoera, Goudkoorts, Mollenoorlog en nog veel meer spelletjes. Kies je speler en jaag op de highscores!" }, { property: "og:title", content: "Goeie Games" }, { property: "og:description", content: "WitteCross, Kronkel ArenA, Hap Hap Hoera, Goudkoorts, Mollenoorlog en nog veel meer spelletjes. Kies je speler en jaag op de highscores!" }, { property: "og:site_name", content: "Goeie Games" }] }),
+  head: () => ({ meta: [{ title: "Goeie Games" }, { name: "description", content: "WitteCross, SlangenPit, PekNonBinair, TedRizz, Mollenoorlog en nog veel meer spelletjes. Kies je speler en jaag op de highscores!" }, { property: "og:title", content: "Goeie Games" }, { property: "og:description", content: "WitteCross, SlangenPit, PekNonBinair, TedRizz, Mollenoorlog en nog veel meer spelletjes. Kies je speler en jaag op de highscores!" }, { property: "og:site_name", content: "Goeie Games" }] }),
   component: Hub,
 });
 
 const GAMES = [
   { to: "/stapeldorp", name: "Boer zoekt Taart", text: "Pluk appels, melk koeien en bak taarten. Stapel alles op je rug, verkoop het aan de dieren en bouw je eigen dorp!", bg: "from-[#a8e07a] to-[#2b8a3e]", Art: StapelArt },
   { to: "/snoepfeest", name: "Zoete Inval", text: "Wissel snoepjes en maak rijtjes van drie: drop, spekjes, winegums en meer. 20 levels, steeds een beetje moeilijker!", bg: "from-[#ffb3d6] to-[#ff7a59]", Art: SweetsArt },
-  { to: "/slangenarena", name: "Kronkel ArenA", text: "Eet lichtbolletjes en word de langste slang. Snij de andere slangen af en pak al hun bolletjes!", bg: "from-[#3b4f8f] to-[#121a33]", Art: ArenaArt },
-  { to: "/bessenjacht", name: "Hap Hap Hoera", text: "Arcade-doolhof in neon. Eet alle stipjes en ontwijk de vier drones. Pak een energiekern en zap ze terug naar hun dock!", bg: "from-[#1b2a6b] to-[#04050d]", Art: DroneArt },
-  { to: "/wieishet", name: "Wie van de Drie", text: "Raad wie de computer is! Stel vragen als 'heeft je persoon een hoed?' en klap de kaartjes om.", bg: "from-[#ffe08a] to-[#e09a36]", Art: GuessArt },
+  { to: "/slangenarena", name: "SlangenPit", text: "Eet lichtbolletjes en word de langste slang. Snij de andere slangen af en pak al hun bolletjes!", bg: "from-[#3b4f8f] to-[#121a33]", Art: ArenaArt },
+  { to: "/bessenjacht", name: "PekNonBinair", text: "Een mini-non in de Matrix. Eet alle enen en nullen, ontwijk de drones en zap ze met een grote 1!", bg: "from-[#1b2a6b] to-[#04050d]", Art: DroneArt },
+  { to: "/wieishet", name: "Wie ben ik", text: "Raad wie de computer is! Stel vragen als 'heeft je persoon een hoed?' en klap de kaartjes om.", bg: "from-[#ffe08a] to-[#e09a36]", Art: GuessArt },
   { to: "/fruitdrie", name: "Appeltje Eitje", text: "Tik het fruit naar het bakje. Drie dezelfde verdwijnen. Maak het bord leeg voor het bakje vol is!", bg: "from-[#5aa1e6] to-[#1f4a80]", Art: TileArt },
-  { to: "/memory", name: "Kiekeboe", text: "Zoek de paren! Elk level een ander thema: dieren, bloemen, pizza en ijs, voertuigen en meer. Alleen of samen.", bg: "from-[#ffb3cc] to-[#d63f8c]", Art: MemoryArt },
+  { to: "/memory", name: "Memory", text: "Zoek de paren! Elk level een ander thema: dieren, bloemen, pizza en ijs, voertuigen en meer. Alleen of samen.", bg: "from-[#ffb3cc] to-[#d63f8c]", Art: MemoryArt },
   { to: "/pionnenrace", name: "Mens Erger Je Wel", text: "Gooi zes om te beginnen en race je pionnen rond. Spring op een ander en hij moet terug! Met 1 tot 4 kinderen.", bg: "from-[#ffe3a8] to-[#d99a2b]", Art: LudoArt },
-  { to: "/domino", name: "Steentijd", text: "Leg de stenen met hetzelfde aantal stipjes tegen elkaar. Wie is het eerst door zijn stenen heen?", bg: "from-[#5cc08a] to-[#1d5c3d]", Art: DominoArt },
-  { to: "/patience", name: "Kaartenhuis", text: "Het bekende kaartspel. Leg alle kaarten op volgorde, van aas tot heer.", bg: "from-[#3fae6c] to-[#14572f]", Art: CardsSolArt },
-  { to: "/blokkenval", name: "Blokje Om", text: "Vallende blokken van vier vierkantjes. Draai en schuif ze tot een rij helemaal vol is!", bg: "from-[#4d7cff] to-[#1b2350]", Art: BlocksArt },
+  { to: "/domino", name: "Domino", text: "Leg de stenen met hetzelfde aantal stipjes tegen elkaar. Wie is het eerst door zijn stenen heen?", bg: "from-[#5cc08a] to-[#1d5c3d]", Art: DominoArt },
+  { to: "/patience", name: "Patience", text: "Het bekende kaartspel. Leg alle kaarten op volgorde, van aas tot heer.", bg: "from-[#3fae6c] to-[#14572f]", Art: CardsSolArt },
+  { to: "/blokkenval", name: "TedRizz", text: "Vallende blokken met rizz. Maak rijen vol, vier tegelijk is een W! 😏🔥", bg: "from-[#4d7cff] to-[#1b2350]", Art: BlocksArt },
   { to: "/verdubbel", name: "2 Halen 1 Betalen", text: "Schuif de tegels. Twee dezelfde getallen worden er één. Kom jij tot 2048?", bg: "from-[#ffe1a8] to-[#c98a3e]", Art: MergeArt },
-  { to: "/slang", name: "Kruip door Sluip door", text: "De klassieke slang. Eet appels en word steeds langer, maar bijt niet in je eigen staart!", bg: "from-[#9bd977] to-[#2b7a3d]", Art: SnakeArt },
+  { to: "/slang", name: "Snakes", text: "De klassieker van de oude Nokia. Eet appels en word steeds langer, maar bijt niet in je eigen staart!", bg: "from-[#9bd977] to-[#2b7a3d]", Art: SnakeArt },
   { to: "/fladderbij", name: "Bijna Raak", text: "Tik om de bij te laten fladderen en vlieg tussen de bloemen door.", bg: "from-[#a8dcff] to-[#3c8ed6]", Art: BeeArt },
-  { to: "/kleurstuiter", name: "Kleur Bekennen", text: "Tik om te springen. Je mag alleen door je eigen kleur!", bg: "from-[#6a4fc2] to-[#21163f]", Art: SwitchArt },
-  { to: "/neonknal", name: "Knallen maar!", text: "Leg bommen in de neonstad, laat ze knallen met je telefoon en vind de geheime metropoort!", bg: "from-[#ff3fd2] to-[#3b1a7a]", Art: NeonArt },
-  { to: "/torenval", name: "Scheve Toren", text: "Draai de toren en laat de bal door de gaten zakken. Pas op voor rood!", bg: "from-[#6fc3ff] to-[#2f6fd0]", Art: TowerArt },
-  { to: "/pinguinmep", name: "Elfpinguïnentocht", text: "Vier spellen: klassiek, met een albatros, stuiteren op zeehonden of door een mijnenveld!", bg: "from-[#9ed8ff] to-[#1f6fb2]", Art: PenguinArt },
+  { to: "/kleurstuiter", name: "ColourBounce", text: "Tik om te springen. Je mag alleen door je eigen kleur!", bg: "from-[#6a4fc2] to-[#21163f]", Art: SwitchArt },
+  { to: "/boomerman", name: "BoomerMan", text: "Mopperopa met rollator legt bommen. Blaas kratten op, pak de telefoons en e-steps en vind de bingodeur!", bg: "from-[#7ccf4f] to-[#2f6b2f]", Art: BoomerArt },
+  { to: "/torenval", name: "Torenval", text: "Draai de toren en laat de bal door de gaten zakken. Pas op voor rood!", bg: "from-[#6fc3ff] to-[#2f6fd0]", Art: TowerArt },
+  { to: "/pinguinmep", name: "Pinguïnmeppen", text: "Vier spellen: klassiek, met een albatros, stuiteren op zeehonden of door een mijnenveld!", bg: "from-[#9ed8ff] to-[#1f6fb2]", Art: PenguinArt },
   { to: "/kleursorteer", name: "Glaasje Op", text: "Giet de kleuren over tot elk buisje één kleur heeft.", bg: "from-[#a68bff] to-[#5b3fd1]", Art: TubesArt },
   { to: "/fruitstapel", name: "Appels & Peren", text: "Twee dezelfde fruitjes worden groter. Van bes tot watermeloen!", bg: "from-[#ffd27a] to-[#e0782a]", Art: FruitArt },
   { to: "/dierdoku", name: "Beestenboel", text: "Sudoku met dieren. Elk dier één keer per rij, kolom en blok.", bg: "from-[#8ee6c4] to-[#13876a]", Art: DokuArt },
-  { to: "/kleurkaart", name: "Pestkop", text: "Leg dezelfde kleur of hetzelfde teken. Wie het eerst geen kaarten meer heeft wint.", bg: "from-[#45c486] to-[#14724a]", Art: CardsArt },
+  { to: "/kleurkaart", name: "Trio", text: "Leg dezelfde kleur of hetzelfde teken. Wie het eerst geen kaarten meer heeft wint.", bg: "from-[#45c486] to-[#14724a]", Art: CardsArt },
   { to: "/muurwacht", name: "De Nachtwacht", text: "Boogschutters op drie muren houden de vijand tegen. Verdien munten en koop meer schutters en betere pijlen!", bg: "from-[#d9b98a] to-[#6b4a2b]", Art: WallArt },
-  { to: "/goudhaak", name: "Goudkoorts", text: "Laat de grijper zakken en graai goud en diamanten uit de diepe mijn. Koop dynamiet en een spierdrankje in de winkel!", bg: "from-[#f0b04a] to-[#8a5228]", Art: MinerArt },
-  { to: "/knikkerkikker", name: "Bellenblaas", text: "Help de octopus: schiet bubbels in de rij. Drie dezelfde knappen, voor ze de schelp in rollen!", bg: "from-[#3fb7e0] to-[#0b3d6b]", Art: MarbleArt },
+  { to: "/goudhaak", name: "Goudgraai", text: "Laat de grijper zakken en graai goud en diamanten uit de diepe mijn. Koop dynamiet en een spierdrankje in de winkel!", bg: "from-[#f0b04a] to-[#8a5228]", Art: MinerArt },
+  { to: "/knikkerkikker", name: "Bellenblaas", text: "Blaas zeepbellen in de rij. Drie of meer dezelfde? Plop! Voor ze de schelp in rollen.", bg: "from-[#3fb7e0] to-[#0b3d6b]", Art: MarbleArt },
   { to: "/boogschieter", name: "Robin Hoed", text: "Trek je boog naar achteren en schiet. Tegen de computer of met z'n tweeën.", bg: "from-[#9fdcff] to-[#1f6fb2]", Art: BowArt },
-  { to: "/sleelijn", name: "Sleetje Glijden", text: "Teken een baan met je vinger en kijk hoe het sleetje naar beneden racet.", bg: "from-[#c2c9ff] to-[#3b4a8f]", Art: SledArt },
+  { to: "/sleelijn", name: "Sleeridder", text: "Teken een baan met je vinger en kijk hoe de ridder op zijn slee naar beneden racet.", bg: "from-[#c2c9ff] to-[#3b4a8f]", Art: SledArt },
   { to: "/propgooien", name: "Kantoorkampioen", text: "Gooi het propje in de prullenbak. Pas op voor de wind van de ventilator!", bg: "from-[#f6d9a8] to-[#b07a45]", Art: TossArt },
-  { to: "/koppenvoetbal", name: "Koppie Koppie", text: "Voetbal met grote hoofden: koppen, schoppen en power-ups. Tegen de computer of met z'n tweeën.", bg: "from-[#8fe08a] to-[#2b8a3e]", Art: HeadsArt },
+  { to: "/koppenvoetbal", name: "KopBal", text: "Voetbal met grote hoofden: koppen, schoppen en power-ups. Tegen de computer of met z'n tweeën.", bg: "from-[#8fe08a] to-[#2b8a3e]", Art: HeadsArt },
   { to: "/crossmotor", name: "WitteCross", text: "Rij over schansen, ravijnen en wipwaps. Maak flips voor tijdbonus, maar land niet op je helm!", bg: "from-[#ffd08a] to-[#b5834c]", Art: MotoArt },
-  { to: "/flipperkast", name: "Flippen!", text: "Drie flipperkasten: ruimte, piraten en circus. Raak de bumpers en haal een record!", bg: "from-[#a68bff] to-[#2a1a5e]", Art: PinballArt },
+  { to: "/flipperkast", name: "Flipperkast", text: "Drie flipperkasten: ruimte, piraten en circus. Raak de bumpers en haal een record!", bg: "from-[#a68bff] to-[#2a1a5e]", Art: PinballArt },
   { to: "/mollenoorlog", name: "Mollenoorlog", text: "Mollen met wapens op een eiland. Tegen de computer of samen op één scherm.", bg: "from-[#8fd0ee] to-[#2f80c4]", Art: () => <Mole className="h-full w-full drop-shadow-lg" color="#e63946" /> },
 ];
 

@@ -82,7 +82,7 @@ export function mount(root) {
     state = 'menu'; closeDlg && closeDlg(); closeDlg = null;
     menuEl.hidden = false;
     const opt = (k, v, label) => `<button class="kv-opt ${cfg[k] === v ? 'on' : ''}" data-k="${k}" data-v="${v}">${label}</button>`;
-    menuEl.innerHTML = `<h2>Koppie Koppie</h2>
+    menuEl.innerHTML = `<h2>KopBal</h2>
       <div class="kv-row"><span class="lb">Spelers</span>${opt('two', false, '1 speler (tegen de computer)')}${opt('two', true, '2 spelers (op één scherm)')}</div>
       <div class="kv-row"><span class="lb">Niveau</span>${LEVELS.map((l, i) => opt('lvl', i, l.name)).join('')}</div>
       <div class="kv-row"><span class="lb">Speeltijd</span>${opt('dur', 60, '60 seconden')}${opt('dur', 90, '90 seconden')}</div>
@@ -435,7 +435,7 @@ export function mount(root) {
     // advertising boards
     ctx.fillStyle = '#fff'; ctx.fillRect(-400, 282, FW + 800, 22);
     ctx.font = '900 14px Nunito, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    const ads = ['GOEIE GAMES', 'KOPPIE KOPPIE', 'GOAL!', 'GOEIE GAMES'];
+    const ads = ['GOEIE GAMES', 'KOPBAL', 'GOAL!', 'GOEIE GAMES'];
     for (let i = 0; i < 8; i++) { ctx.fillStyle = ['#e63946', '#1f6fb2', '#2fb24a', '#f4a62a'][i % 4]; ctx.fillText(ads[i % 4], -200 + i * 190, 293); }
   }
 
