@@ -61,6 +61,9 @@ export function mount(root) {
   const stopFit = fitCanvas(cv, (w, h, d) => { W = w; H = h; dpr = d; });
 
   const recOf = (m) => store.get('pm-best-' + m, 0);
+  // before the four modes there was one record per difficulty for the classic hit: keep the best of those
+  // as the Klassiek record (the old values stay stored as they were)
+  { const old = Math.max(0, ...[0, 1, 2].map((d) => +store.get('pm-rec-' + d, 0) || 0)); if (old > recOf('klassiek')) store.set('pm-best-klassiek', old); }
   let mode = null, rec = 0;
   let p, phase, t, swingT, camX, camY, zoom, best, stuckT, raf = 0, last = 0, closeDlg = null, msgTimer = 0;
   let bird, stamina, lastFlap, flapT, steer = 0, seals, sealTop, bounces, topCam = 0, nextMile = 50, anchorY = 0, mines, mineTop, puffs, landed;

@@ -53,6 +53,8 @@ const CSS = `
 .cm-car .sw button{width:28px;height:28px;border-radius:50%;border:3px solid #fff;box-shadow:0 0 0 2px rgba(0,0,0,.2);cursor:pointer}
 .cm-car .sw button.on{box-shadow:0 0 0 3px #14233d}
 .cm-menu h2.gh{display:flex;gap:14px;align-items:center}.cm-menu h2 .coins{font-size:.6em;background:#14233d;border-radius:14px;padding:2px 12px;text-shadow:none}
+.cm-old{font-weight:800;font-size:14px;max-width:640px;background:rgba(255,255,255,.7);border-radius:14px;padding:8px 12px;text-align:center}
+.cm-old b{font-weight:900}
 .cm-help{font-weight:800;font-size:14px;text-align:center;max-width:640px;background:rgba(255,255,255,.7);border-radius:14px;padding:8px 12px}
 `;
 
@@ -195,6 +197,9 @@ export function mount(root) {
   const stopFit = fitCanvas(cv, (w, h, d) => { W = w; H = h; dpr = d; Z = clamp(h / 640, 0.7, 1.4); });
 
   const best = store.get('cm-best2', {});
+  // records from the earlier tracks (before the obstacle course): different courses, so they are shown apart, never thrown away
+  const OLD_TRACKS = ['Oefenbaan', 'Schansen & ravijnen', 'Extreme hindernisbaan', 'Bos & modder', 'Stuntpark'];
+  const oldBest = store.get('cm-best', {});
   // garage: coins, owned vehicles, the chosen one and a colour per vehicle
   const garage = Object.assign({ coins: 0, owned: ['cross'], sel: 'cross', colors: {} }, store.get('cm-garage', {}));
   const saveGarage = () => store.set('cm-garage', garage);
@@ -213,6 +218,7 @@ export function mount(root) {
       const st = b ? b.stars : 0;
       return `<button data-l="${i}" style="background:${L.color}"><span class="n">Level ${i + 1}: ${L.name}</span><span class="d">${L.text}</span><span class="s">${'★'.repeat(st)}<i>${'★'.repeat(3 - st)}</i></span><span class="bt">${b ? 'Beste tijd: ' + b.t.toFixed(3) + ' s' : 'Nog niet gereden'}</span></button>`;
     }).join('')}</div>
+    ${Object.keys(oldBest).length ? `<div class="cm-old"><b>🏆 Records van de oude banen:</b> ${OLD_TRACKS.map((n, i) => (oldBest[i] ? `${n} ${oldBest[i].t.toFixed(3)} s ${'★'.repeat(oldBest[i].stars || 0)}` : '')).filter(Boolean).join(' · ')}</div>` : ''}
     <div class="cm-help">GAS en REM rechtsonder, leunen met ↺ ↻ linksonder. Achterover leunen ↺ tilt je voorwiel op: zo kom je over stammen, banden en treden (eerst voorwiel erop, dan gas). Loslaten en hij zakt weer. In de lucht leunen = salto. Val je? Dan sta je meteen weer bij de laatste vlag. Toetsenbord: ↑ gas, ↓ rem, ← → leunen. Een nette salto geeft 1 seconde aftrek en 🪙 5, elke seconde wheelie 🪙 1, de finish 🪙 20-40.</div>
     <h2 class="gh">Garage <span class="coins">🪙 ${garage.coins}</span></h2>
     <div class="cm-gar">${VEHICLES.map((v) => {
