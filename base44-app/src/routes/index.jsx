@@ -1,7 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { Mole } from "@/components/Brand";
 import {
-  TowerArt, CardsArt, FruitArt, DokuArt, TubesArt, PenguinArt, MinerArt, MarbleArt, BowArt, SledArt, TossArt, WallArt, HeadsArt, MotoArt, PinballArt, BoomerArt, StapelArt, MergeArt, SnakeArt, BeeArt, SwitchArt, BlocksArt, TileArt, MemoryArt, CardsSolArt, DominoArt, LudoArt, DroneArt, GuessArt, ArenaArt, SweetsArt,
+  TowerArt, CardsArt, FruitArt, DokuArt, TubesArt, PenguinArt, MinerArt, MarbleArt, BowArt, SledArt, TossArt, WallArt, HeadsArt, MotoArt, BallArt, PinballArt, BoomerArt, StapelArt, MergeArt, SnakeArt, BeeArt, SwitchArt, BlocksArt, TileArt, MemoryArt, CardsSolArt, DominoArt, LudoArt, DroneArt, GuessArt, ArenaArt, SweetsArt,
 } from "@/components/GameArt";
 import { useState } from "react";
 import { Highscores, PlayerMenu, PlayerPicker, useFavorites, useMostPlayed, usePlayer, useScoreSink } from "@/components/Players";
@@ -41,7 +41,8 @@ const GAMES = [
   { to: "/sleelijn", name: "Sleeridder", text: "Teken een baan met je vinger en kijk hoe de ridder op zijn slee naar beneden racet.", bg: "from-[#c2c9ff] to-[#3b4a8f]", Art: SledArt },
   { to: "/propgooien", name: "Kantoorkampioen", text: "Gooi het propje in de prullenbak. Pas op voor de wind van de ventilator!", bg: "from-[#f6d9a8] to-[#b07a45]", Art: TossArt },
   { to: "/koppenvoetbal", name: "KopBal", text: "Voetbal met grote hoofden: koppen, schoppen en power-ups. Tegen de computer of met z'n tweeën.", bg: "from-[#8fe08a] to-[#2b8a3e]", Art: HeadsArt },
-  { to: "/crossmotor", name: "WitteCross", text: "Rij over schansen, ravijnen en wipwaps. Maak flips voor tijdbonus, maar land niet op je helm!", bg: "from-[#ffd08a] to-[#b5834c]", Art: MotoArt },
+  { to: "/rolbal", name: "RolBal", text: "Stuur een rollende bal door de baan: ontwijk blokken en gaten en pak edelstenen. Kies Neon, Dino-land of Regenboogland!", bg: "from-[#ff8fd0] to-[#3a0ca3]", Art: BallArt },
+  { to: "/crossmotor", name: "WitteCross", text: "Een echte crossbaan: leun achterover om over banden, boomstammen en treden te komen. Maak salto's voor tijdbonus!", bg: "from-[#ffd08a] to-[#b5834c]", Art: MotoArt },
   { to: "/flipperkast", name: "Flipperkast", text: "Drie flipperkasten: ruimte, piraten en circus. Raak de bumpers en haal een record!", bg: "from-[#a68bff] to-[#2a1a5e]", Art: PinballArt },
   { to: "/mollenoorlog", name: "Mollenoorlog", text: "Mollen met wapens op een eiland. Tegen de computer of samen op één scherm.", bg: "from-[#8fd0ee] to-[#2f80c4]", Art: () => <Mole className="h-full w-full drop-shadow-lg" color="#e63946" /> },
 ];

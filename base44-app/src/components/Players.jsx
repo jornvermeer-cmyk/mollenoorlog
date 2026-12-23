@@ -12,6 +12,7 @@ export const HS_GAMES = [
   { id: "fruitstapel", name: "Appels & Peren", emoji: "🍉" },
   { id: "flipperkast", name: "Flipperkast", emoji: "🎯" },
   { id: "crossmotor", name: "WitteCross", emoji: "🏍️" },
+  { id: "rolbal", name: "RolBal", emoji: "🔮" },
   { id: "muurwacht", name: "De Nachtwacht", emoji: "🏰" },
   { id: "propgooien", name: "Kantoorkampioen", emoji: "🗑️" },
   { id: "verdubbel", name: "2 Halen 1 Betalen", emoji: "🔢" },

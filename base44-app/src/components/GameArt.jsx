@@ -541,6 +541,22 @@ export function HeadsArt() {
   );
 }
 
+// RolBal: a glowing ball rolling into a tunnel, with a rainbow track
+export function BallArt() {
+  return (
+    <Svg>
+      <path d="M0 0 H160 V120 H0Z" fill="#2a0b55" />
+      <path d="M20 0 L62 46 H98 L140 0" fill="#6a1fb5" stroke="#ff5ce1" strokeWidth="2" />
+      <path d="M62 46 H98 L150 120 H10Z" fill="#323772" />
+      {["#ff8fa3", "#ffc36b", "#fff07a", "#8ee6a0", "#8ecbff"].map((c, i) => <path key={c} d={`M${66 + i * 6} 46 H${72 + i * 6} L${42 + i * 24} 120 H${18 + i * 24}Z`} fill={c} opacity=".85" />)}
+      <rect x="70" y="52" width="12" height="9" fill="#123a6b" stroke="#4bf2ff" strokeWidth="1.5" />
+      <circle cx="96" cy="94" r="20" fill="#d6129b" stroke={O} strokeWidth="3" />
+      <ellipse cx="89" cy="86" rx="6" ry="4" fill="#fff" opacity=".8" />
+      <path d="M78 96 Q96 104 114 96" stroke="#ff9fe9" strokeWidth="3" fill="none" />
+    </Svg>
+  );
+}
+
 export function MotoArt() {
   return (
     <Svg>
