@@ -1,4 +1,4 @@
-// Sleeridder (route: sleelijn): draw lines with your finger, press play and watch the knight on his sled ride them.
+// Sleeridder (route: sleelijn): draw lines with your finger, press play and watch the knight on his sled ride them (forwards, backwards and head over heels).
 // Extra: ready-made tricks (looping, ramp, bumps) you drag into place, undo/redo (5 steps),
 // and with an account 3 save slots (the route passes a `cloud` helper for that).
 import { clamp, dialog, fitCanvas, injectCss, sfx, store, tone, wakeAudio } from './common.js';
