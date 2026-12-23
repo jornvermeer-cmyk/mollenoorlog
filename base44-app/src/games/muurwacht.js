@@ -77,6 +77,7 @@ export function mount(root, { difficulty = 0 } = {}) {
         <button data-b="rate"></button>
         <button data-b="bomb"></button>
         <button data-b="multi"></button>
+        <button data-b="aim"></button>
         <button data-b="repair"></button>
       </div>
       <button class="mw-pause" aria-label="Pauze">⏸</button>
@@ -93,11 +94,11 @@ export function mount(root, { difficulty = 0 } = {}) {
   // portrait screens zoom in: the visible width V shrinks so the walls stay big
   const stopFit = fitCanvas(cv, (w, h, d) => { W = w; H = h; dpr = d; sc = Math.min(W / 72, H / 48); V = W / sc; WH = H / sc; GY = WH - 7; });
 
-  let aimDeg = 10, firing = false, paused = false, nextT = -1, coins, wave, tier, dmgLv, rateLv, bombLv, multi, walls, enemies, arrows, booms, archers, spawnQ, spawnT, inWave, over, raf = 0, last = 0, closeDlg = null, floaters;
+  let aimDeg = 10, firing = false, paused = false, nextT = -1, coins, wave, tier, dmgLv, rateLv, bombLv, aimLv, multi, walls, enemies, arrows, booms, archers, spawnQ, spawnT, inWave, over, raf = 0, last = 0, closeDlg = null, floaters;
 
   function reset() {
     closeDlg && closeDlg(); closeDlg = null;
-    coins = 30; wave = 0; tier = -1; dmgLv = 0; rateLv = 0; bombLv = 0; multi = 1;
+    coins = 30; wave = 0; tier = -1; dmgLv = 0; rateLv = 0; bombLv = 0; aimLv = 0; multi = 1;
     walls = WALLS.map(() => ({ hp: WALL_HP * mode.wall, max: WALL_HP * mode.wall }));
     enemies = []; arrows = []; booms = []; floaters = []; spawnQ = []; spawnT = 0; inWave = false; over = false; nextT = -1; firing = false;
     buildArchers();
@@ -136,6 +137,8 @@ export function mount(root, { difficulty = 0 } = {}) {
       if (tier < 3) return { title: 'Eerst 3 schutters op elke muur', icon: '➶', lock: true, lv: multi - 1, max: 2, cost: null, ok: false };
       return { title: `${multi + 1} pijlen tegelijk`, icon: '➶', lv: multi - 1, max: 2, cost: multi === 1 ? 500 : 900, ok: true };
     },
+    // aim line: longer with every level; at the top level it shows the whole flight up to where the arrow lands
+    aim: () => ({ title: aimLv < 2 ? 'Langere mikhulp' : 'Mikhulp tot de landing', icon: '🎯', lv: aimLv, max: 3, cost: aimLv < 3 ? [70, 150, 280][aimLv] : null, ok: aimLv < 3 }),
     repair: () => {
       const dmg = walls.reduce((s, w) => s + (w.max - w.hp), 0);
       return { title: dmg < 1 ? 'Muren zijn heel' : 'Muren repareren', icon: '🧱', fix: true, cost: dmg < 1 ? null : 40 + wave * 15, ok: dmg >= 1 };
@@ -147,6 +150,7 @@ export function mount(root, { difficulty = 0 } = {}) {
     rate: () => rateLv++,
     bomb: () => bombLv++,
     multi: () => multi++,
+    aim: () => aimLv++,
     repair: () => walls.forEach((w) => { w.hp = w.max; }),
   };
   el.querySelector('.mw-shop').addEventListener('click', (e) => {
@@ -372,20 +376,27 @@ export function mount(root, { difficulty = 0 } = {}) {
       ctx.strokeStyle = '#8a5a2b'; ctx.lineWidth = 0.35; ctx.beginPath(); ctx.arc(0, 0, 1.8, -1.2, 1.2); ctx.stroke();
       ctx.restore();
     }
-    // aim preview from the highest standing archer
-    {
-      const top = archers.find((a) => walls[a.w].hp > 0);
-      if (top && !over) {
-        const o = launch(top), r = (aimDeg * Math.PI) / 180;
+    // aim preview: a dotted line from the first archer on every standing wall; the 🎯 upgrade makes it longer
+    if (!over) {
+      const base = difficulty === 0 ? 26 : difficulty === 1 ? 14 : 7;
+      const n = aimLv >= 3 ? 1000 : Math.round(base * [1, 1.8, 3][aimLv]);
+      const r = (aimDeg * Math.PI) / 180;
+      WALLS.forEach((_, w) => {
+        const a = archers.find((q) => q.w === w && walls[w].hp > 0);
+        if (!a) return;
+        const o = launch(a);
         let x = o.x, y = o.y, vx = Math.cos(r) * SPEED, vy = -Math.sin(r) * SPEED;
-        const n = difficulty === 0 ? 26 : difficulty === 1 ? 14 : 7;
         ctx.fillStyle = 'rgba(43,34,19,.35)';
         for (let i = 0; i < n; i++) {
           for (let k = 0; k < 3; k++) { const d = 1 / 60; vy += G * d; x += vx * d; y += vy * d; }
-          if (y > GY) break;
+          if (y > GY) {
+            // full aim line: mark the landing spot with a small cross
+            if (aimLv >= 3) { ctx.strokeStyle = 'rgba(200,30,30,.7)'; ctx.lineWidth = 0.35; ctx.beginPath(); ctx.moveTo(x - 0.9, GY - 0.9); ctx.lineTo(x + 0.9, GY + 0.9); ctx.moveTo(x + 0.9, GY - 0.9); ctx.lineTo(x - 0.9, GY + 0.9); ctx.stroke(); }
+            break;
+          }
           ctx.beginPath(); ctx.arc(x, y, 0.35, 0, TAU); ctx.fill();
         }
-      }
+      });
     }
     // enemies
     for (const e of enemies) {
