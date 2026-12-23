@@ -65,7 +65,7 @@ const LEVELS = [
   { name: 'Stuntpark', color: '#7b2cbf', text: 'Grote kickers, tafels en mooie landingen: tijd voor salto\'s!', stars: [21, 30] },
 ];
 
-// ---------- level building ----------
+// ---------- level building (a dirt-bike obstacle course per level) ----------
 function build(n) {
   const pieces = [], bridges = [], seesaws = [], crates = [], checkpoints = [], logs = [], muds = [], decos = [], hints = [];
   let x = 0, y = 400, cur = [[-400, 400], [0, 400]];
