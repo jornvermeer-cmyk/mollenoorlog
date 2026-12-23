@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { ArrowLeft, Volume2, VolumeX } from "lucide-react";
-import { players, store, wakeAudio } from "@/games/common";
+import { parental, players, store, wakeAudio } from "@/games/common";
 import { logPlay, usePlayer, useScoreSink } from "@/components/Players";
 
 const LEVELS = ["Makkelijk", "Normaal", "Moeilijk"];
@@ -26,16 +26,18 @@ export function GameShell({ id, title, color, mount, levels = LEVELS }) {
   const [muted, setMuted] = useState(() => store.get("muted", false));
   // false until a level is picked, so every game opens on the level screen
   const [chosen, setChosen] = useState(!levels);
+  // a game a parent switched off for this player does not start
+  const blocked = !!active && !parental.allowed(id, active.id);
 
   // count one start per visit, for the most played games on the main menu
   const counted = useRef(false);
-  useEffect(() => { if (chosen && active && !counted.current) { counted.current = true; logPlay(id); } }, [chosen, active, id]);
+  useEffect(() => { if (chosen && active && !blocked && !counted.current) { counted.current = true; logPlay(id); } }, [chosen, active, id, blocked]);
 
   useEffect(() => {
-    if (!chosen || !active) return undefined;
+    if (!chosen || !active || blocked) return undefined;
     const api = mount(ref.current, { difficulty: diff });
     return () => api.destroy();
-  }, [mount, diff, chosen, active]);
+  }, [mount, diff, chosen, active, blocked]);
 
   useEffect(() => {
     // keep the page still on iPad: no scrolling or rubber-band bounce while swiping in a game
@@ -72,7 +74,15 @@ export function GameShell({ id, title, color, mount, levels = LEVELS }) {
         ref={ref}
         className="relative min-h-0 flex-1 overflow-hidden bg-[radial-gradient(120%_70%_at_50%_0%,#2b3570_0%,#141a33_65%)] after:pointer-events-none after:absolute after:inset-0 after:z-10 after:shadow-[inset_0_0_0_3px_rgba(255,255,255,.06)]"
       >
-        {!chosen && (
+        {blocked && (
+          <div className="absolute inset-0 z-30 flex flex-col items-center justify-center gap-4 bg-[#141a33] p-6 text-center">
+            <div className="text-[64px] leading-none">🔒</div>
+            <h2 className="text-[26px] font-black">Dit spel staat uit</h2>
+            <p className="max-w-[360px] font-bold text-white/75">Een ouder heeft dit spel uitgezet bij ouderlijk toezicht. Kies een ander spelletje!</p>
+            <Link to="/" className="rounded-2xl bg-[#ffbe0b] px-6 py-3 text-[18px] font-black text-[#1b2140] shadow-[0_4px_0_#b5452a]">Naar alle spellen</Link>
+          </div>
+        )}
+        {!chosen && !blocked && (
           <div
             className="absolute inset-0 z-20 flex flex-col items-center justify-center gap-6 overflow-auto p-6"
             style={{ background: "radial-gradient(120% 70% at 50% 0%, #2b3570 0%, #141a33 65%)" }}

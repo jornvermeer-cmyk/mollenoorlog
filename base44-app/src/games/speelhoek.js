@@ -1,6 +1,6 @@
 // Speelhoek (route: speelhoek): a corner of little games for young children, each one big, bright and without
 // losing: colouring pages (tap a part to fill it), a xylophone with a song to play along with,
-// counting (how many do you see?) and a tilt maze (tilt the tablet so the ball rolls to the exit).
+// counting (how many do you see?) and a maze (drag the ball with a finger to the little house at the exit).
 import { clamp, injectCss, sfx, store, tone, wakeAudio } from './common.js';
 
 const TAU = Math.PI * 2;
@@ -98,6 +98,88 @@ const PAGES = [
    <path d="M170 322 Q200 400 230 322 Q215 350 200 338 Q185 350 170 322Z"/><path d="M160 250 L110 322 H160Z"/><path d="M240 250 L290 322 H240Z"/>
    <path d="M160 322 V170 Q160 95 200 50 Q240 95 240 170 V322Z"/><path d="M168 120 Q180 78 200 50 Q220 78 232 120Z"/><circle cx="200" cy="195" r="26"/>
    <path d="M70 60 l8 18 20 2 -15 13 5 20 -18 -10 -18 10 5 -20 -15 -13 20 -2z"/><path d="M80 260 l6 13 14 1 -11 9 4 14 -13 -8 -13 8 4 -14 -11 -9 14 -1z"/>`,
+  // a dinosaur by a volcano
+  `<rect x="0" y="0" width="400" height="320"/><rect x="0" y="310" width="400" height="90"/>
+   <path d="M250 320 L300 170 H340 L390 320Z"/><path d="M300 170 Q320 140 340 170Z"/>
+   <path d="M60 300 Q20 260 70 250 L130 255 Z"/>
+   <ellipse cx="170" cy="255" rx="80" ry="50"/><path d="M220 235 Q250 150 250 110 Q252 85 275 85 Q300 85 300 105 Q300 120 270 122 Q262 170 245 260Z"/>
+   <circle cx="282" cy="100" r="6"/><rect x="120" y="290" width="28" height="45" rx="10"/><rect x="195" y="290" width="28" height="45" rx="10"/>
+   <path d="M110 215 L120 190 L135 212 L150 185 L165 208 L180 183 L195 207 L210 186 L222 215Z"/>`,
+  // a unicorn
+  `<rect x="0" y="0" width="400" height="400"/><path d="M200 30 L180 120 H220Z"/>
+   <path d="M120 120 L135 60 L165 110Z"/><path d="M280 120 L265 60 L235 110Z"/>
+   <circle cx="110" cy="150" r="30"/><circle cx="95" cy="205" r="30"/><circle cx="100" cy="260" r="30"/>
+   <path d="M120 140 Q120 100 200 100 Q280 100 280 140 L270 260 Q260 330 200 335 Q140 330 130 260Z"/>
+   <ellipse cx="200" cy="290" rx="58" ry="40"/><circle cx="180" cy="290" r="7"/><circle cx="220" cy="290" r="7"/>
+   <circle cx="165" cy="185" r="16"/><circle cx="235" cy="185" r="16"/><circle cx="165" cy="188" r="7"/><circle cx="235" cy="188" r="7"/>
+   <path d="M320 70 l6 14 15 1 -12 10 4 15 -13 -8 -13 8 4 -15 -12 -10 15 -1z"/><path d="M60 60 l5 11 12 1 -9 8 3 12 -11 -7 -11 7 3 -12 -9 -8 12 -1z"/>`,
+  // a butterfly
+  `<rect x="0" y="0" width="400" height="400"/><ellipse cx="135" cy="140" rx="85" ry="75"/><ellipse cx="265" cy="140" rx="85" ry="75"/>
+   <ellipse cx="145" cy="265" rx="65" ry="60"/><ellipse cx="255" cy="265" rx="65" ry="60"/>
+   <circle cx="120" cy="130" r="28"/><circle cx="280" cy="130" r="28"/><circle cx="140" cy="270" r="20"/><circle cx="260" cy="270" r="20"/>
+   <ellipse cx="200" cy="210" rx="16" ry="100"/><circle cx="200" cy="100" r="22"/>
+   <path d="M192 82 Q170 40 150 35 M208 82 Q230 40 250 35" fill="none"/><circle cx="150" cy="35" r="8"/><circle cx="250" cy="35" r="8"/>`,
+  // an elephant
+  `<rect x="0" y="0" width="400" height="320"/><rect x="0" y="310" width="400" height="90"/><circle cx="60" cy="60" r="30"/>
+   <ellipse cx="230" cy="220" rx="120" ry="80"/><rect x="140" y="260" width="40" height="80" rx="10"/><rect x="200" y="270" width="40" height="70" rx="10"/><rect x="290" y="260" width="40" height="80" rx="10"/>
+   <path d="M350 200 Q380 210 375 250" fill="none"/>
+   <path d="M95 140 Q60 140 60 190 Q60 240 110 240 Q130 200 120 150Z"/><circle cx="130" cy="170" r="55"/>
+   <path d="M95 195 Q70 240 80 300 Q90 315 105 300 Q100 250 125 215Z"/><circle cx="118" cy="160" r="7"/><path d="M150 200 Q160 225 140 230" fill="none"/>`,
+  // a sailing boat
+  `<rect x="0" y="0" width="400" height="280"/><path d="M0 270 Q50 255 100 270 T200 270 T300 270 T400 270 V400 H0Z"/>
+   <circle cx="330" cy="70" r="35"/><path d="M60 300 H340 L300 350 H100Z"/><rect x="195" y="70" width="10" height="230"/>
+   <path d="M190 80 L190 280 L80 280Z"/><path d="M210 90 L210 280 L310 280Z"/><path d="M205 70 L250 85 L205 100Z"/>
+   <circle cx="150" cy="325" r="10"/><circle cx="200" cy="325" r="10"/><circle cx="250" cy="325" r="10"/>
+   <path d="M60 80 q15 -15 30 0 q15 -15 30 0" fill="none"/>`,
+  // a little train
+  `<rect x="0" y="0" width="400" height="300"/><rect x="0" y="295" width="400" height="105"/>
+   <circle cx="95" cy="60" r="22"/><circle cx="130" cy="40" r="28"/><circle cx="175" cy="30" r="20"/>
+   <rect x="80" y="90" width="30" height="60"/><rect x="40" y="150" width="160" height="110" rx="10"/><rect x="200" y="110" width="90" height="150" rx="10"/>
+   <rect x="215" y="130" width="60" height="50" rx="6"/><path d="M190 110 H300 V95 H190Z"/>
+   <rect x="300" y="190" width="80" height="70" rx="8"/><circle cx="80" cy="270" r="26"/><circle cx="160" cy="270" r="26"/><circle cx="245" cy="270" r="26"/><circle cx="340" cy="270" r="20"/>
+   <rect x="0" y="300" width="400" height="10"/>`,
+  // an ice cream
+  `<rect x="0" y="0" width="400" height="400"/><path d="M130 200 L200 380 L270 200Z"/>
+   <circle cx="200" cy="175" r="65"/><circle cx="155" cy="125" r="55"/><circle cx="245" cy="125" r="55"/><circle cx="200" cy="75" r="50"/>
+   <circle cx="210" cy="22" r="16"/><path d="M215 8 Q230 -10 245 0" fill="none"/>
+   <rect x="160" y="230" width="80" height="10" rx="4"/><rect x="170" y="270" width="60" height="10" rx="4"/>
+   <circle cx="60" cy="300" r="14"/><circle cx="340" cy="290" r="14"/><circle cx="330" cy="80" r="10"/>`,
+  // a castle
+  `<rect x="0" y="0" width="400" height="330"/><rect x="0" y="320" width="400" height="80"/>
+   <rect x="100" y="170" width="200" height="160"/><rect x="40" y="130" width="70" height="200"/><rect x="290" y="130" width="70" height="200"/>
+   <path d="M30 130 L75 60 L120 130Z"/><path d="M280 130 L325 60 L370 130Z"/><path d="M75 60 V30 L100 40 L75 50"/><path d="M325 60 V30 L350 40 L325 50"/>
+   <path d="M170 330 V270 Q200 235 230 270 V330Z"/><rect x="60" y="180" width="30" height="40" rx="12"/><rect x="310" y="180" width="30" height="40" rx="12"/>
+   <rect x="130" y="200" width="30" height="35" rx="10"/><rect x="240" y="200" width="30" height="35" rx="10"/>
+   <path d="M100 170 V150 H125 V170 M150 170 V150 H175 V170 M200 170 V150 H225 V170 M250 170 V150 H275 V170" fill="none"/>`,
+  // an owl on a branch at night
+  `<rect x="0" y="0" width="400" height="400"/><circle cx="330" cy="70" r="40"/>
+   <path d="M20 330 Q200 300 380 330 V350 Q200 320 20 350Z"/>
+   <ellipse cx="200" cy="220" rx="100" ry="115"/><ellipse cx="200" cy="250" rx="60" ry="75"/>
+   <path d="M110 140 L120 90 L160 120Z"/><path d="M290 140 L280 90 L240 120Z"/>
+   <circle cx="160" cy="170" r="36"/><circle cx="240" cy="170" r="36"/><circle cx="160" cy="172" r="15"/><circle cx="240" cy="172" r="15"/>
+   <path d="M190 200 L210 200 L200 222Z"/><path d="M165 330 l-10 18 M180 332 l0 18 M220 332 l0 18 M235 330 l10 18" fill="none"/>
+   <path d="M60 60 l5 11 12 1 -9 8 3 12 -11 -7 -11 7 3 -12 -9 -8 12 -1z"/><path d="M90 150 l4 9 10 1 -8 6 3 10 -9 -6 -9 6 3 -10 -8 -6 10 -1z"/>`,
+  // a turtle
+  `<rect x="0" y="0" width="400" height="300"/><rect x="0" y="290" width="400" height="110"/><circle cx="70" cy="70" r="32"/>
+   <ellipse cx="95" cy="290" rx="22" ry="30"/><ellipse cx="300" cy="290" rx="22" ry="30"/><path d="M330 250 L370 262 L330 270Z"/>
+   <circle cx="70" cy="220" r="40"/><circle cx="58" cy="210" r="7"/>
+   <path d="M90 260 Q90 120 200 120 Q310 120 320 260Z"/><rect x="85" y="250" width="240" height="22" rx="10"/>
+   <circle cx="200" cy="185" r="32"/><circle cx="135" cy="215" r="24"/><circle cx="265" cy="215" r="24"/><circle cx="165" cy="145" r="18"/><circle cx="235" cy="145" r="18"/>`,
+  // a birthday cake
+  `<rect x="0" y="0" width="400" height="400"/><ellipse cx="200" cy="350" rx="170" ry="28"/>
+   <rect x="60" y="240" width="280" height="100" rx="10"/><rect x="95" y="160" width="210" height="80" rx="10"/>
+   <path d="M60 255 Q95 285 130 255 Q165 285 200 255 Q235 285 270 255 Q305 285 340 255 V245 H60Z"/>
+   <path d="M95 175 Q130 200 165 175 Q200 200 235 175 Q270 200 305 175 V165 H95Z"/>
+   <rect x="130" y="100" width="16" height="60" rx="5"/><rect x="192" y="90" width="16" height="70" rx="5"/><rect x="254" y="100" width="16" height="60" rx="5"/>
+   <path d="M138 95 Q128 80 138 65 Q148 80 138 95Z"/><path d="M200 85 Q190 70 200 55 Q210 70 200 85Z"/><path d="M262 95 Q252 80 262 65 Q272 80 262 95Z"/>
+   <circle cx="110" cy="300" r="10"/><circle cx="170" cy="310" r="10"/><circle cx="230" cy="300" r="10"/><circle cx="290" cy="310" r="10"/>`,
+  // a rainbow with clouds
+  `<rect x="0" y="0" width="400" height="400"/><rect x="0" y="330" width="400" height="70"/>
+   <path d="M40 300 A160 160 0 0 1 360 300 H335 A135 135 0 0 0 65 300Z"/><path d="M65 300 A135 135 0 0 1 335 300 H310 A110 110 0 0 0 90 300Z"/>
+   <path d="M90 300 A110 110 0 0 1 310 300 H285 A85 85 0 0 0 115 300Z"/><path d="M115 300 A85 85 0 0 1 285 300 H260 A60 60 0 0 0 140 300Z"/>
+   <path d="M15 310 a30 30 0 0 1 40 -35 a35 35 0 0 1 60 10 a25 25 0 0 1 10 45 h-100 a20 20 0 0 1 -10 -20z"/>
+   <path d="M275 310 a30 30 0 0 1 40 -35 a35 35 0 0 1 60 10 a25 25 0 0 1 10 45 h-100 a20 20 0 0 1 -10 -20z"/>
+   <circle cx="330" cy="60" r="32"/><path d="M60 50 l5 11 12 1 -9 8 3 12 -11 -7 -11 7 3 -12 -9 -8 12 -1z"/>`,
 ];
 const PALETTE = ['#e63946', '#ff8c1a', '#ffd400', '#7bd23f', '#2a9d4b', '#4cc9f0', '#3a86ff', '#7b2cbf', '#ff8fd0', '#8a5a2b', '#1b1b1b', '#ffffff'];
 
@@ -281,13 +363,13 @@ export function mount(root) {
     round();
   }
 
-  // ---------- tilt maze ----------
+  // ---------- maze: drag the ball with your finger ----------
   function maze() {
-    const a = screen('Doolhof', '<button class="sh-btn rc" aria-label="Recht houden">↺ Recht</button>'), body = a.querySelector('.sh-body');
-    body.innerHTML = `<div class="sh-maze"><canvas></canvas><div class="sh-tilt"><div style="font-size:70px">📱↔️</div>Kantel je iPad en laat de bal naar het huisje rollen!<br><small>Geen kantelen? Dan kun je ook met je vinger slepen.</small><button class="sh-btn go">Start!</button></div></div>`;
+    const a = screen('Doolhof'), body = a.querySelector('.sh-body');
+    body.innerHTML = `<div class="sh-maze"><canvas></canvas><div class="sh-tilt"><div style="font-size:70px">👆🟢</div>Sleep de bal met je vinger naar het huisje!<br><small>Pas op: hij botst tegen de muren.</small><button class="sh-btn go">Start!</button></div></div>`;
     const cv = body.querySelector('canvas'), ctx = cv.getContext('2d'), tiltEl = body.querySelector('.sh-tilt');
     let W = 300, H = 300, dpr = 1, lvl = 0, M, cell = 40, ox = 0, oy = 0, ball, segs = [], raf = 0, last = 0, won = false;
-    let tilt = null, base = null, finger = null, keys = { x: 0, y: 0 };
+    let finger = null, keys = { x: 0, y: 0 };
     const SIZES = [[3, 4], [4, 5], [4, 6], [5, 7], [6, 8], [7, 9], [8, 10]];
     const fit = () => { const r = cv.getBoundingClientRect(); dpr = Math.min(2, devicePixelRatio || 1); W = r.width; H = r.height; cv.width = W * dpr; cv.height = H * dpr; layout(); };
     function build() {
@@ -320,23 +402,9 @@ export function mount(root) {
       }
       if (ball) { ball.x = clamp(ball.x, ox, ox + cell * M.c); ball.y = clamp(ball.y, oy, oy + cell * M.r); }
     }
-    // the tablet's tilt, turned to match how the screen is held
-    const onTilt = (e) => {
-      if (e.beta == null) return;
-      const ang = (window.screen.orientation && window.screen.orientation.angle) ?? window.orientation ?? 0;
-      let gx = e.gamma, gy = e.beta;
-      if (ang === 90) [gx, gy] = [e.beta, -e.gamma]; else if (ang === -90 || ang === 270) [gx, gy] = [-e.beta, e.gamma]; else if (ang === 180) [gx, gy] = [-e.gamma, -e.beta];
-      tilt = { x: gx, y: gy }; if (!base) base = { ...tilt };
-    };
-    async function go() {
-      wakeAudio();
-      try { if (window.DeviceOrientationEvent && typeof DeviceOrientationEvent.requestPermission === 'function') await DeviceOrientationEvent.requestPermission(); } catch { /* finger then */ }
-      window.addEventListener('deviceorientation', onTilt);
-      tiltEl.hidden = true; base = null; sfx.pop();
-    }
-    body.querySelector('.go').addEventListener('click', go);
-    a.querySelector('.rc').addEventListener('click', () => { base = tilt ? { ...tilt } : null; sfx.tap(); });
-    cv.addEventListener('pointerdown', (e) => { const r = cv.getBoundingClientRect(); finger = { x: e.clientX - r.left, y: e.clientY - r.top }; try { cv.setPointerCapture(e.pointerId); } catch { /* ignore */ } });
+    function go() { wakeAudio(); tiltEl.hidden = true; sfx.pop(); }
+    tiltEl.addEventListener('pointerdown', (e) => { e.preventDefault(); go(); });
+    cv.addEventListener('pointerdown', (e) => { if (!tiltEl.hidden) go(); const r = cv.getBoundingClientRect(); finger = { x: e.clientX - r.left, y: e.clientY - r.top }; try { cv.setPointerCapture(e.pointerId); } catch { /* ignore */ } });
     cv.addEventListener('pointermove', (e) => { if (!finger) return; const r = cv.getBoundingClientRect(); finger = { x: e.clientX - r.left, y: e.clientY - r.top }; });
     const up = () => { finger = null; };
     cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
@@ -353,7 +421,6 @@ export function mount(root) {
       let ax = 0, ay = 0;
       if (finger) { const dx = finger.x - ball.x, dy = finger.y - ball.y, d = Math.hypot(dx, dy) || 1; const k = Math.min(1, d / (cell * 1.2)); ax = (dx / d) * k; ay = (dy / d) * k; }
       else if (keys.x || keys.y) { ax = keys.x; ay = keys.y; }
-      else if (tilt && base) { ax = clamp((tilt.x - base.x) / 18, -1, 1); ay = clamp((tilt.y - base.y) / 18, -1, 1); }
       const sub = 6, h = dt / sub;
       for (let s = 0; s < sub; s++) {
         ball.vx += ax * A * h; ball.vy += ay * A * h;
@@ -408,7 +475,7 @@ export function mount(root) {
     const ro = new ResizeObserver(fit); ro.observe(cv);
     fit(); build();
     raf = requestAnimationFrame(frame);
-    cleanup = () => { cancelAnimationFrame(raf); ro.disconnect(); window.removeEventListener('deviceorientation', onTilt); window.removeEventListener('keydown', onKey); window.removeEventListener('keyup', onKey); };
+    cleanup = () => { cancelAnimationFrame(raf); ro.disconnect(); window.removeEventListener('keydown', onKey); window.removeEventListener('keyup', onKey); };
   }
 
   home();

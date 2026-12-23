@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { base44 } from "@/api/base44Client";
-import { AVATARS, cleanName, players, setScoreSink } from "@/games/common";
+import { AVATARS, cleanName, parental, players, setScoreSink } from "@/games/common";
+import { SumGate } from "@/components/Parental";
 
 // Games that keep a score, in the order of the highscores screen.
 export const HS_GAMES = [
@@ -98,6 +99,10 @@ export function PlayerPicker({ list, onClose }) {
   const [manage, setManage] = useState(false);
   const [sure, setSure] = useState(null);
   const pick = (p) => { players.choose(p.id); onClose?.(); };
+  // while ouderlijk toezicht is on, adding or managing players asks for the sum first
+  const [gate, setGate] = useState(null);
+  const guarded = (fn) => () => (parental.on() ? setGate(() => fn) : fn());
+  if (gate) return <SumGate text="Spelers aanmaken of beheren mag alleen met een ouder: los deze som op." onPass={() => { const fn = gate; setGate(null); fn(); }} onClose={() => setGate(null)} />;
 
   if (edit) return <PlayerForm player={edit === "new" ? null : edit} list={list} onDone={(p) => { setEdit(null); if (p && edit === "new") pick(p); else window.dispatchEvent(new Event("gg-player")); }} />;
 
@@ -119,14 +124,14 @@ export function PlayerPicker({ list, onClose }) {
           </div>
         ))}
         {list.length < players.max && !manage && (
-          <button onClick={() => setEdit("new")} className={`${btn} flex flex-col items-center justify-center gap-1 border-2 border-dashed border-white/40 px-2 py-4 text-white/90 hover:bg-white/10`}>
+          <button onClick={guarded(() => setEdit("new"))} className={`${btn} flex flex-col items-center justify-center gap-1 border-2 border-dashed border-white/40 px-2 py-4 text-white/90 hover:bg-white/10`}>
             <span className="text-[44px] leading-none">＋</span>
             <span className="text-[16px]">Nieuwe speler</span>
           </button>
         )}
       </div>
       <div className="mt-6 flex flex-wrap justify-center gap-3">
-        {list.length > 0 && <button onClick={() => setManage(!manage)} className={`${btn} bg-white/15 px-5 py-3`}>{manage ? "Klaar" : "Spelers beheren"}</button>}
+        {list.length > 0 && <button onClick={manage ? () => setManage(false) : guarded(() => setManage(true))} className={`${btn} bg-white/15 px-5 py-3`}>{manage ? "Klaar" : "Spelers beheren"}</button>}
         {onClose && players.active() && <button onClick={onClose} className={`${btn} bg-white/15 px-5 py-3`}>Terug</button>}
       </div>
       {list.length >= players.max && !manage && <p className="mt-3 text-center text-sm font-bold text-white/60">Er kunnen maximaal {players.max} spelers op dit apparaat.</p>}
@@ -194,7 +199,7 @@ function Confirm({ text, onYes, onNo }) {
 }
 
 // Top-right button with the player's animal and name, and a small menu.
-export function PlayerMenu({ active, onSwitch, onScores }) {
+export function PlayerMenu({ active, onSwitch, onScores, onParental }) {
   const [open, setOpen] = useState(false);
   useEffect(() => {
     if (!open) return undefined;
@@ -214,6 +219,7 @@ export function PlayerMenu({ active, onSwitch, onScores }) {
         <div role="menu" className="absolute right-0 top-[calc(100%+8px)] z-40 w-[220px] overflow-hidden rounded-2xl bg-white py-1 text-[#1b2140] shadow-2xl">
           <button role="menuitem" onClick={() => { setOpen(false); onScores(); }} className="flex w-full items-center gap-3 px-4 py-3 text-left font-black hover:bg-[#eef1fb]">🏆 Highscores</button>
           <button role="menuitem" onClick={() => { setOpen(false); onSwitch(); }} className="flex w-full items-center gap-3 px-4 py-3 text-left font-black hover:bg-[#eef1fb]">🔁 Andere speler</button>
+          {onParental && <button role="menuitem" onClick={() => { setOpen(false); onParental(); }} className="flex w-full items-center gap-3 px-4 py-3 text-left font-black hover:bg-[#eef1fb]">🔒 Ouderlijk toezicht</button>}
         </div>
       )}
     </div>

@@ -32,8 +32,19 @@ export const players = {
   remove(id) {
     players.save(players.list().filter((p) => p.id !== id));
     try { const gone = []; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k.startsWith('sd:' + id + ':')) gone.push(k); } gone.forEach((k) => localStorage.removeItem(k)); } catch { /* ignore */ }
+    try { const o = JSON.parse(localStorage.getItem('gg-ouder')) || {}; delete o[id]; localStorage.setItem('gg-ouder', JSON.stringify(o)); } catch { /* ignore */ }
     if (ss.get(AKEY) === id) players.choose(null);
   },
+};
+// ---- ouderlijk toezicht: per player, the games a parent switched off (kept on this device) ----
+// Stored as the switched-off games, so a game added to the app later is allowed until a parent turns it off.
+const OKEY = 'gg-ouder';
+export const parental = {
+  all() { try { return JSON.parse(localStorage.getItem(OKEY)) || {}; } catch { return {}; } },
+  blocked(playerId) { return (playerId && parental.all()[playerId]) || []; },
+  allowed(game, playerId) { return !parental.blocked(playerId).includes(game); },
+  set(playerId, off) { const a = parental.all(); a[playerId] = off; try { localStorage.setItem(OKEY, JSON.stringify(a)); } catch { /* ignore */ } window.dispatchEvent(new Event('gg-player')); },
+  on() { return Object.values(parental.all()).some((v) => v && v.length); },
 };
 // names are shown to everyone in the highscores: short, plain letters, no links
 const BAD = ['kut', 'lul', 'fuck', 'shit', 'sex', 'kanker', 'tering', 'tyfus', 'hoer', 'neuk', 'pik', 'bitch', 'nazi', 'hitler'];
