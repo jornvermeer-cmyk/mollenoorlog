@@ -1,4 +1,4 @@
-// Kantoorkampioen (route: propgooien): swipe a paper ball into the bin in an office. A desk fan blows it sideways.
+// Kantoorkampioen (route: propgooien): swipe a paper ball into the bin in an open-plan office. A desk fan blows it sideways.
 import { clamp, fitCanvas, injectCss, sfx, store, tone, wakeAudio, reportScore, DIFFS } from './common.js';
 
 const MODES = [
