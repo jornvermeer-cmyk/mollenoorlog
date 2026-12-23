@@ -6,9 +6,9 @@ import { parental, players } from "@/games/common";
 
 const btn = "rounded-2xl font-black transition active:scale-95 disabled:opacity-40";
 
-// A new times sum each time, with one factor of 6 or more so it is not instantly known by small children.
+// A new times sum each time (up to 9 × 9), with one factor of 6 or more so small children do not just know it.
 function newSum() {
-  const a = 6 + Math.floor(Math.random() * 7), b = 3 + Math.floor(Math.random() * 7);
+  const a = 6 + Math.floor(Math.random() * 4), b = 3 + Math.floor(Math.random() * 7);
   return Math.random() < 0.5 ? [a, b] : [b, a];
 }
 
