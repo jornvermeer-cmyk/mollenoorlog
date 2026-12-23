@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { GameShell } from "@/components/GameShell";
 import { mount } from "@/games/speelhoek";
-// Little games for young children (colouring, music, counting, tilt maze), chosen in the game's own menu.
+// Little games for young children (colouring, music, counting, tilt maze), chosen in the game's own menu, so no level picker.
 
 export const Route = createFileRoute("/speelhoek")({
   ssr: false,
