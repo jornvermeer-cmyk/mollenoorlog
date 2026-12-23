@@ -56,6 +56,9 @@ export function mount(root, { difficulty = 0 } = {}) {
   }
   // colour of a ring at angle (world angle, 0 = right, counter-clockwise because y goes up)
   const ringCol = (o, ang) => { const k = (((ang - o.a) % TAU) + TAU) % TAU; return Math.floor(k / (TAU / 4)); };
+  // the outer ring of a double ring is the mirror image of the inner one: it turns the other way, but straight
+  // above and below the middle (where the ball passes) both rings always show the same colour, so it can be passed
+  const outerCol = (o, ang) => ringCol(o, Math.PI - ang);
   function hits(o) {
     const by = ball.y;
     if (o.kind === 'ring' || o.kind === 'ring2') {
@@ -64,7 +67,7 @@ export function mount(root, { difficulty = 0 } = {}) {
         const d = Math.abs(by - o.y);
         if (d > R - w / 2 - BR && d < R + w / 2 + BR) {
           const base = by > o.y ? Math.PI / 2 : -Math.PI / 2, da = BR / R;
-          for (const off of [-da, 0, da]) { const a = sgn > 0 ? o.a : -o.a; if (ringCol({ a }, base + off) !== ball.c) return true; }
+          for (const off of [-da, 0, da]) { if ((sgn > 0 ? ringCol(o, base + off) : outerCol(o, base + off)) !== ball.c) return true; }
         }
       }
     } else if (o.kind === 'bar') {
@@ -117,8 +120,9 @@ export function mount(root, { difficulty = 0 } = {}) {
       if (o.kind === 'ring' || o.kind === 'ring2') {
         const rings = o.kind === 'ring' ? [[95, 16, 1]] : [[95, 15, 1], [125, 15, -1]];
         for (const [R, w, sgn] of rings) for (let i = 0; i < 4; i++) {
-          const a0 = (sgn > 0 ? o.a : -o.a) + (i * TAU) / 4;
-          ctx.strokeStyle = COLS[i]; ctx.lineWidth = w * S; ctx.beginPath(); ctx.arc(sx(0), sy(o.y), R * S, -a0 - TAU / 4 + 0.02, -a0 - 0.02); ctx.stroke();
+          // world angles of colour i: inner [a0, a0 + 90°]; outer (mirrored) [180° - a0 - 90°, 180° - a0]; the canvas angle is minus the world angle
+          const a0 = o.a + (i * TAU) / 4, lo = sgn > 0 ? a0 : Math.PI - a0 - TAU / 4;
+          ctx.strokeStyle = COLS[i]; ctx.lineWidth = w * S; ctx.beginPath(); ctx.arc(sx(0), sy(o.y), R * S, -lo - TAU / 4 + 0.02, -lo - 0.02); ctx.stroke();
         }
       } else if (o.kind === 'bar') {
         const shift = ((o.a / TAU) * 400) % 400;
