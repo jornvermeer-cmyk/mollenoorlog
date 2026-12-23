@@ -1,0 +1,16 @@
+{
+  // One record each time someone starts a game. The main menu counts them per game to show the most played games.
+  "name": "GamePlay",
+  "type": "object",
+  "properties": {
+    "game": { "type": "string", "description": "Game id (route name), e.g. snoepfeest" },
+    "pid": { "type": "string", "description": "Random id of the player profile on its device" }
+  },
+  "required": ["game"],
+  "rls": {
+    "read": {},
+    "create": {},
+    "update": { "user_condition": { "role": "admin" } },
+    "delete": { "user_condition": { "role": "admin" } }
+  }
+}

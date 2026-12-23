@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { ArrowLeft, Volume2, VolumeX } from "lucide-react";
 import { players, store, wakeAudio } from "@/games/common";
-import { usePlayer, useScoreSink } from "@/components/Players";
+import { logPlay, usePlayer, useScoreSink } from "@/components/Players";
 
 const LEVELS = ["Makkelijk", "Normaal", "Moeilijk"];
 const LEVEL_STYLE = [
@@ -26,6 +26,10 @@ export function GameShell({ id, title, color, mount, levels = LEVELS }) {
   const [muted, setMuted] = useState(() => store.get("muted", false));
   // false until a level is picked, so every game opens on the level screen
   const [chosen, setChosen] = useState(!levels);
+
+  // count one start per visit, for the most played games on the main menu
+  const counted = useRef(false);
+  useEffect(() => { if (chosen && active && !counted.current) { counted.current = true; logPlay(id); } }, [chosen, active, id]);
 
   useEffect(() => {
     if (!chosen || !active) return undefined;

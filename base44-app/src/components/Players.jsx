@@ -37,6 +37,46 @@ export function useScoreSink() {
   }, []);
 }
 
+// Count a game start for the "Meest gespeeld" row. Opening the same game again within 10 minutes counts once.
+export function logPlay(game) {
+  try {
+    const k = "gg-played:" + game, now = Date.now(), last = Number(sessionStorage.getItem(k) || 0);
+    if (now - last < 10 * 60 * 1000) return;
+    sessionStorage.setItem(k, String(now));
+  } catch { /* private mode: just count it */ }
+  const p = players.active();
+  base44.entities.GamePlay.create({ game, pid: p?.pid || "" }).catch(() => {});
+}
+
+// The five games played most, by everyone. Until there are enough starts, highscores fill the list.
+export function useMostPlayed(n = 5) {
+  const [ids, setIds] = useState([]);
+  useEffect(() => {
+    let live = true;
+    const rank = (r) => (r?.rows || []).filter((x) => x.game).map((x) => x.game);
+    Promise.all([
+      base44.entities.GamePlay.aggregate({ groupBy: "game", sort: "-count", limit: 50 }).then(rank).catch(() => []),
+      base44.entities.Highscore.aggregate({ groupBy: "game", sort: "-count", limit: 50 }).then(rank).catch(() => []),
+    ]).then(([plays, scores]) => { if (live) setIds([...new Set([...plays, ...scores])].slice(0, n * 3)); });
+    return () => { live = false; };
+  }, [n]);
+  return ids;
+}
+
+// Favourite games, per player profile on this device.
+export function useFavorites(pid) {
+  const key = "gg-fav:" + (pid || "");
+  const read = () => { try { return JSON.parse(localStorage.getItem(key)) || []; } catch { return []; } };
+  const [favs, setFavs] = useState([]); // read after mount: it lives in the browser only
+  useEffect(() => { setFavs(read()); }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
+  const toggle = (id) => setFavs((f) => {
+    const next = f.includes(id) ? f.filter((x) => x !== id) : [...f, id];
+    try { localStorage.setItem(key, JSON.stringify(next)); } catch { /* ignore */ }
+    return next;
+  });
+  return [favs, toggle];
+}
+
 // The player who is playing now (read after mount: it lives in the browser only).
 export function usePlayer() {
   const [state, setState] = useState({ ready: false, active: null, list: [] });

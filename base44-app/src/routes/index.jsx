@@ -4,7 +4,7 @@ import {
   TowerArt, CardsArt, FruitArt, DokuArt, TubesArt, PenguinArt, MinerArt, MarbleArt, BowArt, SledArt, TossArt, WallArt, HeadsArt, MotoArt, PinballArt, BoomerArt, StapelArt, MergeArt, SnakeArt, BeeArt, SwitchArt, BlocksArt, TileArt, MemoryArt, CardsSolArt, DominoArt, LudoArt, DroneArt, GuessArt, ArenaArt, SweetsArt,
 } from "@/components/GameArt";
 import { useState } from "react";
-import { Highscores, PlayerMenu, PlayerPicker, usePlayer, useScoreSink } from "@/components/Players";
+import { Highscores, PlayerMenu, PlayerPicker, useFavorites, useMostPlayed, usePlayer, useScoreSink } from "@/components/Players";
 
 export const Route = createFileRoute("/")({
   head: () => ({ meta: [{ title: "Goeie Games" }, { name: "description", content: "WitteCross, SlangenPit, Pek-NonBinair, TedRizz, Mollenoorlog en nog veel meer spelletjes. Kies je speler en jaag op de highscores!" }, { property: "og:title", content: "Goeie Games" }, { property: "og:description", content: "WitteCross, SlangenPit, Pek-NonBinair, TedRizz, Mollenoorlog en nog veel meer spelletjes. Kies je speler en jaag op de highscores!" }, { property: "og:site_name", content: "Goeie Games" }] }),
@@ -51,6 +51,13 @@ function Hub() {
   const { ready, active, list } = usePlayer();
   const [switching, setSwitching] = useState(false);
   const [scores, setScores] = useState(false);
+  const [favs, toggleFav] = useFavorites(active?.pid);
+  const most = useMostPlayed(5);
+  const id = (g) => g.to.slice(1);
+  const favList = favs.map((f) => GAMES.find((g) => id(g) === f)).filter(Boolean);
+  const topList = most.map((m) => GAMES.find((g) => id(g) === m)).filter((g) => g && !favs.includes(id(g))).slice(0, 5);
+  const shown = new Set([...favList, ...topList]);
+  const rest = GAMES.filter((g) => !shown.has(g));
   return (
     <div className="min-h-[100dvh] bg-[radial-gradient(120%_60%_at_50%_0%,#2b3570_0%,#141a33_60%)] font-[Nunito,system-ui,sans-serif] text-white">
       {ready && (!active || switching) && <PlayerPicker list={list} onClose={active ? () => setSwitching(false) : null} />}
@@ -65,26 +72,52 @@ function Hub() {
           <h1 className="font-['Bungee',sans-serif] text-[clamp(40px,9vw,72px)] leading-none text-[#ffbe0b] [text-shadow:0_4px_0_#b5452a,0_8px_18px_rgba(0,0,0,.35)]">Speeldoos</h1>
           <p className="mt-2 text-lg font-bold text-white/80">{active ? `Hoi ${active.name}! Kies een spelletje` : "Kies een spelletje"}</p>
         </header>
-        {/* two game cards side by side on phones */}
-        <main className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 lg:grid-cols-4">
-          {GAMES.map(({ to, name, text, bg, Art, online }) => (
-            <Link
-              key={to}
-              to={to}
-              className={`group flex flex-col overflow-hidden rounded-[22px] sm:rounded-[28px] bg-gradient-to-b ${bg} shadow-[0_10px_0_rgba(0,0,0,.25)] transition active:translate-y-[4px] active:shadow-[0_6px_0_rgba(0,0,0,.25)] focus-visible:outline focus-visible:outline-[4px] focus-visible:outline-[#ffbe0b]`}
-            >
-              <div className="flex h-[92px] items-center justify-center p-2 sm:h-[130px] sm:p-3 transition group-hover:scale-[1.04]"><Art /></div>
-              <div className="flex-1 bg-black/15 px-3 pb-3 pt-2 sm:px-4 sm:pb-4">
-                <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                  <h2 className="font-['Nunito',sans-serif] font-black text-[clamp(13px,3.9vw,23px)] leading-tight [overflow-wrap:anywhere] [text-shadow:0_2px_0_rgba(0,0,0,.2)]">{name}</h2>
-                  {online && <span className="rounded-full bg-white/25 px-2 py-0.5 text-xs font-black">ook online</span>}
-                </div>
-                <p className="mt-1 line-clamp-3 text-[12px] font-bold leading-snug text-white/90 sm:text-[14px]">{text}</p>
-              </div>
-            </Link>
-          ))}
+        <main>
+        {favList.length > 0 && <Section title="❤️ Jouw favorieten" games={favList} favs={favs} onFav={toggleFav} />}
+        {topList.length > 0 && <Section title="🔥 Meest gespeeld" games={topList} favs={favs} onFav={toggleFav} />}
+        <Section title={favList.length || topList.length ? "🎮 Alle spellen" : null} games={rest} favs={favs} onFav={toggleFav} />
         </main>
       </div>
+    </div>
+  );
+}
+
+function Section({ title, games, favs, onFav }) {
+  return (
+    <section className="mb-7">
+      {title && <h2 className="mb-3 font-['Bungee',sans-serif] text-[clamp(20px,4.5vw,28px)] leading-none text-white [text-shadow:0_3px_0_rgba(0,0,0,.3)]">{title}</h2>}
+      {/* two game cards side by side on phones */}
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 lg:grid-cols-4">
+        {games.map((g) => <GameCard key={g.to} game={g} fav={favs.includes(g.to.slice(1))} onFav={() => onFav(g.to.slice(1))} />)}
+      </div>
+    </section>
+  );
+}
+
+function GameCard({ game: { to, name, text, bg, Art, online }, fav, onFav }) {
+  return (
+    <div className="relative">
+      <Link
+        to={to}
+        className={`group flex h-full flex-col overflow-hidden rounded-[22px] sm:rounded-[28px] bg-gradient-to-b ${bg} shadow-[0_10px_0_rgba(0,0,0,.25)] transition active:translate-y-[4px] active:shadow-[0_6px_0_rgba(0,0,0,.25)] focus-visible:outline focus-visible:outline-[4px] focus-visible:outline-[#ffbe0b]`}
+      >
+        <div className="flex h-[92px] items-center justify-center p-2 sm:h-[130px] sm:p-3 transition group-hover:scale-[1.04]"><Art /></div>
+        <div className="flex-1 bg-black/15 px-3 pb-3 pt-2 sm:px-4 sm:pb-4">
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+            <h3 className="font-['Nunito',sans-serif] font-black text-[clamp(13px,3.9vw,23px)] leading-tight [overflow-wrap:anywhere] [text-shadow:0_2px_0_rgba(0,0,0,.2)]">{name}</h3>
+            {online && <span className="rounded-full bg-white/25 px-2 py-0.5 text-xs font-black">ook online</span>}
+          </div>
+          <p className="mt-1 line-clamp-3 text-[12px] font-bold leading-snug text-white/90 sm:text-[14px]">{text}</p>
+        </div>
+      </Link>
+      <button
+        onClick={onFav}
+        aria-label={fav ? `${name} geen favoriet meer` : `${name} als favoriet`}
+        aria-pressed={fav}
+        className={`absolute right-1.5 top-1.5 z-10 inline-flex h-11 w-11 items-center justify-center rounded-full text-[22px] leading-none transition active:scale-90 sm:right-2.5 sm:top-2.5 ${fav ? "bg-white/90 shadow-[0_3px_0_rgba(0,0,0,.2)]" : "bg-black/20 text-white/80 hover:bg-black/30"}`}
+      >
+        {fav ? "❤️" : "🤍"}
+      </button>
     </div>
   );
 }
