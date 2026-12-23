@@ -41,17 +41,24 @@ function trickLines(tr) {
   const P = (x, y) => [tr.x + x, tr.y + y];
   const out = [];
   if (tr.kind === 'loop') {
-    const r = 55, cx = 150, cy = -r;
-    out.push({ t: 'turbo', one: true, p: [P(0, 0), P(110, 0)] });
-    out.push({ t: 'pen', one: true, p: [P(110, 0), P(cx, 0)] });
-    // the circle, from the bottom up the right side, over the top and back down
-    const loop = [];
-    for (let k = 0; k <= 40; k++) {
-      const f = k / 40, a = Math.PI / 2 - f * TAU;
-      loop.push(P(cx + r * Math.cos(a), cy + r * Math.sin(a)));
+    // an open looping: turbo run-up, a kicker that throws the sled up into the circle (aimed along it, so no
+    // speed is lost), the circle with a gap at the bottom, and a landing strip that rides on.
+    // Once the sled is a good way up the circle the kicker switches off, so coming out of the gap it never
+    // catches the kicker again; too slow for the top? Then it drops through the gap onto the landing: never stuck.
+    const r = 60, cx = 232, cy = -100, a0 = Math.PI / 2 - 0.55, a1 = Math.PI / 2 + 0.5 - TAU;
+    const sx = cx + r * Math.cos(a0), sy = cy + r * Math.sin(a0), tx = Math.sin(a0), ty = -Math.cos(a0);
+    const ex = sx - tx * 20, ey = sy - ty * 20, kick = [];
+    for (let k = 0; k <= 10; k++) {
+      const f = k / 10, u = 1 - f; // quadratic curve from flat to the circle's direction
+      const c1x = ex - (ey / ty) * tx; // control point: where the run-up line meets the circle's direction
+      kick.push(P(u * u * 120 + 2 * u * f * c1x + f * f * ex, 2 * u * f * 0 + f * f * ey));
     }
+    out.push({ t: 'turbo', one: true, p: [P(0, 0), P(120, 0)] });
+    out.push({ t: 'pen', one: true, kicker: true, p: kick });
+    const loop = [];
+    for (let k = 0; k <= 44; k++) { const a = a0 + (a1 - a0) * (k / 44); loop.push(P(cx + r * Math.cos(a), cy + r * Math.sin(a))); }
     out.push({ t: 'pen', one: true, loop: true, p: loop });
-    out.push({ t: 'pen', one: true, p: [P(cx, 0), P(cx + 130, 0), P(cx + 190, 18)] });
+    out.push({ t: 'pen', one: true, p: [P(196, 30), P(260, 34), P(330, 38), P(400, 38)] });
   } else if (tr.kind === 'ramp') {
     const pts = [P(0, 0), P(70, 0)];
     for (let k = 1; k <= 10; k++) { const a = (k / 10) * 0.75; pts.push(P(70 + 80 * Math.sin(a), 80 - 80 * Math.cos(a))); }
@@ -385,7 +392,7 @@ export function mount(root, { cloud = null } = {}) {
       }
     };
     for (const l of lines) add(l);
-    tricks.forEach((t, ti) => { for (const l of trickLines(t)) add(l, l.loop ? { loop: ti } : {}); });
+    tricks.forEach((t, ti) => { for (const l of trickLines(t)) add(l, l.loop ? { loop: ti } : l.kicker ? { kick: ti } : {}); });
     segsDirty = false;
   }
 
@@ -395,6 +402,7 @@ export function mount(root, { cloud = null } = {}) {
     for (const s of segs) {
       // a looping's first quarter switches off once you are over the top, so you ride out instead of round again
       if (s.loop != null && s.k < 0.3 && offLoops.has(s.loop)) continue;
+      if (s.kick != null && offLoops.has(s.kick)) continue;
       const tu = ((rider.x - s.ax) * s.dx + (rider.y - s.ay) * s.dy) / s.len2;
       const t = clamp(tu, 0, 1);
       const cx = s.ax + s.dx * t, cy = s.ay + s.dy * t;
@@ -416,7 +424,7 @@ export function mount(root, { cloud = null } = {}) {
       const vn = rider.vx * nx + rider.vy * ny;
       if (vn < 0) { rider.vx -= vn * nx; rider.vy -= vn * ny; }
       touched = { nx, ny, tx: s.tx, ty: s.ty, turbo: s.turbo }; hits.push(touched);
-      if (s.loop != null && s.k > 0.4 && s.k < 0.65) offLoops.add(s.loop); // been over the top
+      if (s.loop != null && s.k > 0.25 && s.k < 0.65) offLoops.add(s.loop); // been over the top
     }
     return touched;
   }

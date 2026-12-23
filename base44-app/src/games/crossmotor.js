@@ -2,7 +2,21 @@
 // Gas, brake and leaning; land flips for time bonus; the helmet may not touch the ground.
 import { clamp, dialog, engineSound, fitCanvas, injectCss, sfx, store, tone, wakeAudio, reportScore, DIFFS } from './common.js';
 
-const GRAV = 1500, WR = 17, HRAD = 11, WB = 74, VMAX = 780, TAU = Math.PI * 2;
+const GRAV = 1500, TAU = Math.PI * 2;
+
+// The garage. Every vehicle has its own feel:
+//  wr wheel radius, half = half the wheelbase, L0/lmin/lmax suspension (rest/min/max), sk/sd spring/damping,
+//  power drive force, vmax top wheel speed, grip, I how hard it is to rotate, leanG leaning on the ground,
+//  lift/liftLean how much gas lifts the front (more when you lean back), airAcc/airMax how fast you turn in the air,
+//  head/hr where the rider's head (or the roof) is: touching the ground there is a crash.
+const VEHICLES = [
+  { id: 'cross', name: 'Crossmotor', price: 0, text: 'Licht en wendbaar: de alleskunner.', wr: 17, half: 37, L0: 22, lmin: 8, lmax: 29, sk: 90, sd: 6, power: 32000, vmax: 900, grip: 1.4, I: 1500, leanG: 18000, lift: 0.2, liftLean: 1.25, airAcc: 42, airMax: 10.5, head: [0, -62], hr: 11, pitch: 1 },
+  { id: 'buggy', name: 'Buggy', price: 120, text: 'Veel grip en een rolkooi: stabiel over hobbels.', wr: 20, half: 44, L0: 22, lmin: 8, lmax: 32, sk: 110, sd: 8, power: 34000, vmax: 900, grip: 1.8, I: 2100, leanG: 21000, lift: 0.2, liftLean: 1.1, airAcc: 30, airMax: 8, head: [-4, -44], hr: 12, pitch: 0.85, car: true },
+  { id: 'chopper', name: 'Chopper', price: 200, text: 'Lang, laag en relaxed. Moeilijker te draaien.', wr: 18, half: 47, L0: 16, lmin: 6, lmax: 22, sk: 100, sd: 8, power: 33000, vmax: 1000, grip: 1.4, I: 2500, leanG: 17000, lift: 0.2, liftLean: 1.1, airAcc: 26, airMax: 7, head: [-10, -58], hr: 11, pitch: 0.65 },
+  { id: 'monster', name: 'Monstertruck', price: 300, text: 'Gigantische wielen: rijdt overal overheen.', wr: 31, half: 50, L0: 26, lmin: 8, lmax: 44, sk: 75, sd: 6, power: 36000, vmax: 820, grip: 1.9, I: 2900, leanG: 24000, lift: 0.2, liftLean: 1.15, airAcc: 26, airMax: 7, head: [0, -52], hr: 13, pitch: 0.7, car: true },
+  { id: 'race', name: 'Racemotor', price: 450, text: 'Supersnel! Maar remmen en landen is lastiger.', wr: 15, half: 39, L0: 17, lmin: 7, lmax: 22, sk: 105, sd: 11, power: 40000, vmax: 1550, grip: 1.6, I: 1800, leanG: 17000, lift: 0.2, liftLean: 1.15, airAcc: 36, airMax: 9, head: [14, -46], hr: 11, pitch: 1.35 },
+];
+const COLORS = ['#e63946', '#2f7cf6', '#2fb24a', '#ffd400', '#f77f00', '#7b2cbf'];
 
 const CSS = `
 .cm{position:absolute;inset:0;overflow:hidden;background:#8fd0ff;font-family:Nunito,system-ui,sans-serif;touch-action:none;user-select:none;-webkit-user-select:none;overscroll-behavior:none}
@@ -27,20 +41,34 @@ const CSS = `
 .cm-lv .n{font:20px Bungee,system-ui,sans-serif}.cm-lv .d{font-weight:800;font-size:14px;opacity:.95;flex:1}
 .cm-lv .s{font-size:24px;letter-spacing:3px;color:#ffd400}.cm-lv .s i{font-style:normal;opacity:.3}
 .cm-lv .bt{font-weight:900;font-size:14px;background:rgba(0,0,0,.22);border-radius:10px;padding:3px 9px;align-self:flex-start}
+.cm-gar{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;width:100%;max-width:820px;padding-bottom:20px}
+.cm-car{background:rgba(255,255,255,.85);border-radius:18px;padding:10px;display:flex;flex-direction:column;align-items:center;gap:4px;text-align:center;box-shadow:0 4px 0 rgba(0,0,0,.18);border:3px solid transparent}
+.cm-car.sel{border-color:#14233d;background:#fff}
+.cm-car img{width:100%;max-width:170px;aspect-ratio:8/5}
+.cm-car b{font:900 17px Nunito,sans-serif}.cm-car .d{font-size:12px;font-weight:700;opacity:.8;flex:1}
+.cm-car .act{border:0;border-radius:12px;padding:8px 14px;font:900 15px Nunito,sans-serif;background:#14233d;color:#fff;cursor:pointer}
+.cm-car .act.buy{background:#2fb24a}.cm-car .act:disabled{background:#9aa6b5;cursor:default}
+.cm-car .sw{display:flex;gap:6px;flex-wrap:wrap;justify-content:center}
+.cm-car .sw button{width:28px;height:28px;border-radius:50%;border:3px solid #fff;box-shadow:0 0 0 2px rgba(0,0,0,.2);cursor:pointer}
+.cm-car .sw button.on{box-shadow:0 0 0 3px #14233d}
+.cm-menu h2.gh{display:flex;gap:14px;align-items:center}.cm-menu h2 .coins{font-size:.6em;background:#14233d;border-radius:14px;padding:2px 12px;text-shadow:none}
 .cm-help{font-weight:800;font-size:14px;text-align:center;max-width:640px;background:rgba(255,255,255,.7);border-radius:14px;padding:8px 12px}
 `;
 
 const LEVELS = [
-  { name: 'Oefenbaan', color: '#2fb24a', text: 'Rustige heuvels, een schansje en een paar kratten.', stars: [8, 12] },
-  { name: 'Schansen & ravijnen', color: '#f4a62a', text: 'Spring over ravijnen, rij over een brug en een wipwap.', stars: [12, 17] },
-  { name: 'Extreme hindernisbaan', color: '#e63946', text: 'Steile hellingen, grote gaten, wipwaps en torens van kratten.', stars: [17, 25] },
+  { name: 'Oefenbaan', color: '#2fb24a', text: 'Rustige heuvels, een schansje en een paar kratten.', stars: [8.5, 11] },
+  { name: 'Schansen & ravijnen', color: '#f4a62a', text: 'Spring over ravijnen, rij over een brug en een wipwap.', stars: [13.8, 18] },
+  { name: 'Extreme hindernisbaan', color: '#e63946', text: 'Treden, modder, steile hellingen, grote gaten en wipwaps.', stars: [20.5, 26] },
+  { name: 'Bos & modder', color: '#6a994e', text: 'Boomstammen, modderbaden en treden: hou je vaart erin!', stars: [19, 25] },
+  { name: 'Stuntpark', color: '#7b2cbf', text: 'Grote kickers met mooie landingen: tijd voor salto\'s!', stars: [14, 18] },
 ];
 
 // ---------- level building ----------
 function build(n) {
-  const pieces = [], bridges = [], seesaws = [], crates = [], checkpoints = [];
+  const pieces = [], bridges = [], seesaws = [], crates = [], checkpoints = [], logs = [], muds = [];
   let x = 0, y = 400, cur = [[-400, 400], [0, 400]];
-  const pt = (nx, ny) => { x = nx; y = ny; cur.push([x, y]); };
+  let deep = 400;
+  const pt = (nx, ny) => { x = nx; y = ny; cur.push([x, y]); deep = Math.max(deep, y); };
   const flat = (len) => pt(x + len, y);
   const slope = (len, dy, steps = 10) => { const x0 = x, y0 = y; for (let k = 1; k <= steps; k++) { const f = k / steps; pt(x0 + len * f, y0 + dy * (1 - Math.cos(f * Math.PI)) / 2); } };
   const ramp = (len, h) => { const x0 = x, y0 = y; for (let k = 1; k <= 6; k++) { const f = k / 6; pt(x0 + len * f, y0 - h * f * f * 0.4 - h * f * 0.6); } };
@@ -63,27 +91,55 @@ function build(n) {
     for (let k = 0; k < count; k++) crates.push({ kind, x: x + dx, y: y - 23 - k * 46, a: 0, vx: 0, vy: 0, va: 0, knocked: false, stack: stackId, lvl: k });
   };
   const check = () => checkpoints.push({ x, y });
+  // a step up: the front wheel bumps into it, so you need a little wheelie (or a run-up) to get on top
+  const step = (h) => { pt(x, y - h); flat(4); };
+  // a log lying across the track: a round bump that throws you up
+  const log = (dx, r = 12) => logs.push({ x: x + dx, y: y - r + 3, r });
+  // mud: you sink in and slow down, so keep your speed up
+  const mud = (len) => { muds.push([x, x + len]); flat(len); };
+  // a kicker: a short ramp that ends steep, for big air (and salto's)
+  const kicker = (len, h) => { const x0 = x, y0 = y; for (let k = 1; k <= 8; k++) { const f = k / 8; pt(x0 + len * f, y0 - h * f ** 2.1); } };
+  // a landing: a smooth downhill to land on after a kicker
+  const landing = (len, dy) => { const x0 = x, y0 = y; for (let k = 1; k <= 8; k++) { const f = k / 8; pt(x0 + len * f, y0 + dy * (f < 0.85 ? f / 0.85 : 1) ** 1); } };
 
   if (n === 0) {
     flat(500); hills(900, 45, 3); flat(250); stack(120, 1); stack(400, 2); flat(560);
-    ramp(170, 55); gap(130, 30); flat(350); slope(320, -90); flat(160); slope(420, 130); flat(260);
-    stack(150, 2); flat(500);
+    log(160, 11); flat(320); ramp(170, 55); gap(130, 30); flat(350); slope(320, -90); flat(160); step(9); flat(260);
+    slope(420, 130); flat(260); stack(150, 2); flat(500);
   } else if (n === 1) {
     flat(450); ramp(190, 70); gap(180, 45); flat(300); seesaw(260); flat(260);
+    mud(240); flat(160); step(9); flat(300);
     ramp(200, 85); gap(220, 70); flat(220); check(); flat(120); bridge(420); flat(220);
-    hills(700, 40, 2); flat(160); stack(150, 1, 'vat'); stack(420, 1, 'vat'); flat(560);
-    ramp(210, 90); gap(250, 90); flat(260); slope(380, -120); flat(120); slope(500, 160); flat(300);
-  } else {
+    log(140); log(330); flat(460); hills(700, 40, 2); flat(160); stack(150, 1, 'vat'); stack(420, 1, 'vat'); flat(560);
+    slope(300, 150); flat(180); kicker(150, 80); landing(560, 230); flat(260); slope(380, -120); flat(120); slope(500, 160); flat(300);
+  } else if (n === 2) {
     flat(480); slope(340, -130); flat(80); slope(320, 150); flat(160); ramp(200, 90); gap(240, 70); flat(240);
-    stack(120, 3); flat(320); seesaw(280); flat(200); check(); flat(260);
+    step(11); flat(200); stack(120, 3); flat(320); seesaw(280); flat(200); check(); flat(260);
+    mud(300); flat(100); step(11); flat(480);
     ramp(210, 90); gap(240, 100); flat(200); bridge(260); gap(150, 40); flat(220);
     slope(240, -170); flat(60); slope(320, 220); flat(140); seesaw(280); flat(180); check(); flat(100);
+    log(120, 13); log(260, 13); log(400, 13); flat(500);
     stack(260, 1, 'vat'); stack(520, 3); flat(380); hills(800, 50, 3); flat(300);
-    ramp(230, 110); gap(220, 110); flat(260); slope(300, -100); flat(400);
+    slope(300, 150); flat(180); kicker(160, 75); gap(120, 30); landing(520, 230); flat(260); step(11); flat(160); slope(300, -100); flat(400);
+  } else if (n === 3) {
+    flat(450); log(150); log(300, 12); flat(420); mud(260); flat(140); step(9); flat(260);
+    hills(600, 35, 2); flat(120); log(100, 13); flat(260); step(11); flat(140); step(11); flat(300);
+    ramp(190, 70); gap(170, 40); flat(220); check(); mud(320); flat(160);
+    slope(300, -110); flat(120); log(60, 13); flat(200); step(11); flat(200); bridge(300); flat(180);
+    mud(200); flat(60); log(40); flat(240); slope(360, 150); flat(260);
+    kicker(150, 60); landing(480, 180); flat(200); check(); flat(100);
+    log(140, 12); log(330, 12); log(520, 12); flat(640); step(11); flat(120); step(11); flat(400);
+  } else {
+    // every kicker comes after a downhill run-up for speed, and lands on a long downhill: big air, soft landings
+    flat(420); slope(300, 160); flat(160); kicker(150, 80); landing(760, 420); flat(420);
+    slope(300, 120); flat(160); kicker(160, 90); landing(820, 460); flat(360); check(); flat(400);
+    slope(320, 140); flat(180); kicker(170, 100); landing(860, 500); flat(420); check(); flat(80);
+    stack(200, 2); flat(300); slope(300, 120); flat(160); kicker(160, 85); landing(820, 440); flat(420);
+    slope(340, 160); flat(180); kicker(180, 110); landing(900, 540); flat(500);
   }
   const finish = x - 120;
   flat(700); endPiece();
-  return { pieces, bridges, seesaws, crates, checkpoints, finish };
+  return { pieces, bridges, seesaws, crates, checkpoints, logs, muds, finish, deep: deep + 500 };
 }
 
 export function mount(root) {
@@ -92,7 +148,7 @@ export function mount(root) {
   root.appendChild(el);
   injectCss(el, CSS);
   el.insertAdjacentHTML('beforeend', `<canvas></canvas>
-    <div class="cm-hud"><div class="lvn"></div><div class="t">0.000 s</div><div class="spd">0 km/u</div></div>
+    <div class="cm-hud"><div class="lvn"></div><div class="t">0.000 s</div><div class="spd">0 km/u</div><div class="coin"></div></div>
     <div class="cm-b lean back" data-a="back" style="left:14px" aria-label="Achterover leunen">↺</div>
     <div class="cm-b lean fwd" data-a="fwd" style="left:114px" aria-label="Voorover leunen">↻</div>
     <div class="cm-b ped rem" data-a="brake" style="right:122px"><span>⏹</span>REM</div>
@@ -101,13 +157,19 @@ export function mount(root) {
     <div class="cm-msg" style="opacity:0"></div>
     <div class="cm-menu"></div>
     <div class="cm-rot" hidden><div style="font-size:64px">📱↻</div>Draai je scherm liggend voor de beste speelervaring</div>`);
-  const cv = el.querySelector('canvas'), ctx = cv.getContext('2d');
+  const cv = el.querySelector('canvas');
+  let ctx = cv.getContext('2d');
   const $ = (q) => el.querySelector(q);
-  const menuEl = $('.cm-menu'), rotEl = $('.cm-rot'), msgEl = $('.cm-msg'), tEl = $('.cm-hud .t'), spdEl = $('.spd'), lvnEl = $('.lvn');
+  const menuEl = $('.cm-menu'), rotEl = $('.cm-rot'), msgEl = $('.cm-msg'), tEl = $('.cm-hud .t'), spdEl = $('.spd'), lvnEl = $('.lvn'), coinEl = $('.cm-hud .coin');
   let W = 800, H = 450, dpr = 1, Z = 1;
   const stopFit = fitCanvas(cv, (w, h, d) => { W = w; H = h; dpr = d; Z = clamp(h / 640, 0.7, 1.4); });
 
   const best = store.get('cm-best', {});
+  // garage: coins, owned vehicles, the chosen one and a colour per vehicle
+  const garage = Object.assign({ coins: 0, owned: ['cross'], sel: 'cross', colors: {} }, store.get('cm-garage', {}));
+  const saveGarage = () => store.set('cm-garage', garage);
+  let V = VEHICLES.find((v) => v.id === garage.sel) || VEHICLES[0], IW = 0, wheelieT = 0, runCoins = 0;
+  const vColor = (v = V) => garage.colors[v.id] || COLORS[VEHICLES.indexOf(v) % COLORS.length];
   let lv = 0, world, B, leanS = 0, R, F, Hd, parts = [], state = 'menu', time = 0, bonus = 0, camX = 0, camY = 0, crashT = 0, cp = null;
   let air = 0, airAng = 0, lastAng = 0, flipCount = 0, contactR = null, contactF = null, wheelRot = 0, closeDlg = null, raf = 0, last = 0, msgTimer = 0, engine = null;
   const inp = { gas: 0, brake: 0, back: 0, fwd: 0 };
@@ -121,21 +183,60 @@ export function mount(root) {
       const st = b ? b.stars : 0;
       return `<button data-l="${i}" style="background:${L.color}"><span class="n">Level ${i + 1}: ${L.name}</span><span class="d">${L.text}</span><span class="s">${'★'.repeat(st)}<i>${'★'.repeat(3 - st)}</i></span><span class="bt">${b ? 'Beste tijd: ' + b.t.toFixed(3) + ' s' : 'Nog niet gereden'}</span></button>`;
     }).join('')}</div>
-    <div class="cm-help">GAS en REM rechtsonder, leunen met ↺ ↻ linksonder (ook in de lucht: zo maak je een flip!). Toetsenbord: ↑ gas, ↓ rem, ← → leunen. Een nette flip geeft 1 seconde aftrek. Raak niet met je helm de grond!</div>`;
+    <div class="cm-help">GAS en REM rechtsonder, leunen met ↺ ↻ linksonder. Gas + achterover = wheelie (rustig opbouwen!). In de lucht leunen = salto. Toetsenbord: ↑ gas, ↓ rem, ← → leunen. Een nette salto geeft 1 seconde aftrek en 🪙 5, elke seconde wheelie 🪙 1, de finish 🪙 20-40.</div>
+    <h2 class="gh">Garage <span class="coins">🪙 ${garage.coins}</span></h2>
+    <div class="cm-gar">${VEHICLES.map((v) => {
+      const own = garage.owned.includes(v.id), sel = garage.sel === v.id;
+      return `<div class="cm-car${sel ? ' sel' : ''}" data-v="${v.id}"><img alt="" src="${preview(v)}"><b>${v.name}</b><span class="d">${v.text}</span>
+        ${sel ? `<div class="sw">${COLORS.map((c) => `<button data-c="${c}" style="background:${c}"${vColor(v) === c ? ' class="on"' : ''} aria-label="Kleur"></button>`).join('')}</div>`
+        : own ? '<button class="act">Kies</button>' : `<button class="act buy"${garage.coins < v.price ? ' disabled' : ''}>Koop 🪙 ${v.price}</button>`}</div>`;
+    }).join('')}</div>`;
   }
-  menuEl.addEventListener('click', (e) => { const b = e.target.closest('[data-l]'); if (b) { wakeAudio(); sfx.tap(); start(+b.dataset.l); } });
+  menuEl.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-l]'); if (b) { wakeAudio(); sfx.tap(); start(+b.dataset.l); return; }
+    const car = e.target.closest('[data-v]'); if (!car) return;
+    const v = VEHICLES.find((q) => q.id === car.dataset.v);
+    const c = e.target.closest('[data-c]');
+    if (c) { garage.colors[v.id] = c.dataset.c; saveGarage(); sfx.tap(); showMenu(); return; }
+    if (!e.target.closest('.act')) return;
+    if (!garage.owned.includes(v.id)) {
+      if (garage.coins < v.price) return;
+      garage.coins -= v.price; garage.owned.push(v.id); sfx.win();
+    } else sfx.tap();
+    garage.sel = v.id; saveGarage(); showMenu();
+  });
+  // a little picture of a vehicle for the garage, drawn with the game's own drawing code
+  const previews = {};
+  function preview(v) {
+    const key = v.id + vColor(v);
+    if (previews[key]) return previews[key];
+    const c = document.createElement('canvas'); c.width = 320; c.height = 200;
+    const saved = { ctx, V, B, R, F, Hd, state, leanS };
+    ctx = c.getContext('2d'); V = v; state = 'menu'; leanS = 0;
+    const gy = 160;
+    B = { x: 160, y: gy - v.wr - v.L0, a: 0, w: 0, vx: 0, vy: 0 };
+    R = { x: 160 - v.half, y: gy - v.wr, r: v.wr, spin: 0 }; F = { x: 160 + v.half, y: gy - v.wr, r: v.wr, spin: 0 };
+    ctx.setTransform(1.45, 0, 0, 1.45, -72, -40);
+    drawBike();
+    previews[key] = c.toDataURL();
+    ({ ctx, V, B, R, F, Hd, state, leanS } = saved);
+    return previews[key];
+  }
 
   function start(n, fromCheckpoint) {
-    lv = n; menuEl.hidden = true; closeDlg && closeDlg(); closeDlg = null;
+    lv = n; coinEl.textContent = '🪙 ' + garage.coins; menuEl.hidden = true; closeDlg && closeDlg(); closeDlg = null;
     world = build(n); parts = [];
     lvnEl.textContent = `Level ${n + 1}: ${LEVELS[n].name}`;
     const at = fromCheckpoint && cp ? cp : null;
     if (!fromCheckpoint) cp = null;
     const sx = at ? at.x : 80, sy = at ? at.y : 400;
     const mk = (x, y, r) => ({ x, y, px: x, py: y, r, vx: 0, vy: 0, om: 0, spin: 0 });
-    // the bike frame is one rigid body; the wheels hang from it on springs
-    B = { x: sx + 37, y: sy - WR - 22, vx: 0, vy: 0, a: 0, w: 0 };
-    R = mk(sx, sy - WR, WR); F = mk(sx + 77, sy - WR, WR); Hd = mk(sx + 37, sy - 100, HRAD);
+    // the frame is one rigid body; the wheels hang from it on springs
+    V = VEHICLES.find((v) => v.id === garage.sel) || VEHICLES[0];
+    IW = 0.5 * MW * V.wr * V.wr;
+    B = { x: sx + V.half, y: sy - V.wr - V.L0, vx: 0, vy: 0, a: 0, w: 0 };
+    R = mk(sx, sy - V.wr, V.wr); F = mk(sx + V.half * 2, sy - V.wr, V.wr); Hd = mk(sx + V.half, sy - 100, V.hr);
+    wheelieT = 0; runCoins = 0;
     leanS = 0; placeRider();
     time = at ? at.t : 0; bonus = 0; air = 0; airAng = 0; flipCount = 0; crashT = 0;
     lastAng = Math.atan2(F.y - R.y, F.x - R.x);
@@ -253,16 +354,28 @@ export function mount(root) {
     const onGround = contactR || contactF;
     if (!onGround) { air += dt; airAng += da; }
     else {
+      // landing after a real jump at a bad angle (way too far nose-up or nose-down compared to the slope): crash
+      if (air > 0.35 && state === 'ride') {
+        const gs = Math.atan2(groundY(B.x + 20) - groundY(B.x - 20), 40);
+        let rel = ang - gs; while (rel > Math.PI) rel -= TAU; while (rel < -Math.PI) rel += TAU;
+        if (rel < -1.0 || rel > 0.95) { crash(rel < 0 ? 'Op je achterwiel geknald!' : 'Voorover geland!'); air = 0; airAng = 0; }
+      }
       if (air > 0.3 && state === 'ride') {
         const flips = Math.floor((Math.abs(airAng) + 0.9) / TAU);
         if (flips > 0) {
-          bonus += flips; flipCount += flips;
+          bonus += flips; flipCount += flips; earn(flips * 5);
           say(`${airAng < 0 ? 'BACKFLIP' : 'FRONTFLIP'}${flips > 1 ? ' x' + flips : ''} -${flips.toFixed(1)}s!`, 1400);
           tone(660, 0.12, 'triangle', 0.1, 400); setTimeout(() => tone(990, 0.18, 'triangle', 0.1), 110);
         } else if (air > 0.6) tone(180, 0.08, 'sine', 0.08);
       }
       air = 0; airAng = 0;
     }
+    // wheelie: only the rear wheel on the ground with the nose up. Every full second earns a coin.
+    if (state === 'ride' && contactR && !contactF && ang < -0.18) {
+      wheelieT += dt;
+      const sec = Math.floor(wheelieT);
+      if (wheelieT > 0.6 && Math.floor(wheelieT - dt) !== sec && sec >= 1) { earn(1); say(`Wheelie ${sec}s! 🪙`, 900); tone(520 + sec * 40, 0.08, 'triangle', 0.07); }
+    } else if (contactF || !contactR) wheelieT = 0;
     // knocked crates tumble and bounce on the ground
     for (const c of world.crates) {
       if (!c.knocked) continue;
@@ -284,7 +397,7 @@ export function mount(root) {
     if (state === 'ride') {
       for (const c of world.checkpoints) if (!c.hit && R.x > c.x) { c.hit = true; cp = { x: c.x, y: c.y, t: time }; say('Checkpoint!', 1000); tone(880, 0.1, 'triangle', 0.1); }
       if (R.x > world.finish) finish();
-      if (Hd.y > 2600 || R.y > 2600) crash('In het ravijn!');
+      if (Hd.y > world.deep || R.y > world.deep) crash('In het ravijn!');
     }
     for (const q of parts) { q.life -= dt; q.vy += 600 * dt * (q.g ?? 1); q.x += q.vx * dt; q.y += q.vy * dt; }
     parts = parts.filter((q) => q.life > 0);
@@ -298,25 +411,48 @@ export function mount(root) {
     tEl.textContent = shown.toFixed(3) + ' s';
     const kmh = Math.round(Math.hypot(B.vx, B.vy) * 0.12);
     spdEl.textContent = kmh + ' km/u' + (bonus ? ` · bonus -${bonus.toFixed(1)}s` : '');
-    if (engine) engine.set(55 + kmh * 2.2 + (inp.gas ? 40 : 0), state === 'ride' || state === 'ready' ? (inp.gas ? 0.05 : 0.025) : 0);
+    if (engine) engine.set((55 + kmh * 2.2 + (inp.gas ? 40 : 0)) * V.pitch, state === 'ride' || state === 'ready' ? (inp.gas ? 0.05 : 0.025) : 0);
   }
 
   // ---------- bike physics ----------
   // A rigid frame (with the rider) and two wheels on spring-damper suspension. The rear wheel is driven;
   // the tyres grip with friction, so gas really pushes the bike along and can lift the front.
-  const M = 1, I = 1500, MW = 0.2, IW = 0.5 * MW * WR * WR;
-  const ANC = [[-37, 0], [37, 0]], L0 = 22, LMIN = 8, LMAX = 29;
+  const M = 1, MW = 0.2;
   const rot = (lx, ly) => { const c = Math.cos(B.a), sn = Math.sin(B.a); return [B.x + lx * c - ly * sn, B.y + lx * sn + ly * c]; };
-  // the rider sits on the frame; leaning moves the body forward or back
-  const RIDER = { hip: [-8, -24], head: [0, -62] };
+  // the rider sits on the frame; leaning moves the body forward or back (in a car the driver stays put)
   function placeRider() {
-    if (state === 'crash') return;
-    const [x, y] = rot(RIDER.head[0] + leanS * 13, RIDER.head[1] + Math.abs(leanS) * 5 + (leanS > 0 ? 4 : 0));
+    if (state === 'crash' && !V.car) return;
+    const ls = V.car ? 0 : leanS;
+    const [x, y] = rot(V.head[0] + ls * 13, V.head[1] + Math.abs(ls) * 5 + (ls > 0 ? 4 : 0));
     Hd.x = x; Hd.y = y;
+  }
+  // every surface a circle touches (a wheel can touch the ground and the face of a step at once)
+  function contacts(q, r, segs) {
+    const out = [];
+    const push = (k) => { for (const o of out) if (o.nx * k.nx + o.ny * k.ny > 0.9) { if (k.p > o.p) Object.assign(o, k); return; } out.push(k); };
+    for (const lg of world.logs) {
+      if (Math.abs(lg.x - q.x) > r + lg.r + 2) continue;
+      const ex = q.x - lg.x, ey = q.y - lg.y, d = Math.hypot(ex, ey);
+      if (d < r + lg.r && d > 0) push({ p: r + lg.r - d, nx: ex / d, ny: ey / d, cx: lg.x + (ex / d) * lg.r, cy: lg.y + (ey / d) * lg.r, ss: null });
+    }
+    for (const [a, b, ss] of segs) {
+      const dx = b[0] - a[0], dy = b[1] - a[1], l2 = dx * dx + dy * dy || 1;
+      const t = clamp(((q.x - a[0]) * dx + (q.y - a[1]) * dy) / l2, 0, 1);
+      const cx = a[0] + dx * t, cy = a[1] + dy * t, ex = q.x - cx, ey = q.y - cy, d = Math.hypot(ex, ey);
+      if (d < r && d > 0) push({ p: r - d, nx: ex / d, ny: ey / d, cx, cy, ss });
+    }
+    return out.sort((u, v) => v.p - u.p);
   }
   // deepest contact of a circle with the terrain: {p (penetration), nx, ny, ss}
   function contact(q, r, segs) {
     let best = null;
+    for (const lg of world.logs) {
+      if (Math.abs(lg.x - q.x) > r + lg.r + 2) continue;
+      const ex = q.x - lg.x, ey = q.y - lg.y, d = Math.hypot(ex, ey);
+      if (d >= r + lg.r || d === 0) continue;
+      const p = r + lg.r - d;
+      if (!best || p > best.p) best = { p, nx: ex / d, ny: ey / d, cx: lg.x + (ex / d) * lg.r, cy: lg.y + (ey / d) * lg.r, ss: null };
+    }
     for (const [a, b, ss] of segs) {
       const dx = b[0] - a[0], dy = b[1] - a[1], l2 = dx * dx + dy * dy || 1;
       const t = clamp(((q.x - a[0]) * dx + (q.y - a[1]) * dy) / l2, 0, 1);
@@ -337,15 +473,15 @@ export function mount(root) {
     for (const W of wheels) { W.fx = 0; W.fy = MW * GRAV; W.t = 0; }
     // suspension
     wheels.forEach((W, i) => {
-      const [ax, ay] = rot(ANC[i][0], ANC[i][1]);
+      const [ax, ay] = rot(i ? V.half : -V.half, 0);
       const c = Math.cos(B.a), sn = Math.sin(B.a), nx = -sn, ny = c, tx = c, ty = sn;
       const dx = W.x - ax, dy = W.y - ay, along = dx * nx + dy * ny, side = dx * tx + dy * ty;
       const rx = ax - B.x, ry = ay - B.y;
       const vax = B.vx - B.w * ry, vay = B.vy + B.w * rx;
       const rvx = W.vx - vax, rvy = W.vy - vay, rn = rvx * nx + rvy * ny, rt = rvx * tx + rvy * ty;
-      let fn = -90 * (along - L0) - 6 * rn;
-      if (along < LMIN) fn += -1500 * (along - LMIN) - 20 * rn;
-      if (along > LMAX) fn += -1500 * (along - LMAX) - 20 * rn;
+      let fn = -V.sk * (along - V.L0) - V.sd * rn;
+      if (along < V.lmin) fn += -1500 * (along - V.lmin) - 20 * rn;
+      if (along > V.lmax) fn += -1500 * (along - V.lmax) - 20 * rn;
       const ft = -3000 * side - 25 * rt;
       const fx = nx * fn + tx * ft, fy = ny * fn + ty * ft;
       W.fx += fx; W.fy += fy; fbx -= fx; fby -= fy; tb += rx * -fy - ry * -fx;
@@ -354,21 +490,26 @@ export function mount(root) {
     // tyres on the ground
     contactR = contactF = null;
     wheels.forEach((W, i) => {
-      const k = contact(W, W.r, segs);
-      if (!k) return;
+      const ks = contacts(W, W.r, segs);
+      if (!ks.length) return;
+      for (const k of ks) {
       if (k.p > 4) { W.x += k.nx * (k.p - 4); W.y += k.ny * (k.p - 4); }
       const vn = W.vx * k.nx + W.vy * k.ny;
-      const fn = Math.max(0, 6000 * k.p - 40 * vn);
+      const fn = Math.max(0, 6000 * k.p - 70 * vn);
       // contact point velocity = wheel velocity + spin
       const rcx = -k.nx * W.r, rcy = -k.ny * W.r;
       let cvx = W.vx - W.om * rcy, cvy = W.vy + W.om * rcx;
       const cn = cvx * k.nx + cvy * k.ny; cvx -= cn * k.nx; cvy -= cn * k.ny;
       let ffx = -18 * cvx, ffy = -18 * cvy;
-      const fm = Math.hypot(ffx, ffy), cap = 1.4 * fn;
+      const fm = Math.hypot(ffx, ffy), cap = V.grip * fn;
       if (fm > cap) { ffx *= cap / fm; ffy *= cap / fm; }
       W.fx += k.nx * fn + ffx; W.fy += k.ny * fn + ffy;
       W.t += rcx * ffy - rcy * ffx;
       if (k.ss) { k.ss.load += (k.cx - k.ss.px) / k.ss.L; k.ss.n++; }
+      }
+      const k = ks[0];
+      // mud: the wheels sink in and the bike slows down
+      if (inMud(W.x)) { W.om *= 1 - Math.min(1, 2.2 * h); W.vx *= 1 - Math.min(1, 1.6 * h); if (i === 0 && inp.gas && Math.random() < h * 40) parts.push({ x: W.x - 10, y: W.y + 8, vx: -80 - Math.random() * 120, vy: -150 - Math.random() * 120, life: 0.5, col: '#6b4a2b', r: 3 + Math.random() * 3 }); }
       if (i === 0) contactR = k; else contactF = k;
     });
     // the frame itself scrapes along the ground instead of sinking through it
@@ -380,23 +521,33 @@ export function mount(root) {
         fbx += fx; fby += fy; tb += rx * fy - ry * fx;
       }
     }
-    // controls
+    // controls. Leaning builds up smoothly (not in one go), so a wheelie grows steadily.
+    // On the ground: gas pushes the rear wheel and lifts the front a little; leaning back while giving gas
+    // lifts it much more (wheelie!), leaning forward pushes the nose down. In the air leaning turns the bike:
+    // hold it on a good jump and you go all the way round (salto).
     const lean = riding ? (inp.back ? 1 : 0) - (inp.fwd ? 1 : 0) : 0;
-    leanS += (lean - leanS) * Math.min(1, h * 10);
+    leanS += (lean - leanS) * Math.min(1, h * 5);
     const grounded = contactR || contactF;
     if (riding) {
       if (inp.gas) {
-        const tm = 32000 * clamp(1 - (R.om * R.r) / 900, 0, 1);
-        R.t += tm; tb -= tm * 0.4;
+        const sf = clamp(1 - (R.om * R.r) / V.vmax, 0, 1), tm = V.power * (V.wr / 17) * sf;
+        R.t += tm;
+        // the front lifts a little from pulling away, and a lot when you lean back (at any speed)
+        if (contactR) tb -= V.power * (V.lift * sf + V.liftLean * Math.max(0, leanS));
       }
       if (inp.brake) for (const W of wheels) W.om *= 1 - Math.min(1, 22 * h);
-      if (grounded) tb -= lean * 18000;
-      else { B.w -= lean * 16 * h; }
+      if (grounded) tb -= leanS * V.leanG;
+      else {
+        B.w -= leanS * V.airAcc * h;
+        // the spinning rear wheel: gas in the air slowly lifts the nose, the brake drops it
+        if (inp.gas) B.w -= 1.8 * (V.airAcc / 40) * h;
+        if (inp.brake) B.w += 2.5 * (V.airAcc / 40) * h;
+      }
     }
-    if (!grounded) { B.w = clamp(B.w, -8, 8); if (!lean) B.w *= 1 - 1.2 * h; }
-    else B.w *= 1 - 1.5 * h; // the rider absorbs some of the pitching on bumps
+    if (!grounded) { B.w = clamp(B.w, -V.airMax, V.airMax); if (!lean) B.w *= 1 - 1.8 * h; } // let go and the turning slowly dies out
+    else B.w *= 1 - (contactR && !contactF ? 3 : 1.5) * h; // the rider absorbs pitching; on one wheel it balances a bit easier
     // integrate
-    B.vx += (fbx / M) * h; B.vy += (fby / M) * h; B.w += (tb / I) * h;
+    B.vx += (fbx / M) * h; B.vy += (fby / M) * h; B.w += (tb / V.I) * h;
     B.vx *= 1 - 0.04 * h; B.vy *= 1 - 0.04 * h;
     B.x += B.vx * h; B.y += B.vy * h; B.a += B.w * h;
     for (const W of wheels) {
@@ -405,7 +556,7 @@ export function mount(root) {
     }
     wheelRot = R.spin;
     // the rider: part of the frame while riding, a tumbling ragdoll head after a crash
-    if (state !== 'crash') { placeRider(); Hd.px = Hd.x - B.vx * h; Hd.py = Hd.y - B.vy * h; }
+    if (state !== 'crash' || V.car) { placeRider(); Hd.px = Hd.x - B.vx * h; Hd.py = Hd.y - B.vy * h; }
     else if (state === 'crash') {
       const vx = (Hd.x - Hd.px) * 0.999, vy = (Hd.y - Hd.py) * 0.999;
       Hd.px = Hd.x; Hd.py = Hd.y; Hd.x += vx; Hd.y += vy + GRAV * h * h;
@@ -424,8 +575,9 @@ export function mount(root) {
         B.vx *= f; for (const W of wheels) W.vx *= f;
       }
     }
-    if (riding && contact(Hd, Hd.r, segs)) crash('Au, je helm!');
+    if (riding && contact(Hd, Hd.r, segs)) crash(V.car ? 'Op je kop!' : 'Au, je helm!');
   }
+  const inMud = (x) => world.muds.some(([a, b]) => x > a && x < b);
   // the surface just above or at a point (for crate corners); null when it hangs over a gap
   function surfaceUnder(q, segs, win = 30) {
     let best = null;
@@ -450,11 +602,13 @@ export function mount(root) {
     // the rider lets go of the bike
     const h = 1 / 480; Hd.px = Hd.x - B.vx * h * 1.1; Hd.py = Hd.y - B.vy * h + 0.4;
   }
+  function earn(n) { runCoins += n; garage.coins += n; saveGarage(); coinEl.textContent = '🪙 ' + garage.coins; }
   function finish() {
     state = 'done';
     const tt = Math.max(0, time - bonus), L = LEVELS[lv];
     const stars = tt <= L.stars[0] ? 3 : tt <= L.stars[1] ? 2 : 1;
     const old = best[lv], isBest = !old || tt < old.t;
+    earn(10 + stars * 10 + (old ? 0 : 20));
     best[lv] = { t: isBest ? tt : old.t, stars: Math.max(stars, old ? old.stars : 0) };
     store.set('cm-best', best);
     reportScore('crossmotor', tt, { mode: 'Baan ' + (lv + 1), unit: 'sec', lower: true });
@@ -464,11 +618,11 @@ export function mount(root) {
       if (state !== 'done') return;
       closeDlg = dialog(el, {
         title: isBest ? 'Nieuw record!' : 'Finish!', color: L.color, stars,
-        text: `Tijd: ${tt.toFixed(3)} s${bonus ? ` (met ${bonus.toFixed(1)} s flip-bonus)` : ''}. ${isBest ? '' : `Record: ${old.t.toFixed(3)} s.`}`,
+        text: `Tijd: ${tt.toFixed(3)} s${bonus ? ` (met ${bonus.toFixed(1)} s flip-bonus)` : ''}. ${isBest ? '' : `Record: ${old.t.toFixed(3)} s.`} Verdiend: 🪙 ${runCoins} (totaal ${garage.coins}).`,
         buttons: [
-          ...(lv < 2 ? [{ label: 'Volgend level', onClick: () => { closeDlg = null; start(lv + 1); } }] : []),
-          { label: 'Nog een keer', alt: lv < 2, onClick: () => { closeDlg = null; start(lv); } },
-          { label: 'Levels', alt: true, onClick: () => { closeDlg = null; showMenu(); } },
+          ...(lv < LEVELS.length - 1 ? [{ label: 'Volgend level', onClick: () => { closeDlg = null; start(lv + 1); } }] : []),
+          { label: 'Nog een keer', alt: lv < LEVELS.length - 1, onClick: () => { closeDlg = null; start(lv); } },
+          { label: 'Levels & garage', alt: true, onClick: () => { closeDlg = null; showMenu(); } },
         ],
       });
     }, 900);
@@ -480,7 +634,7 @@ export function mount(root) {
       buttons: [
         { label: 'Opnieuw proberen', onClick: () => { closeDlg = null; start(lv); } },
         ...(cp ? [{ label: 'Vanaf de vlag', alt: true, onClick: () => { closeDlg = null; start(lv, true); } }] : []),
-        { label: 'Levels', alt: true, onClick: () => { closeDlg = null; showMenu(); } },
+        { label: 'Levels & garage', alt: true, onClick: () => { closeDlg = null; showMenu(); } },
       ],
     });
   }
@@ -508,6 +662,21 @@ export function mount(root) {
       ctx.fillStyle = '#b9844c'; ctx.fill();
       ctx.strokeStyle = '#4caf50'; ctx.lineWidth = 10; ctx.lineJoin = 'round';
       ctx.beginPath(); pc.forEach(([x, y], i) => { if (i === 0 && pc[1] && pc[1][0] === x) return; i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); }); ctx.stroke();
+    }
+    // mud pools
+    for (const [a, b] of world.muds) {
+      if (b < x0 || a > x1) continue;
+      ctx.fillStyle = '#6b4a2b'; ctx.beginPath(); ctx.moveTo(a, groundY(a) - 2);
+      for (let x = a; x <= b; x += 10) ctx.lineTo(x, groundY(x) - 5 - Math.sin(x * 0.07) * 1.5);
+      ctx.lineTo(b, groundY(b) + 6); ctx.lineTo(a, groundY(a) + 6); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#8a6440'; for (let x = a + 20; x < b - 10; x += 45) { ctx.beginPath(); ctx.ellipse(x, groundY(x) - 4, 9, 2.5, 0, 0, TAU); ctx.fill(); }
+    }
+    // logs
+    for (const lg of world.logs) {
+      if (lg.x < x0 - 30 || lg.x > x1 + 30) continue;
+      ctx.fillStyle = '#7a4a22'; ctx.beginPath(); ctx.arc(lg.x, lg.y, lg.r, 0, TAU); ctx.fill();
+      ctx.fillStyle = '#d9a86c'; ctx.beginPath(); ctx.arc(lg.x, lg.y, lg.r * 0.78, 0, TAU); ctx.fill();
+      ctx.strokeStyle = '#a8743f'; ctx.lineWidth = 1.5; for (const f of [0.55, 0.3]) { ctx.beginPath(); ctx.arc(lg.x, lg.y, lg.r * f, 0, TAU); ctx.stroke(); }
     }
     // bridges
     for (const [a, b] of world.bridges) {
@@ -556,18 +725,27 @@ export function mount(root) {
     ctx.fillStyle = '#5a5a5a'; ctx.fillRect(x - 2, y - 70, 4, 70);
     ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(x + 2, y - 70); ctx.lineTo(x + 40, y - 58); ctx.lineTo(x + 2, y - 46); ctx.fill();
   }
+  // tyres: knobbly for off-road, smooth with chrome for the street bikes
   function wheel(p) {
+    const r = p.r, slick = V.id === 'race' || V.id === 'chopper';
     ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.spin || 0);
-    // knobbly tyre
-    ctx.fillStyle = '#161616'; ctx.beginPath(); ctx.arc(0, 0, WR, 0, TAU); ctx.fill();
-    ctx.fillStyle = '#2b2b2b';
-    for (let k = 0; k < 16; k++) { ctx.save(); ctx.rotate((k / 16) * TAU); ctx.fillRect(-2, -WR - 1.5, 4, 3); ctx.restore(); }
-    // rim, spokes, hub and brake disc
-    ctx.strokeStyle = '#b9c2cc'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(0, 0, WR - 4.5, 0, TAU); ctx.stroke();
-    ctx.strokeStyle = 'rgba(210,215,222,.8)'; ctx.lineWidth = 0.8;
-    for (let k = 0; k < 12; k++) { const an = (k / 12) * TAU; ctx.beginPath(); ctx.moveTo(Math.cos(an) * 3, Math.sin(an) * 3); ctx.lineTo(Math.cos(an + 0.3) * (WR - 5), Math.sin(an + 0.3) * (WR - 5)); ctx.stroke(); }
-    ctx.fillStyle = '#8a929c'; ctx.beginPath(); ctx.arc(0, 0, 6, 0, TAU); ctx.fill();
-    ctx.fillStyle = '#d5d9de'; ctx.beginPath(); ctx.arc(0, 0, 3, 0, TAU); ctx.fill();
+    ctx.fillStyle = '#161616'; ctx.beginPath(); ctx.arc(0, 0, r, 0, TAU); ctx.fill();
+    if (!slick) {
+      ctx.fillStyle = '#2b2b2b'; const n = Math.round(r * 0.95), kw = r > 25 ? 7 : 4;
+      for (let k = 0; k < n; k++) { ctx.save(); ctx.rotate((k / n) * TAU); ctx.fillRect(-kw / 2, -r - 1.5, kw, r > 25 ? 5 : 3); ctx.restore(); }
+    }
+    const rim = r > 25 ? r * 0.55 : r - 4.5;
+    if (V.id === 'monster' || V.id === 'buggy') {
+      ctx.fillStyle = V.id === 'monster' ? '#c9ced6' : '#3a3f47'; ctx.beginPath(); ctx.arc(0, 0, rim, 0, TAU); ctx.fill();
+      ctx.fillStyle = '#7d848e'; for (let k = 0; k < 6; k++) { const an = (k / 6) * TAU; ctx.beginPath(); ctx.arc(Math.cos(an) * rim * 0.6, Math.sin(an) * rim * 0.6, rim * 0.16, 0, TAU); ctx.fill(); }
+    } else {
+      ctx.strokeStyle = slick ? '#e4e8ee' : '#b9c2cc'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(0, 0, rim, 0, TAU); ctx.stroke();
+      ctx.strokeStyle = 'rgba(210,215,222,.8)'; ctx.lineWidth = V.id === 'race' ? 2.2 : 0.8;
+      const sp = V.id === 'race' ? 5 : 12;
+      for (let k = 0; k < sp; k++) { const an = (k / sp) * TAU; ctx.beginPath(); ctx.moveTo(Math.cos(an) * 3, Math.sin(an) * 3); ctx.lineTo(Math.cos(an + (V.id === 'race' ? 0 : 0.3)) * (rim - 1), Math.sin(an + (V.id === 'race' ? 0 : 0.3)) * (rim - 1)); ctx.stroke(); }
+    }
+    ctx.fillStyle = '#8a929c'; ctx.beginPath(); ctx.arc(0, 0, Math.max(5, r * 0.25), 0, TAU); ctx.fill();
+    ctx.fillStyle = '#d5d9de'; ctx.beginPath(); ctx.arc(0, 0, Math.max(2.5, r * 0.12), 0, TAU); ctx.fill();
     ctx.restore();
   }
   function spring(x1, y1, x2, y2, col) {
@@ -576,68 +754,120 @@ export function mount(root) {
     for (let k = 1; k < 9; k++) { const f = k / 9, o = k % 2 ? 4 : -4; ctx.lineTo(x1 + dx * f + nx * o, y1 + dy * f + ny * o); }
     ctx.lineTo(x2, y2); ctx.stroke();
   }
+  const shade = (hex, f) => { const n = parseInt(hex.slice(1), 16), c = (v) => Math.round(clamp(v * f, 0, 255)); return `rgb(${c(n >> 16)},${c((n >> 8) & 255)},${c(n & 255)})`; };
   function drawBike() {
     const crashed = state === 'crash';
+    const col = vColor(), dark = shade(col, 0.7);
     const L = (lx, ly) => rot(lx, ly);
     const poly = (pts, fill) => { ctx.fillStyle = fill; ctx.beginPath(); pts.forEach(([lx, ly], i) => { const [x, y] = L(lx, ly); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); }); ctx.closePath(); ctx.fill(); };
-    const line = (pts, col, w) => { ctx.strokeStyle = col; ctx.lineWidth = w; ctx.beginPath(); pts.forEach((pt, i) => { const [x, y] = pt.length === 3 ? [pt[0], pt[1]] : L(pt[0], pt[1]); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); }); ctx.stroke(); };
+    const line = (pts, c, w) => { ctx.strokeStyle = c; ctx.lineWidth = w; ctx.beginPath(); pts.forEach((pt, i) => { const [x, y] = pt.length === 3 ? [pt[0], pt[1]] : L(pt[0], pt[1]); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); }); ctx.stroke(); };
     const W3 = (q) => [q.x, q.y, 1]; // a point already in world coordinates
-    ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-    // swingarm and rear shock
-    line([[-6, 8], W3(R)], '#3a3f47', 7);
-    const [sx, sy] = L(-6, -12), mx = (L(-6, 8)[0] + R.x) / 2, my = (L(-6, 8)[1] + R.y) / 2;
-    spring(sx, sy, mx, my, '#ffb703');
-    wheel(R); wheel(F);
-    // front fork: dark outer tubes, chrome stanchions down to the axle
-    const [cx, cy] = L(30, -26), fx = F.x + (cx - F.x) * 0.45, fy = F.y + (cy - F.y) * 0.45;
-    line([[cx, cy, 1], [fx, fy, 1]], '#2a2e35', 7);
-    line([[fx, fy, 1], W3(F)], '#d5d9de', 4.5);
-    // exhaust pipe and silencer
-    line([[6, 6], [-4, 12], [-20, 6], [-34, -8]], '#a7adb5', 4);
-    poly([[-30, -12], [-52, -18], [-54, -12], [-32, -5]], '#5c636d');
-    // engine with cooling fins
-    poly([[-8, -6], [14, -8], [16, 12], [-6, 14]], '#4a4f57');
-    ctx.strokeStyle = '#6b727c'; ctx.lineWidth = 1.2;
-    for (let k = 0; k < 4; k++) { const [x1, y1] = L(-4 + k * 5, -6), [x2, y2] = L(-2 + k * 5, 10); ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke(); }
-    // frame tubes
-    line([[30, -26], [6, -4], [-6, 8]], '#c8102e', 4);
-    line([[30, -26], [-10, -20], [-6, 8]], '#c8102e', 3);
-    // plastics: rear fender, side panel with number, tank, seat, front fender, number plate
-    poly([[-22, -22], [-64, -30], [-62, -24], [-24, -14]], '#e63946');
-    poly([[-26, -20], [-4, -20], [-2, -4], [-20, -6]], '#f1f1f1');
-    const [nx, ny] = L(-13, -12); ctx.save(); ctx.translate(nx, ny); ctx.rotate(B.a); ctx.fillStyle = '#14233d'; ctx.font = '900 11px Nunito, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('7', 0, 0); ctx.restore();
-    poly([[-4, -22], [24, -26], [30, -18], [6, -12]], '#e63946');
-    poly([[-36, -22], [4, -25], [4, -21], [-36, -18]], '#1b1b1b');
-    poly([[34, -14], [58, -12], [52, -6], [34, -9]], '#e63946');
-    poly([[30, -36], [40, -32], [36, -20], [28, -22]], '#f1f1f1');
-    line([[26, -34], [30, -36]], '#1b1b1b', 3); // handlebar
-    // rider
-    if (!crashed) {
-      const ls = leanS;
-      const head = [ls * 13, -62 + Math.abs(ls) * 5 + (ls > 0 ? 4 : 0)];
-      const sh = [head[0] - 3, head[1] + 13], hip = [-10 + ls * 7, -26], knee = [10 + ls * 3, -20], foot = [2, 0], hand = [27, -34];
-      const elbow = [(sh[0] + hand[0]) / 2 + 2, (sh[1] + hand[1]) / 2 + 7];
-      line([hip, knee, foot], '#14233d', 7);                // leg
-      line([[foot[0] - 2, foot[1]], [foot[0] + 8, foot[1]]], '#f1f1f1', 6); // boot
-      line([hip, sh], '#2f7cf6', 10);                      // torso
-      line([sh, elbow, hand], '#2f7cf6', 5.5);               // arm
-      line([[hand[0], hand[1]], [hand[0] + 0.5, hand[1] + 0.5]], '#1b1b1b', 6); // glove
-      // helmet with visor and goggles
-      const [hx, hy] = L(head[0], head[1]);
+    const helmet = (hx, hy, hcol = '#ffd400') => {
       ctx.save(); ctx.translate(hx, hy); ctx.rotate(B.a);
-      ctx.fillStyle = '#ffd400'; ctx.beginPath(); ctx.arc(0, 0, HRAD + 1, 0, TAU); ctx.fill();
-      ctx.fillStyle = '#e63946'; ctx.fillRect(-HRAD, -3, HRAD * 2 - 2, 3);
-      ctx.fillStyle = '#ffd400'; ctx.beginPath(); ctx.moveTo(4, -9); ctx.lineTo(17, -6); ctx.lineTo(12, -3); ctx.lineTo(4, -4); ctx.fill(); // peak
+      ctx.fillStyle = hcol; ctx.beginPath(); ctx.arc(0, 0, 12, 0, TAU); ctx.fill();
+      ctx.fillStyle = col; ctx.fillRect(-11, -3, 20, 3);
       ctx.fillStyle = '#9fd8ff'; ctx.strokeStyle = '#14233d'; ctx.lineWidth = 2; ctx.beginPath(); ctx.roundRect(3, -3, 9, 6, 2); ctx.fill(); ctx.stroke();
-      ctx.fillStyle = '#ffd400'; ctx.beginPath(); ctx.moveTo(6, 4); ctx.lineTo(14, 6); ctx.lineTo(8, 11); ctx.fill(); // chin guard
       ctx.restore();
-    } else {
+    };
+    const fork = (top, frac = 0.45) => { const [cx, cy] = L(top[0], top[1]), fx = F.x + (cx - F.x) * frac, fy = F.y + (cy - F.y) * frac; line([[cx, cy, 1], [fx, fy, 1]], '#2a2e35', 7); line([[fx, fy, 1], W3(F)], '#d5d9de', 4.5); };
+    // a rider on a bike; pose: hip, shoulder, head, hand, knee, foot (bike coordinates)
+    const rider = (o) => {
+      const ls = leanS, hd = [o.head[0] + ls * 13, o.head[1] + Math.abs(ls) * 5 + (ls > 0 ? 4 : 0)];
+      const sh = [hd[0] - 3 + (o.sh?.[0] || 0), hd[1] + 13 + (o.sh?.[1] || 0)], hip = [o.hip[0] + ls * 7, o.hip[1]];
+      const elbow = [(sh[0] + o.hand[0]) / 2 + 2, (sh[1] + o.hand[1]) / 2 + 7];
+      line([hip, o.knee, o.foot], '#14233d', 7);
+      line([[o.foot[0] - 2, o.foot[1]], [o.foot[0] + 8, o.foot[1]]], '#f1f1f1', 6);
+      line([hip, sh], '#2f7cf6', 10);
+      line([sh, elbow, o.hand], '#2f7cf6', 5.5);
+      line([o.hand, [o.hand[0] + 0.5, o.hand[1] + 0.5]], '#1b1b1b', 6);
+      const [hx, hy] = L(hd[0], hd[1]); helmet(hx, hy);
+    };
+    ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    if (V.id === 'cross') {
+      line([[-6, 8], W3(R)], '#3a3f47', 7);
+      const [sx, sy] = L(-6, -12), mx = (L(-6, 8)[0] + R.x) / 2, my = (L(-6, 8)[1] + R.y) / 2;
+      spring(sx, sy, mx, my, '#ffb703');
+      wheel(R); wheel(F); fork([30, -26]);
+      line([[6, 6], [-4, 12], [-20, 6], [-34, -8]], '#a7adb5', 4);
+      poly([[-30, -12], [-52, -18], [-54, -12], [-32, -5]], '#5c636d');
+      poly([[-8, -6], [14, -8], [16, 12], [-6, 14]], '#4a4f57');
+      line([[30, -26], [6, -4], [-6, 8]], dark, 4); line([[30, -26], [-10, -20], [-6, 8]], dark, 3);
+      poly([[-22, -22], [-64, -30], [-62, -24], [-24, -14]], col);
+      poly([[-26, -20], [-4, -20], [-2, -4], [-20, -6]], '#f1f1f1');
+      poly([[-4, -22], [24, -26], [30, -18], [6, -12]], col);
+      poly([[-36, -22], [4, -25], [4, -21], [-36, -18]], '#1b1b1b');
+      poly([[34, -14], [58, -12], [52, -6], [34, -9]], col);
+      poly([[30, -36], [40, -32], [36, -20], [28, -22]], '#f1f1f1');
+      line([[26, -34], [30, -36]], '#1b1b1b', 3);
+      if (!crashed) rider({ head: [0, -62], hip: [-10, -26], knee: [10, -20], foot: [2, 0], hand: [27, -34] });
+    } else if (V.id === 'race') {
+      line([[-4, 4], W3(R)], '#3a3f47', 7);
+      wheel(R); wheel(F); fork([30, -22], 0.5);
+      line([[-10, 6], [-30, 2], [-46, -6]], '#a7adb5', 4);
+      poly([[-8, -8], [16, -10], [18, 8], [-6, 10]], '#4a4f57');
+      // full fairing, a high tail and a bubble windscreen
+      poly([[46, -6], [40, -22], [22, -28], [-8, -26], [-30, -30], [-46, -34], [-44, -24], [-24, -14], [-16, 6], [20, 8], [40, 2]], col);
+      poly([[-20, -12], [10, -12], [18, 4], [-12, 4]], dark);
+      poly([[40, -22], [30, -34], [22, -28]], '#9fd8ff');
+      poly([[-28, -30], [-6, -27], [-6, -23], [-28, -25]], '#1b1b1b');
+      ctx.fillStyle = '#fff'; { const [nx, ny] = L(10, -14); ctx.save(); ctx.translate(nx, ny); ctx.rotate(B.a); ctx.font = '900 10px Nunito, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('99', 0, 0); ctx.restore(); }
+      if (!crashed) rider({ head: [14, -46], sh: [-6, -2], hip: [-18, -30], knee: [4, -16], foot: [-6, -4], hand: [28, -28] });
+    } else if (V.id === 'chopper') {
+      line([[-8, 4], W3(R)], '#2b2b2b', 6);
+      wheel(R); wheel(F);
+      // a long raked chrome fork
+      { const [cx, cy] = L(30, -40); line([[cx, cy, 1], W3(F)], '#d5d9de', 5); }
+      line([[30, -40], [6, -26], [-10, -6], [-8, 4]], '#2b2b2b', 5); line([[30, -40], [-20, -30], [-8, 4]], '#2b2b2b', 4);
+      // V-twin engine and long exhausts
+      poly([[-6, -18], [4, -26], [10, -16], [0, -8]], '#c9ced6'); poly([[4, -18], [16, -26], [20, -14], [10, -8]], '#c9ced6');
+      poly([[-6, -8], [18, -8], [16, 6], [-4, 6]], '#7d848e');
+      line([[10, 2], [-20, 10], [-56, 6]], '#e4e8ee', 4); line([[6, -4], [-24, 4], [-58, -1]], '#e4e8ee', 4);
+      poly([[-40, -30], [-62, -18], [-60, -10], [-44, -16]], col);
+      poly([[-2, -36], [20, -40], [28, -32], [6, -26]], col);
+      poly([[-30, -30], [-4, -30], [-6, -24], [-28, -24]], '#5a3a22');
+      line([[30, -40], [24, -62], [20, -64]], '#d5d9de', 3);
+      if (!crashed) rider({ head: [-10, -58], sh: [-2, 0], hip: [-18, -28], knee: [8, -26], foot: [22, -6], hand: [20, -62] });
+    } else if (V.id === 'buggy') {
+      wheel(R); wheel(F);
+      line([[-44, 0], W3(R)], '#3a3f47', 6); line([[44, 0], W3(F)], '#3a3f47', 6);
+      spring(...L(-34, -18), ...L(-44, 4), '#ffb703'); spring(...L(34, -18), ...L(44, 4), '#ffb703');
+      // floor, body panels and the roll cage
+      poly([[-54, -6], [56, -6], [58, 4], [-52, 4]], '#3a3f47');
+      poly([[30, -20], [62, -14], [58, -4], [28, -4]], col);
+      poly([[-58, -24], [-30, -22], [-30, -4], [-56, -4]], col);
+      poly([[-40, -30], [-30, -26], [-30, -6], [-40, -6]], '#4a4f57');
+      line([[-34, -4], [-28, -52], [16, -52], [40, -12]], dark, 5); line([[-28, -52], [-4, -6]], dark, 4); line([[16, -52], [10, -6]], dark, 3);
+      // driver
+      line([[-14, -8], [-10, -32]], '#2f7cf6', 10); line([[-10, -30], [6, -24], [12, -24]], '#2f7cf6', 5);
+      line([[14, -30], [12, -18]], '#1b1b1b', 3); ctx.strokeStyle = '#1b1b1b'; ctx.lineWidth = 3; { const [qx, qy] = L(13, -26); ctx.beginPath(); ctx.ellipse(qx, qy, 2.5, 7, B.a, 0, TAU); ctx.stroke(); }
+      { const [hx, hy] = L(-4, -44); helmet(hx, hy, '#fff'); }
+    } else if (V.id === 'monster') {
+      // the big chassis with long shocks
+      line([[-50, 0], W3(R)], '#3a3f47', 8); line([[50, 0], W3(F)], '#3a3f47', 8);
+      spring(...L(-38, -10), ...L(-50, 12), '#ffb703'); spring(...L(38, -10), ...L(50, 12), '#ffb703');
+      spring(...L(-26, -10), ...L(-46, 16), '#ffb703'); spring(...L(26, -10), ...L(46, 16), '#ffb703');
+      wheel(R); wheel(F);
+      poly([[-60, -8], [62, -8], [62, 0], [-60, 0]], '#3a3f47');
+      // pickup body: bed, cab with windows, hood
+      poly([[-66, -34], [-22, -34], [-22, -8], [-64, -8]], col);
+      poly([[-22, -34], [-16, -64], [16, -64], [26, -36], [66, -32], [68, -10], [-22, -8]], col);
+      poly([[-14, -60], [-2, -60], [-2, -38], [-19, -38]], '#4f8fbf'); poly([[2, -60], [13, -60], [21, -38], [2, -38]], '#4f8fbf');
+      poly([[-66, -38], [-22, -38], [-22, -34], [-66, -34]], dark);
+      poly([[64, -28], [70, -28], [70, -16], [64, -16]], '#ffe066');
+      // flames on the side
+      ctx.fillStyle = '#ffb703'; { const pts = [[30, -16], [44, -22], [40, -16], [56, -20], [50, -12], [30, -11]]; ctx.beginPath(); pts.forEach(([a, b2], k) => { const [qx, qy] = L(a, b2); k ? ctx.lineTo(qx, qy) : ctx.moveTo(qx, qy); }); ctx.closePath(); ctx.fill(); }
+      // the driver's helmet in the window
+      { const [hx, hy] = L(4, -48); ctx.save(); ctx.translate(hx, hy); ctx.rotate(B.a); ctx.fillStyle = '#ffd400'; ctx.beginPath(); ctx.arc(0, 0, 8, 0, TAU); ctx.fill(); ctx.fillStyle = '#14233d'; ctx.fillRect(1, -2, 7, 4); ctx.restore(); }
+    }
+    if (crashed && !V.car) {
       // the rider tumbles off
       ctx.strokeStyle = '#2f7cf6'; ctx.lineWidth = 9; ctx.beginPath(); ctx.moveTo(Hd.x, Hd.y + 8); ctx.lineTo(Hd.x - 8, Hd.y + 34); ctx.stroke();
       ctx.strokeStyle = '#14233d'; ctx.lineWidth = 6; ctx.beginPath(); ctx.moveTo(Hd.x - 8, Hd.y + 34); ctx.lineTo(Hd.x + 8, Hd.y + 50); ctx.lineTo(Hd.x, Hd.y + 66); ctx.stroke();
       ctx.strokeStyle = '#2f7cf6'; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(Hd.x, Hd.y + 14); ctx.lineTo(Hd.x + 20, Hd.y + 6); ctx.stroke();
-      ctx.fillStyle = '#ffd400'; ctx.beginPath(); ctx.arc(Hd.x, Hd.y, HRAD + 1, 0, TAU); ctx.fill();
+      ctx.fillStyle = '#ffd400'; ctx.beginPath(); ctx.arc(Hd.x, Hd.y, 12, 0, TAU); ctx.fill();
       ctx.fillStyle = '#9fd8ff'; ctx.fillRect(Hd.x + 3, Hd.y - 3, 8, 6);
+    }
+    if (crashed) {
       ctx.fillStyle = '#ffd400'; ctx.font = '16px sans-serif'; ctx.textAlign = 'center';
       for (let k = 0; k < 3; k++) { const an = crashT * 4 + (k * TAU) / 3; ctx.fillText('★', Hd.x + Math.cos(an) * 20, Hd.y - 22 + Math.sin(an) * 5); }
     }

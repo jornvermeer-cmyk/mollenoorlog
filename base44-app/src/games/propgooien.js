@@ -2,11 +2,13 @@
 import { clamp, fitCanvas, injectCss, sfx, store, tone, wakeAudio, reportScore, DIFFS } from './common.js';
 
 const MODES = [
-  { z: 3.2, rb: 0.36, wind: 2 },
-  { z: 4.4, rb: 0.3, wind: 4.5 },
-  { z: 5.6, rb: 0.26, wind: 7 },
+  { z: 3.2, rb: 0.5, wind: 2 },
+  { z: 4.4, rb: 0.43, wind: 4.5 },
+  { z: 5.6, rb: 0.37, wind: 7 },
 ];
-const G = 9.8, RIM = 0.62, Y0 = 1.05, CAMZ = 1.6, CAMY = 2.2, TAU = Math.PI * 2;
+// BR = paper ball radius (m); FULL = when this many balls are in the bin, the cleaner comes to empty it
+const BR = 0.11, FULL = 12, PER_LAYER = 5;
+const G = 9.8, RIM = 0.72, Y0 = 1.05, CAMZ = 1.6, CAMY = 2.2, TAU = Math.PI * 2;
 
 const CSS = `
 .pg{position:absolute;inset:0;overflow:hidden;font-family:Nunito,system-ui,sans-serif;touch-action:none;user-select:none;-webkit-user-select:none}
@@ -36,7 +38,7 @@ export function mount(root, { difficulty = 0 } = {}) {
   let W = 300, H = 500, dpr = 1, F = 400, HOR = 200;
   const stopFit = fitCanvas(cv, (w, h, d) => { W = w; H = h; dpr = d; F = Math.min(w, h * 0.9) * 0.9; HOR = h * 0.36; });
 
-  let ball, wind, streak = 0, state = 'ready', t = 0, swipe = null, raf = 0, last = 0, msgT = 0, fanA = 0, binShake = 0;
+  let ball, wind, streak = 0, state = 'ready', t = 0, pile = 0, cleaner = null, clock = 0, walker = null, nextWalker = 6, swipe = null, raf = 0, last = 0, msgT = 0, fanA = 0, binShake = 0;
 
   const proj = (x, y, z) => { const s = F / (z + CAMZ); return [W / 2 + x * s, HOR + (CAMY - y) * s, s]; };
 
@@ -79,25 +81,70 @@ export function mount(root, { difficulty = 0 } = {}) {
         ball.vx += wind * 0.55 * h;
         ball.vy -= G * h;
         ball.x += ball.vx * h; ball.y += ball.vy * h; ball.z += ball.vz * h; ball.rot += ball.spin * h;
-        // crossing the rim plane on the way down
+        // crossing the rim plane on the way down: the centre inside the opening counts as in
+        // (the ball may touch the rim a bit, as it looks on screen); clearly on the rim it bounces off
+        const d = Math.hypot(ball.x, ball.z - mode.z);
         if (py > RIM && ball.y <= RIM && ball.vy < 0) {
-          const d = Math.hypot(ball.x, ball.z - mode.z);
-          if (d < mode.rb * 0.92) { ball.in = true; state = 'in'; t = 0; score(true); return; }
-          if (d < mode.rb * 1.2) {
-            // hit the rim: bounce
+          if (d < mode.rb) { ball.in = true; state = 'in'; t = 0; ball.slot = slot(pile); score(true); return; }
+          if (d < mode.rb + BR * 0.8) {
             const nx = ball.x / (d || 1), nz = (ball.z - mode.z) / (d || 1);
             ball.vx = nx * 1.6 + (Math.random() - 0.5); ball.vz = nz * 1.6; ball.vy = 1.8;
             binShake = 1; tone(260, 0.08, 'square', 0.08); say('Rand!', 700);
+          }
+        }
+        // below the rim the outside of the bin is solid: the ball bounces off its side instead of flying through
+        if (ball.y < RIM && !ball.in) {
+          const wr = mode.rb * (0.8 + 0.2 * ball.y / RIM) + BR;
+          if (d < wr && d > 0) {
+            const nx = ball.x / d, nz = (ball.z - mode.z) / d, vn = ball.vx * nx + ball.vz * nz;
+            ball.x = nx * wr; ball.z = mode.z + nz * wr;
+            if (vn < 0) { ball.vx -= 1.6 * vn * nx; ball.vz -= 1.6 * vn * nz; binShake = 0.6; tone(200, 0.06, 'triangle', 0.06); }
           }
         }
         if (ball.y <= 0.1) { ball.y = 0.1; state = 'miss'; t = 0; score(false); return; }
         if (ball.z > 9 || Math.abs(ball.x) > 6) { state = 'miss'; t = 0; score(false); return; }
       }
     } else if (state === 'in') {
-      ball.y = Math.max(0.15, ball.y - dt * 2); ball.x *= 0.9; ball.z += (mode.z - ball.z) * 0.2;
-      t += dt; if (t > 1) newThrow();
+      // drop onto the pile
+      const sl = ball.slot, k = Math.min(1, dt * 9);
+      ball.x += (sl.x - ball.x) * k; ball.z += (mode.z + sl.z - ball.z) * k; ball.y = Math.max(sl.y, ball.y - dt * 2.6); ball.rot += dt * 3;
+      t += dt;
+      if (t > 0.55 && !ball.added) { ball.added = true; pile++; tone(150, 0.05, 'triangle', 0.05); }
+      if (t > 0.8) {
+        if (pile >= FULL) { state = 'clean'; cleaner = { x: 4, phase: 'in', t: 0 }; say('Bijna vol!', 1300); }
+        else newThrow();
+      }
     } else if (state === 'miss') {
       t += dt; if (t > 1.1) newThrow();
+    } else if (state === 'clean') stepCleaner(dt);
+    stepOffice(dt);
+  }
+
+  // where ball number i lies in the bin (relative to the bin's centre): rings of 5, layer on layer
+  function slot(i) {
+    const layer = Math.floor(i / PER_LAYER), k = i % PER_LAYER;
+    const rr = Math.max(0.06, Math.min(0.26, mode.rb * 0.8 - BR * 0.95));
+    const a = (k / PER_LAYER) * TAU + layer * 0.63;
+    return { x: Math.cos(a) * rr, z: Math.sin(a) * rr * 0.9, y: BR * 0.9 + layer * 0.15 };
+  }
+
+  // the cleaner walks in, lifts the full bag out, carries it away; meanwhile you wait
+  function stepCleaner(dt) {
+    const c = cleaner, stop = mode.rb + 0.5;
+    c.t += dt;
+    if (c.phase === 'in') { c.x -= dt * 1.3; if (c.x <= stop) { c.x = stop; c.phase = 'lift'; c.t = 0; } }
+    else if (c.phase === 'lift') { if (c.t > 0.5 && pile) { pile = 0; sfx.tap(); } if (c.t > 1.4) { c.phase = 'out'; c.t = 0; } }
+    else if (c.phase === 'out') { c.x += dt * 1.3; if (c.x > 4.2) { cleaner = null; say('Weer leeg!', 900); newThrow(); } }
+  }
+
+  // background life in the office: colleagues typing, someone walking past with a coffee now and then
+  function stepOffice(dt) {
+    clock += dt;
+    if (walker) { walker.x += walker.dir * dt * 0.9; if (Math.abs(walker.x) > 3.6) walker = null; }
+    else if (clock > nextWalker) {
+      const dir = Math.random() < 0.5 ? 1 : -1;
+      walker = { x: -3.6 * dir, dir, shirt: ['#7b61ff', '#ff8c42', '#20a39e'][Math.floor(Math.random() * 3)], hair: ['#2b1d14', '#c98b3c', '#5a5a5a'][Math.floor(Math.random() * 3)] };
+      nextWalker = clock + 10 + Math.random() * 10;
     }
   }
 
@@ -217,25 +264,138 @@ export function mount(root, { difficulty = 0 } = {}) {
     ctx.fillStyle = '#ffe066'; ctx.save(); ctx.translate(mx - mr * 3.2, y - 4); ctx.rotate(-0.1); ctx.fillRect(-mr * 0.7, -mr * 0.9, mr * 1.4, mr * 1.4); ctx.restore();
   }
 
-  function drawBin() {
+  // ----- people (drawn flat, facing us, scaled to where they stand) -----
+  function billboard(x, y, z, fn) { const [sx, sy, s] = proj(x, y, z); ctx.save(); ctx.translate(sx, sy); ctx.scale(s, s); fn(); ctx.restore(); }
+  function rr(x, y, w, h, r, fill) { ctx.fillStyle = fill; ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x, y, w, h, r) : ctx.rect(x, y, w, h); ctx.fill(); }
+  // a standing person, 1.7 m; walk = phase of the stride (null = standing still)
+  function standing(o) {
+    const sw = o.walk == null ? 0 : Math.sin(o.walk) * 0.09;
+    rr(-0.14 + sw, -0.85, 0.12, 0.85, 0.05, o.pants || '#2b3445'); rr(0.02 - sw, -0.85, 0.12, 0.85, 0.05, o.pants || '#2b3445');
+    rr(-0.21, -1.45, 0.42, 0.66, 0.12, o.shirt);
+    ctx.fillStyle = '#f2c9a0'; ctx.beginPath(); ctx.arc(0, -1.57, 0.11, 0, TAU); ctx.fill();
+    ctx.fillStyle = o.hair; ctx.beginPath(); ctx.arc(0, -1.6, 0.115, Math.PI, TAU); ctx.fill();
+    if (o.cap) { rr(-0.13, -1.72, 0.26, 0.08, 0.03, o.cap); rr(o.dir > 0 ? 0.05 : -0.2, -1.66, 0.15, 0.035, 0.02, o.cap); }
+    ctx.fillStyle = '#1b1b1b'; ctx.beginPath(); ctx.arc(-0.04, -1.57, 0.012, 0, TAU); ctx.arc(0.04, -1.57, 0.012, 0, TAU); ctx.fill();
+    if (o.mug) { rr(0.2, -1.12, 0.09, 0.1, 0.02, '#fff'); }
+  }
+  // someone at a desk, seen from behind on an office chair. side: which wall they face (-1 left, 1 right)
+  function seated(o, side) {
+    const tm = clock + o.seed;
+    let bob = 0, lean = 0;
+    if (o.act === 'type') bob = Math.abs(Math.sin(tm * 9)) * 0.008;
+    if (o.act === 'think') lean = Math.sin(tm * 0.6) * 0.06;
+    if (o.act === 'phone') bob = Math.sin(tm * 2.2) * 0.012;
+    // chair base
+    ctx.fillStyle = '#2b3445'; ctx.fillRect(-0.03, -0.45, 0.06, 0.4); rr(-0.25, -0.06, 0.5, 0.05, 0.02, '#2b3445');
+    ctx.save(); ctx.rotate(lean * side);
+    // body and head
+    rr(-0.2, -1.05 - bob, 0.4, 0.58, 0.12, o.shirt);
+    ctx.fillStyle = '#f2c9a0'; ctx.beginPath(); ctx.arc(0, -1.18 - bob, 0.11, 0, TAU); ctx.fill();
+    ctx.fillStyle = o.hair; ctx.beginPath(); ctx.arc(0, -1.19 - bob, 0.112, 0, TAU); ctx.fill();
+    if (o.long) rr(-0.11, -1.2 - bob, 0.22, 0.24, 0.06, o.hair);
+    // arm: towards the desk (typing), or up to the ear (phone)
+    ctx.strokeStyle = o.shirt; ctx.lineWidth = 0.08; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(side * 0.17, -0.95 - bob);
+    if (o.act === 'phone') { ctx.lineTo(side * 0.24, -1.02); ctx.lineTo(side * 0.12, -1.2); ctx.stroke(); rr(side * 0.1 - 0.03, -1.27, 0.06, 0.14, 0.02, '#1b1b1b'); }
+    else { const hx = side * (0.36 + (o.act === 'type' ? Math.sin(tm * 11) * 0.015 : 0)); ctx.lineTo(hx, -0.8); ctx.stroke(); }
+    ctx.restore();
+    // chair back covers the lower back
+    rr(-0.22, -0.88, 0.44, 0.42, 0.1, '#3d4656');
+  }
+
+  const DESKS = [
+    { side: -1, z: 6.3, shirt: '#e85d75', hair: '#d9a441', long: true, act: 'phone', seed: 1.3, screen: '#2f7cf6' },
+    { side: 1, z: 6.2, shirt: '#f4a62a', hair: '#8b4a2b', act: 'think', seed: 4.1, screen: '#2fb24a' },
+    { side: -1, z: 4.3, shirt: '#2f7cf6', hair: '#3b2a1a', act: 'type', seed: 0, screen: '#8b5cf6' },
+    { side: 1, z: 4.1, shirt: '#2fb24a', hair: '#1b1b1b', long: true, act: 'type', seed: 2.2, screen: '#f4a62a' },
+  ];
+  function drawDesks() {
+    for (const d of DESKS) {
+      const sd = d.side, xi = sd * 2.45, xw = sd * 3.2, z0 = d.z - 0.6, z1 = d.z + 0.6, top = 0.74;
+      // desk: top, front and the side facing us
+      quad(P2(xi, top, z0), P2(xw, top, z0), P2(xw, top, z1), P2(xi, top, z1), '#eef1f5');
+      wallQuad(xi, 0.06, top, z0, z1, '#b9c2cd');
+      quad(P2(xi, top, z0), P2(xw, top, z0), P2(xw, top - 0.05, z0), P2(xi, top - 0.05, z0), '#9aa6b5');
+      quad(P2(xi, top - 0.05, z0), P2(xi + sd * 0.05, top - 0.05, z0), P2(xi + sd * 0.05, 0, z0), P2(xi, 0, z0), '#9aa6b5');
+      // monitor against the wall, screen turned to the room; it shows something that scrolls slowly
+      const xm = sd * 2.95;
+      wallQuad(xm, top, top + 0.12, d.z - 0.04, d.z + 0.04, '#2b3445');
+      wallQuad(xm, top + 0.1, top + 0.5, d.z - 0.32, d.z + 0.32, '#2b3445');
+      wallQuad(xm, top + 0.13, top + 0.47, d.z - 0.29, d.z + 0.29, '#1f2a3a');
+      const off = ((clock + d.seed) * 0.04) % 0.07;
+      for (let k = 0; k < 4; k++) { const y = top + 0.42 - k * 0.07 - off; if (y > top + 0.15) wallQuad(xm, y - 0.025, y, d.z - 0.25, d.z - 0.25 + 0.15 + ((k * 7 + d.seed * 10) % 5) * 0.06, k % 2 ? '#cfd8e3' : d.screen); }
+      // a mug and some paper
+      wallQuad(sd * 2.62, top, top + 0.1, z1 - 0.3, z1 - 0.22, '#ffffff');
+      quad(P2(sd * 2.55, top + 0.005, z0 + 0.12), P2(sd * 2.85, top + 0.005, z0 + 0.12), P2(sd * 2.85, top + 0.005, z0 + 0.4), P2(sd * 2.55, top + 0.005, z0 + 0.4), '#ffffff');
+      billboard(sd * 2.05, 0, d.z, () => seated(d, sd));
+    }
+  }
+
+  function drawWalker() {
+    if (!walker) return;
+    billboard(walker.x, 0, 7.3, () => standing({ shirt: walker.shirt, hair: walker.hair, walk: clock * 7, mug: true, dir: walker.dir }));
+  }
+
+  function drawCleaner() {
+    if (!cleaner) return;
+    const c = cleaner, walking = c.phase !== 'lift';
+    billboard(c.x, 0, mode.z, () => {
+      standing({ shirt: '#4f7cac', pants: '#3a5a80', hair: '#6b4a2b', cap: '#e63946', walk: walking ? clock * 8 : null, dir: c.phase === 'out' ? 1 : -1 });
+      // vest stripe
+      rr(-0.21, -1.12, 0.42, 0.06, 0.02, '#ffe066');
+      // arm towards the bin while lifting; the full bag over the shoulder on the way out
+      ctx.strokeStyle = '#4f7cac'; ctx.lineWidth = 0.08; ctx.lineCap = 'round';
+      if (c.phase === 'lift') { const up = Math.min(1, c.t / 0.6); ctx.beginPath(); ctx.moveTo(-0.18, -1.35); ctx.lineTo(-0.45, -1.0 - up * 0.3); ctx.stroke(); }
+      if (c.phase === 'out' || (c.phase === 'lift' && c.t > 0.5)) {
+        ctx.fillStyle = '#2b2b2b'; ctx.beginPath(); ctx.ellipse(c.phase === 'out' ? 0.22 : -0.5, c.phase === 'out' ? -1.5 : -1.25, 0.2, 0.26, 0.3, 0, TAU); ctx.fill();
+        ctx.fillStyle = '#4a4a4a'; ctx.beginPath(); ctx.arc(c.phase === 'out' ? 0.22 : -0.5, c.phase === 'out' ? -1.75 : -1.5, 0.05, 0, TAU); ctx.fill();
+      }
+    });
+  }
+
+  // an open wire-mesh office bin: you can see the paper balls piling up inside
+  function binGeo() {
     const z = mode.z, rb = mode.rb, sh = Math.sin(performance.now() / 30) * binShake * 0.03;
-    const b1 = proj(-rb * 0.78 + sh, 0, z), b2 = proj(rb * 0.78 + sh, 0, z), t1 = proj(-rb + sh, RIM, z), t2 = proj(rb + sh, RIM, z);
-    // shadow
-    ctx.fillStyle = 'rgba(0,0,0,.18)'; ctx.beginPath(); ctx.ellipse((b1[0] + b2[0]) / 2, b1[1], (b2[0] - b1[0]) * 0.7, (b2[0] - b1[0]) * 0.12, 0, 0, TAU); ctx.fill();
-    // inside rim (back)
-    const rimC = proj(sh, RIM, z), rimRx = (t2[0] - t1[0]) / 2, rimRy = rimRx * 0.28;
-    ctx.fillStyle = '#4a5568'; ctx.beginPath(); ctx.ellipse(rimC[0], rimC[1], rimRx, rimRy, 0, 0, TAU); ctx.fill();
-    return { b1, b2, t1, t2, rimC, rimRx, rimRy };
+    const top = proj(sh, RIM, z), bot = proj(sh, 0, z);
+    const trx = proj(rb + sh, RIM, z)[0] - top[0], brx = proj(rb * 0.8 + sh, 0, z)[0] - bot[0];
+    // vertical squash of the ellipses: how much we look down on them
+    const tq = (proj(sh, RIM, z - rb)[1] - proj(sh, RIM, z + rb)[1]) / 2, bq = (proj(sh, 0, z - rb * 0.8)[1] - proj(sh, 0, z + rb * 0.8)[1]) / 2;
+    return { top, bot, trx, brx, tq, bq, sh };
+  }
+  function drawBinBack(b) {
+    ctx.fillStyle = 'rgba(0,0,0,.18)'; ctx.beginPath(); ctx.ellipse(b.bot[0], b.bot[1], b.brx * 1.25, b.bq * 1.3, 0, 0, TAU); ctx.fill();
+    // inside wall (the back half) and the floor of the bin
+    ctx.fillStyle = '#4a5568';
+    ctx.beginPath(); ctx.ellipse(b.top[0], b.top[1], b.trx, b.tq, 0, Math.PI, TAU); ctx.lineTo(b.bot[0] + b.brx, b.bot[1]); ctx.ellipse(b.bot[0], b.bot[1], b.brx, b.bq, 0, 0, Math.PI, false); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#3a4352'; ctx.beginPath(); ctx.ellipse(b.bot[0], b.bot[1], b.brx, b.bq, 0, 0, TAU); ctx.fill();
+    meshLines(b, Math.PI, TAU, 'rgba(255,255,255,.12)');
+  }
+  function meshLines(b, a0, a1, col) {
+    ctx.strokeStyle = col; ctx.lineWidth = 1.2;
+    for (let k = 0; k <= 16; k++) {
+      const a = a0 + ((a1 - a0) * k) / 16;
+      ctx.beginPath(); ctx.moveTo(b.top[0] + Math.cos(a) * b.trx, b.top[1] + Math.sin(a) * b.tq); ctx.lineTo(b.bot[0] + Math.cos(a) * b.brx, b.bot[1] + Math.sin(a) * b.bq); ctx.stroke();
+    }
+    for (let k = 1; k < 5; k++) {
+      const f = k / 5, cx = b.top[0] + (b.bot[0] - b.top[0]) * f, cy = b.top[1] + (b.bot[1] - b.top[1]) * f;
+      ctx.beginPath(); ctx.ellipse(cx, cy, b.trx + (b.brx - b.trx) * f, b.tq + (b.bq - b.tq) * f, 0, Math.min(a0, a1), Math.max(a0, a1)); ctx.stroke();
+    }
+  }
+  function drawPile(b) {
+    const list = [];
+    for (let i = 0; i < pile; i++) list.push(slot(i));
+    list.sort((p, q) => q.z - p.z || p.y - q.y);
+    for (const sl of list) paperBall(mode.z + sl.z, sl.y, sl.x + b.sh, (sl.x * 7 + sl.y * 13) % TAU);
   }
   function drawBinFront(b) {
-    const g = ctx.createLinearGradient(b.t1[0], 0, b.t2[0], 0);
-    g.addColorStop(0, '#5b8def'); g.addColorStop(0.5, '#8fb4ff'); g.addColorStop(1, '#3f6fd1');
-    ctx.fillStyle = g;
-    ctx.beginPath(); ctx.moveTo(b.t1[0], b.t1[1]); ctx.lineTo(b.t2[0], b.t2[1]); ctx.lineTo(b.b2[0], b.b2[1]); ctx.lineTo(b.b1[0], b.b1[1]); ctx.closePath(); ctx.fill();
-    ctx.strokeStyle = '#2c4f9e'; ctx.lineWidth = Math.max(2, b.rimRx * 0.08);
-    ctx.beginPath(); ctx.ellipse(b.rimC[0], b.rimC[1], b.rimRx, b.rimRy, 0, 0, Math.PI); ctx.stroke();
-    ctx.strokeStyle = 'rgba(255,255,255,.35)'; ctx.lineWidth = 2;
-    for (let k = 1; k < 4; k++) { const f = k / 4; ctx.beginPath(); ctx.moveTo(b.t1[0] + (b.t2[0] - b.t1[0]) * f, b.t1[1] + 4); ctx.lineTo(b.b1[0] + (b.b2[0] - b.b1[0]) * f, b.b1[1] - 4); ctx.stroke(); }
+    // the front half: see-through mesh with a solid rim and foot ring
+    ctx.fillStyle = 'rgba(58,67,82,.35)';
+    ctx.beginPath(); ctx.ellipse(b.top[0], b.top[1], b.trx, b.tq, 0, 0, Math.PI); ctx.lineTo(b.bot[0] - b.brx, b.bot[1]); ctx.ellipse(b.bot[0], b.bot[1], b.brx, b.bq, 0, Math.PI, 0, true); ctx.closePath(); ctx.fill();
+    meshLines(b, 0, Math.PI, 'rgba(30,36,46,.75)');
+    ctx.strokeStyle = '#2b3445'; ctx.lineWidth = Math.max(3, b.trx * 0.07);
+    ctx.beginPath(); ctx.ellipse(b.top[0], b.top[1], b.trx, b.tq, 0, 0, TAU); ctx.stroke();
+    ctx.lineWidth = Math.max(2, b.brx * 0.06); ctx.beginPath(); ctx.ellipse(b.bot[0], b.bot[1], b.brx, b.bq, 0, 0, Math.PI); ctx.stroke();
+    // while being emptied: the bag's edge sticks out over the rim
+    if (cleaner && cleaner.phase === 'lift' && cleaner.t < 0.5) { ctx.fillStyle = '#2b2b2b'; ctx.beginPath(); ctx.ellipse(b.top[0], b.top[1] - b.tq * 0.5, b.trx * 0.9, b.tq * 1.2, 0, Math.PI, TAU); ctx.fill(); }
   }
 
   function drawFan() {
@@ -269,12 +429,16 @@ export function mount(root, { difficulty = 0 } = {}) {
   }
 
   function drawBall() {
-    const [x, y, s] = proj(ball.x, ball.y, ball.z);
-    const r = s * 0.11;
-    // shadow on the floor
-    const sh = proj(ball.x, 0, ball.z);
-    ctx.fillStyle = 'rgba(0,0,0,.15)'; ctx.beginPath(); ctx.ellipse(sh[0], sh[1], r, r * 0.3, 0, 0, TAU); ctx.fill();
-    ctx.save(); ctx.translate(x, y); ctx.rotate(ball.rot);
+    if (!ball.in) {
+      const sh = proj(ball.x, 0, ball.z), r0 = sh[2] * BR;
+      ctx.fillStyle = 'rgba(0,0,0,.15)'; ctx.beginPath(); ctx.ellipse(sh[0], sh[1], r0, r0 * 0.3, 0, 0, TAU); ctx.fill();
+    }
+    paperBall(ball.z, ball.y, ball.x, ball.rot);
+  }
+  function paperBall(bz, by, bx, rot) {
+    const [x, y, s] = proj(bx, by, bz);
+    const r = s * BR;
+    ctx.save(); ctx.translate(x, y); ctx.rotate(rot);
     ctx.fillStyle = '#ffffff'; ctx.strokeStyle = '#b9c2cf'; ctx.lineWidth = Math.max(1, r * 0.08);
     ctx.beginPath();
     for (let k = 0; k < 11; k++) { const a = (k / 11) * TAU, rr = r * (0.88 + ((k * 37) % 7) / 40); ctx.lineTo(Math.cos(a) * rr, Math.sin(a) * rr); }
@@ -286,12 +450,19 @@ export function mount(root, { difficulty = 0 } = {}) {
   function draw() {
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     drawRoom();
+    drawWalker();
+    drawDesks();
     drawFan();
-    const b = drawBin();
-    const behind = ball.z > mode.z || ball.in;
+    const b = binGeo();
+    // a ball behind the bin is drawn first: through the mesh you still see where it went
+    const behind = !ball.in && ball.z > mode.z && ball.y < RIM + 0.3;
     if (behind) drawBall();
+    drawBinBack(b);
+    drawPile(b);
+    if (ball.in) drawBall();
     drawBinFront(b);
-    if (!behind) drawBall();
+    drawCleaner();
+    if (!behind && !ball.in) drawBall();
     // desk edge at the front
     drawDesk();
     // swipe hint arrow
