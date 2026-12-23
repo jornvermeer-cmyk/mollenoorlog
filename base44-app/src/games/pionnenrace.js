@@ -1,6 +1,6 @@
 // Pionnenrace: four colours race their four pawns around the board. Roll a six to come out,
 // land on someone to send them home, and get all four pawns into your own lane.
-// One to four children on one device; the computer plays the other colours.
+// One to four children on one device, each picking a colour; the computer plays the other colours.
 import { injectCss, sfx, tone, wakeAudio, dialog, fitCanvas } from './common.js';
 
 const COLS = [
