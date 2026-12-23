@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { GameShell } from "@/components/GameShell";
 import { mount } from "@/games/flipperkast";
+// Pinball: the table is chosen in the game's own menu, so no level picker.
 
 export const Route = createFileRoute("/flipperkast")({
   ssr: false,

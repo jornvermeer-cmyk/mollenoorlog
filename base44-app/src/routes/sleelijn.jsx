@@ -12,6 +12,7 @@ export const Route = createFileRoute("/sleelijn")({
 });
 
 // The game gets a small helper for the account's 3 save slots (SleeLevel records, owner-only).
+// Sleetje Glijden page.
 function SleelijnPage() {
   const auth = useAuth();
   const authRef = useRef(auth);

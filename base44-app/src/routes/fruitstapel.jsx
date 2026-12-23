@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { GameShell } from "@/components/GameShell";
 import { mount } from "@/games/fruitstapel";
+// Fruitstapel: rolling fruit (with a coconut), merging where the newest piece lands.
 
 export const Route = createFileRoute("/fruitstapel")({
   ssr: false,
