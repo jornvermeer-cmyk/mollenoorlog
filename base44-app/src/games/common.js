@@ -128,7 +128,7 @@ export function wakeAudio() {
   if (!ac) { try { ac = new (window.AudioContext || window.webkitAudioContext)(); } catch { return; } }
   if (ac.state !== 'running') ac.resume().catch(() => {});
   if (!unlocked) {
-    // a silent sound started inside the tap unlocks the speaker on older iPads
+    // a silent sound started inside the tap unlocks the speaker on older iPads and iPhones
     try { const b = ac.createBuffer(1, 1, 22050), src = ac.createBufferSource(); src.buffer = b; src.connect(ac.destination); src.start(0); unlocked = true; } catch { /* ignore */ }
   }
 }
