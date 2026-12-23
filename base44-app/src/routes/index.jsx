@@ -459,20 +459,20 @@ function Hub() {
           <h1 className="font-['Bungee',sans-serif] text-[clamp(40px,9vw,72px)] leading-none text-[#ffbe0b] [text-shadow:0_4px_0_#b5452a,0_8px_18px_rgba(0,0,0,.35)]">Speeldoos</h1>
           <p className="mt-2 text-lg font-bold text-white/80">{active ? `Hoi ${active.name}! Kies een spelletje` : "Kies een spelletje"}</p>
         </header>
-        <main className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <main className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 lg:grid-cols-4">
           {GAMES.map(({ to, name, text, bg, Art, online }) => (
             <Link
               key={to}
               to={to}
-              className={`group flex flex-col overflow-hidden rounded-[28px] bg-gradient-to-b ${bg} shadow-[0_10px_0_rgba(0,0,0,.25)] transition active:translate-y-[4px] active:shadow-[0_6px_0_rgba(0,0,0,.25)] focus-visible:outline focus-visible:outline-[4px] focus-visible:outline-[#ffbe0b]`}
+              className={`group flex flex-col overflow-hidden rounded-[22px] sm:rounded-[28px] bg-gradient-to-b ${bg} shadow-[0_10px_0_rgba(0,0,0,.25)] transition active:translate-y-[4px] active:shadow-[0_6px_0_rgba(0,0,0,.25)] focus-visible:outline focus-visible:outline-[4px] focus-visible:outline-[#ffbe0b]`}
             >
-              <div className="flex h-[150px] items-center justify-center p-3 transition group-hover:scale-[1.04]"><Art /></div>
-              <div className="bg-black/15 px-5 pb-5 pt-3">
-                <div className="flex items-center gap-2">
-                  <h2 className="font-['Bungee',sans-serif] text-[24px] leading-tight [text-shadow:0_2px_0_rgba(0,0,0,.2)]">{name}</h2>
+              <div className="flex h-[92px] items-center justify-center p-2 sm:h-[130px] sm:p-3 transition group-hover:scale-[1.04]"><Art /></div>
+              <div className="flex-1 bg-black/15 px-3 pb-3 pt-2 sm:px-4 sm:pb-4">
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                  <h2 className="font-['Bungee',sans-serif] text-[clamp(12px,3.6vw,22px)] leading-tight [overflow-wrap:anywhere] [text-shadow:0_2px_0_rgba(0,0,0,.2)]">{name}</h2>
                   {online && <span className="rounded-full bg-white/25 px-2 py-0.5 text-xs font-black">ook online</span>}
                 </div>
-                <p className="mt-1 text-[15px] font-bold leading-snug text-white/90">{text}</p>
+                <p className="mt-1 line-clamp-3 text-[12px] font-bold leading-snug text-white/90 sm:text-[14px]">{text}</p>
               </div>
             </Link>
           ))}
