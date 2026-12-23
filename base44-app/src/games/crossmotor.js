@@ -197,7 +197,7 @@ export function mount(root) {
   const stopFit = fitCanvas(cv, (w, h, d) => { W = w; H = h; dpr = d; Z = clamp(h / 640, 0.7, 1.4); });
 
   const best = store.get('cm-best2', {});
-  // records from the earlier tracks (before the obstacle course): different courses, so they are shown apart, never thrown away
+  // records from the earlier tracks (before the obstacle course): different courses, so they are shown apart and never thrown away
   const OLD_TRACKS = ['Oefenbaan', 'Schansen & ravijnen', 'Extreme hindernisbaan', 'Bos & modder', 'Stuntpark'];
   const oldBest = store.get('cm-best', {});
   // garage: coins, owned vehicles, the chosen one and a colour per vehicle
