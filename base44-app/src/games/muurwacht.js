@@ -1,4 +1,4 @@
-// Muurwacht: stickman archers on three walls hold off waves of enemies. Earn coins, buy archers and better arrows.
+// Muurwacht: stickman archers on three walls hold off waves of enemies. Earn coins, buy archers, better arrows and a longer aim line.
 import { clamp, dialog, fitCanvas, injectCss, sfx, store, tone, wakeAudio, reportScore, DIFFS } from './common.js';
 
 const MODES = [
