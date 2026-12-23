@@ -55,15 +55,18 @@ export function mount(root, { difficulty = 0 } = {}) {
     if (s >= 40 && pawns.some((q) => q.c === p.c && q.s >= 40 && q.s < s && q.s > p.s)) return false;
     return true;
   }
-  function newGame(nHuman) {
-    human = [0, 1, 2, 3].map((i) => i < nHuman);
+  // the colours the children picked, in order: who[c] = 'Speler 2' (only shown with more than one child)
+  let who = [];
+  function newGame(picked) {
+    human = [0, 1, 2, 3].map((c) => picked.includes(c));
+    who = [0, 1, 2, 3].map((c) => (picked.length > 1 && picked.includes(c) ? `Speler ${picked.indexOf(c) + 1}` : ''));
     pawns = []; for (let c = 0; c < 4; c++) for (let i = 0; i < 4; i++) pawns.push({ c, i, s: -1, x: 0, y: 0 });
     for (const p of pawns) { const [x, y] = cell(p); p.x = x; p.y = y; }
     finished = []; turn = 0; startTurn();
   }
   function startTurn() {
     phase = 'roll'; tries = 0; movable = [];
-    whoEl.innerHTML = `<span style="color:${COLS[turn].d}">${COLS[turn].name}</span>${human[turn] ? '' : ' 🤖'}`;
+    whoEl.innerHTML = `${who[turn] ? who[turn] + ': ' : ''}<span style="color:${COLS[turn].d}">${COLS[turn].name}</span>${human[turn] ? '' : ' 🤖'}`;
     dieBtn.style.outlineColor = COLS[turn].c;
     dieBtn.classList.toggle('go', human[turn]);
     hintEl.textContent = human[turn] ? 'Tik de dobbelsteen!' : '';
@@ -130,7 +133,7 @@ export function mount(root, { difficulty = 0 } = {}) {
       if (pawns.filter((q) => q.c === p.c).every((q) => q.s >= 40) && !finished.includes(p.c)) {
         finished.push(p.c); sfx.win();
         if (finished.length === 1) {
-          setTimeout(() => dialog(el, { title: `${COLS[p.c].name} wint!`, text: human[p.c] ? 'Alle vier de pionnen zijn thuis. Knap!' : 'De computer was dit keer het snelst.', stars: human[p.c] ? 3 : 0,
+          setTimeout(() => dialog(el, { title: `${who[p.c] ? `${who[p.c]} (${COLS[p.c].name})` : COLS[p.c].name} wint!`, text: human[p.c] ? 'Alle vier de pionnen zijn thuis. Knap!' : 'De computer was dit keer het snelst.', stars: human[p.c] ? 3 : 0,
             buttons: [{ label: 'Nog een keer', onClick: () => setup() }, { label: 'Verder spelen', alt: true, onClick: () => endTurn() }] }), 700);
           return;
         }
@@ -146,7 +149,19 @@ export function mount(root, { difficulty = 0 } = {}) {
   }
   function setup() {
     phase = 'setup';
-    dialog(el, { title: 'Hoeveel kinderen spelen er?', text: 'De computer speelt de andere kleuren.', buttons: [1, 2, 3, 4].map((n) => ({ label: `${n} ${n === 1 ? 'speler' : 'spelers'}`, alt: n > 1, onClick: () => newGame(n) })) });
+    dialog(el, { title: 'Hoeveel kinderen spelen er?', text: 'De computer speelt de andere kleuren.', buttons: [1, 2, 3, 4].map((n) => ({ label: `${n} ${n === 1 ? 'speler' : 'spelers'}`, alt: n > 1, onClick: () => pickColours(n, []) })) });
+  }
+  // every child picks a colour in turn; the last colour of four children goes by itself. Red always starts.
+  const DOT = ['🔴', '🟡', '🟢', '🔵'];
+  function pickColours(n, picked) {
+    const free = [0, 1, 2, 3].filter((c) => !picked.includes(c));
+    if (picked.length === n) return newGame(picked);
+    if (free.length === 1) return newGame([...picked, free[0]]);
+    dialog(el, {
+      title: n === 1 ? 'Welke kleur ben jij?' : `Speler ${picked.length + 1}: kies je kleur`,
+      text: n === 1 ? 'De computer speelt de andere kleuren. Rood begint.' : 'Rood begint.',
+      buttons: free.map((c) => ({ label: `${DOT[c]} ${COLS[c].name}`, alt: true, onClick: () => { sfx.tap(); pickColours(n, [...picked, c]); } })),
+    });
   }
 
   function drawDie() {
