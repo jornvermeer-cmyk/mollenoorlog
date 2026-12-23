@@ -1,4 +1,4 @@
-// Crossmotor: ride a motorbike from left to right over a course of ramps, gaps, seesaws and crates.
+// WitteCross (route: crossmotor): ride a bike (or buggy, truck...) left to right over ramps, gaps, logs, mud and kickers.
 // Gas, brake and leaning; land flips for time bonus; the helmet may not touch the ground.
 import { clamp, dialog, engineSound, fitCanvas, injectCss, sfx, store, tone, wakeAudio, reportScore, DIFFS } from './common.js';
 
