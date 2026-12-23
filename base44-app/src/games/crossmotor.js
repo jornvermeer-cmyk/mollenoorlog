@@ -1,5 +1,6 @@
 // WitteCross (route: crossmotor): ride a bike (or buggy, truck...) left to right over ramps, gaps, logs, mud and kickers.
-// Gas, brake and leaning; land flips for time bonus; the helmet may not touch the ground.
+// Gas, brake and leaning: lean back to lift the front wheel over logs, tyres and steps (then gas, the rear follows).
+// Land flips for time bonus; the helmet may not touch the ground; after a fall you are straight back at the last flag.
 import { clamp, dialog, engineSound, fitCanvas, injectCss, sfx, store, tone, wakeAudio, reportScore, DIFFS } from './common.js';
 
 const GRAV = 1500, TAU = Math.PI * 2;
@@ -10,11 +11,11 @@ const GRAV = 1500, TAU = Math.PI * 2;
 //  lift/liftLean how much gas lifts the front (more when you lean back), airAcc/airMax how fast you turn in the air,
 //  head/hr where the rider's head (or the roof) is: touching the ground there is a crash.
 const VEHICLES = [
-  { id: 'cross', name: 'Crossmotor', price: 0, text: 'Licht en wendbaar: de alleskunner.', wr: 17, half: 37, L0: 22, lmin: 8, lmax: 29, sk: 90, sd: 6, power: 32000, vmax: 900, grip: 1.4, I: 1500, leanG: 18000, lift: 0.2, liftLean: 1.25, airAcc: 42, airMax: 10.5, head: [0, -62], hr: 11, pitch: 1 },
-  { id: 'buggy', name: 'Buggy', price: 120, text: 'Veel grip en een rolkooi: stabiel over hobbels.', wr: 20, half: 44, L0: 22, lmin: 8, lmax: 32, sk: 110, sd: 8, power: 34000, vmax: 900, grip: 1.8, I: 2100, leanG: 21000, lift: 0.2, liftLean: 1.1, airAcc: 30, airMax: 8, head: [-4, -44], hr: 12, pitch: 0.85, car: true },
-  { id: 'chopper', name: 'Chopper', price: 200, text: 'Lang, laag en relaxed. Moeilijker te draaien.', wr: 18, half: 47, L0: 16, lmin: 6, lmax: 22, sk: 100, sd: 8, power: 33000, vmax: 1000, grip: 1.4, I: 2500, leanG: 17000, lift: 0.2, liftLean: 1.1, airAcc: 26, airMax: 7, head: [-10, -58], hr: 11, pitch: 0.65 },
-  { id: 'monster', name: 'Monstertruck', price: 300, text: 'Gigantische wielen: rijdt overal overheen.', wr: 31, half: 50, L0: 26, lmin: 8, lmax: 44, sk: 75, sd: 6, power: 36000, vmax: 820, grip: 1.9, I: 2900, leanG: 24000, lift: 0.2, liftLean: 1.15, airAcc: 26, airMax: 7, head: [0, -52], hr: 13, pitch: 0.7, car: true },
-  { id: 'race', name: 'Racemotor', price: 450, text: 'Supersnel! Maar remmen en landen is lastiger.', wr: 15, half: 39, L0: 17, lmin: 7, lmax: 22, sk: 105, sd: 11, power: 40000, vmax: 1550, grip: 1.6, I: 1800, leanG: 17000, lift: 0.2, liftLean: 1.15, airAcc: 36, airMax: 9, head: [14, -46], hr: 11, pitch: 1.35 },
+  { id: 'cross', name: 'Crossmotor', price: 0, text: 'Licht en wendbaar: de alleskunner.', wr: 17, half: 37, L0: 22, lmin: 8, lmax: 29, sk: 90, sd: 6, power: 32000, vmax: 900, grip: 1.4, I: 1500, leanG: 18000, lift: 0.2, wheelie: 0.62, lk: 40, liftLean: 1.25, airAcc: 42, airMax: 10.5, head: [0, -62], hr: 11, pitch: 1 },
+  { id: 'buggy', name: 'Buggy', price: 120, text: 'Veel grip en een rolkooi: stabiel over hobbels.', wr: 20, half: 44, L0: 22, lmin: 8, lmax: 32, sk: 110, sd: 8, power: 34000, vmax: 900, grip: 1.8, I: 2100, leanG: 21000, lift: 0.2, wheelie: 0.45, lk: 30, liftLean: 1.1, airAcc: 30, airMax: 8, head: [-4, -44], hr: 12, pitch: 0.85, car: true },
+  { id: 'chopper', name: 'Chopper', price: 200, text: 'Lang, laag en relaxed. Moeilijker te draaien.', wr: 18, half: 47, L0: 16, lmin: 6, lmax: 22, sk: 100, sd: 8, power: 33000, vmax: 1000, grip: 1.4, I: 2500, leanG: 17000, lift: 0.2, wheelie: 0.5, lk: 28, liftLean: 1.1, airAcc: 26, airMax: 7, head: [-10, -58], hr: 11, pitch: 0.65 },
+  { id: 'monster', name: 'Monstertruck', price: 300, text: 'Gigantische wielen: rijdt overal overheen.', wr: 31, half: 50, L0: 26, lmin: 8, lmax: 44, sk: 75, sd: 6, power: 36000, vmax: 820, grip: 1.9, I: 2900, leanG: 24000, lift: 0.2, wheelie: 0.5, lk: 30, liftLean: 1.15, airAcc: 26, airMax: 7, head: [0, -52], hr: 13, pitch: 0.7, car: true },
+  { id: 'race', name: 'Racemotor', price: 450, text: 'Supersnel! Maar remmen en landen is lastiger.', wr: 15, half: 39, L0: 17, lmin: 7, lmax: 22, sk: 105, sd: 11, power: 40000, vmax: 1550, grip: 1.6, I: 1800, leanG: 17000, lift: 0.2, wheelie: 0.55, lk: 36, liftLean: 1.15, airAcc: 36, airMax: 9, head: [14, -46], hr: 11, pitch: 1.35 },
 ];
 const COLORS = ['#e63946', '#2f7cf6', '#2fb24a', '#ffd400', '#f77f00', '#7b2cbf'];
 
@@ -56,16 +57,17 @@ const CSS = `
 `;
 
 const LEVELS = [
-  { name: 'Oefenbaan', color: '#2fb24a', text: 'Rustige heuvels, een schansje en een paar kratten.', stars: [8.5, 11] },
-  { name: 'Schansen & ravijnen', color: '#f4a62a', text: 'Spring over ravijnen, rij over een brug en een wipwap.', stars: [13.8, 18] },
-  { name: 'Extreme hindernisbaan', color: '#e63946', text: 'Treden, modder, steile hellingen, grote gaten en wipwaps.', stars: [20.5, 26] },
-  { name: 'Bos & modder', color: '#6a994e', text: 'Boomstammen, modderbaden en treden: hou je vaart erin!', stars: [19, 25] },
-  { name: 'Stuntpark', color: '#7b2cbf', text: 'Grote kickers met mooie landingen: tijd voor salto\'s!', stars: [14, 18] },
+  { name: 'Oefenbaan', color: '#2fb24a', text: 'Leer het trucje: leun achterover en je voorwiel gaat omhoog. Zo kom je over banden en balen.', stars: [16.5, 23] },
+  { name: 'Boerderij', color: '#f4a62a', text: 'Hooibalen, modder, een wipwap en een sloot om overheen te springen.', stars: [26.5, 36] },
+  { name: 'Bos', color: '#6a994e', text: 'Boomstammen, keien, boomwortels en een brug. Voorwiel op!', stars: [30.5, 42] },
+  { name: 'Bouwplaats', color: '#e76f51', text: 'Betonbuizen, pallets, betonblokken en een trap omhoog.', stars: [31, 42] },
+  { name: 'Steengroeve', color: '#7d8597', text: 'Keien, trappen, diepe sprongen en ravijnen. Voor echte crossers!', stars: [32, 43] },
+  { name: 'Stuntpark', color: '#7b2cbf', text: 'Grote kickers, tafels en mooie landingen: tijd voor salto\'s!', stars: [21, 30] },
 ];
 
 // ---------- level building ----------
 function build(n) {
-  const pieces = [], bridges = [], seesaws = [], crates = [], checkpoints = [], logs = [], muds = [];
+  const pieces = [], bridges = [], seesaws = [], crates = [], checkpoints = [], logs = [], muds = [], decos = [], hints = [];
   let x = 0, y = 400, cur = [[-400, 400], [0, 400]];
   let deep = 400;
   const pt = (nx, ny) => { x = nx; y = ny; cur.push([x, y]); deep = Math.max(deep, y); };
@@ -91,55 +93,83 @@ function build(n) {
     for (let k = 0; k < count; k++) crates.push({ kind, x: x + dx, y: y - 23 - k * 46, a: 0, vx: 0, vy: 0, va: 0, knocked: false, stack: stackId, lvl: k });
   };
   const check = () => checkpoints.push({ x, y });
+  // a tip that shows up when you ride past this point
+  const hint = (text) => hints.push({ x, text });
+  // a step down
+  const drop = (hh) => { pt(x + 2, y + hh); flat(4); };
   // a step up: the front wheel bumps into it, so you need a little wheelie (or a run-up) to get on top
   const step = (h) => { pt(x, y - h); flat(4); };
   // a log lying across the track: a round bump that throws you up
   const log = (dx, r = 12) => logs.push({ x: x + dx, y: y - r + 3, r });
+  // a boulder or a half-buried concrete pipe: round, so a lifted front wheel rolls over it
+  const rock = (dx, r = 20) => logs.push({ x: x + dx, y: y - r * 0.55, r, kind: 'kei' });
+  const pipe = (dx, r = 30) => logs.push({ x: x + dx, y: y - r * 0.35, r, kind: 'buis' });
+  // a solid block on the track (tyres, hay bales, a concrete block, pallets). The front face is steep:
+  // the front wheel bumps into it, so lean back to lift it on top; the back side is a little slope down.
+  const block = (w, hh, kind = 'band') => {
+    const x0 = x, y0 = y;
+    pt(x + hh * 0.18, y - hh); flat(w); slope(Math.max(24, hh * 0.9), hh, 4);
+    decos.push({ kind, x0, x1: x, y: y0, h: hh, w });
+  };
+  // whoops: a row of small, close bumps. Wheelie over them or they bounce you around.
+  const whoops = (count, amp = 20) => hills(count * 90, amp, count);
+  // a tabletop: up, a flat top, and down again (jump it or ride over it)
+  const table = (up, top, hh) => { slope(up, -hh, 6); flat(top); slope(up * 1.1, hh, 6); };
   // mud: you sink in and slow down, so keep your speed up
   const mud = (len) => { muds.push([x, x + len]); flat(len); };
   // a kicker: a short ramp that ends steep, for big air (and salto's)
-  const kicker = (len, h) => { const x0 = x, y0 = y; for (let k = 1; k <= 8; k++) { const f = k / 8; pt(x0 + len * f, y0 - h * f ** 2.1); } };
+  const kicker = (len, h) => { const x0 = x, y0 = y; for (let k = 1; k <= 8; k++) { const f = k / 8; pt(x0 + len * f, y0 - h * f ** 1.7); } };
   // a landing: a smooth downhill to land on after a kicker
   const landing = (len, dy) => { const x0 = x, y0 = y; for (let k = 1; k <= 8; k++) { const f = k / 8; pt(x0 + len * f, y0 + dy * (f < 0.85 ? f / 0.85 : 1) ** 1); } };
 
-  if (n === 0) {
-    flat(500); hills(900, 45, 3); flat(250); stack(120, 1); stack(400, 2); flat(560);
-    log(160, 11); flat(320); ramp(170, 55); gap(130, 30); flat(350); slope(320, -90); flat(160); step(9); flat(260);
-    slope(420, 130); flat(260); stack(150, 2); flat(500);
+  if (typeof n === 'function') n({ flat, slope, ramp, hills, gap, bridge, seesaw, stack, check, step, log, rock, pipe, block, whoops, table, mud, kicker, landing, drop, hint });
+  else if (n === 0) {
+    hint('Geef gas en rij naar rechts!'); flat(420); log(160, 11); flat(380);
+    hint('Leun achterover ↺: je voorwiel gaat omhoog. Zo kom je over de banden!'); flat(240);
+    block(70, 26, 'band'); flat(380); rock(120, 18); flat(400); block(90, 30, 'hooi'); flat(320); check();
+    hint('Hobbels! Voorwiel omhoog en gas erop.'); flat(120); whoops(4, 14); flat(320);
+    hint('Een stap omhoog: eerst je voorwiel erop, dan gas.'); flat(160); step(24); flat(320); drop(24); flat(260);
+    pipe(150, 26); flat(420); table(150, 120, 50); flat(320); block(60, 32, 'band'); flat(420);
   } else if (n === 1) {
-    flat(450); ramp(190, 70); gap(180, 45); flat(300); seesaw(260); flat(260);
-    mud(240); flat(160); step(9); flat(300);
-    ramp(200, 85); gap(220, 70); flat(220); check(); flat(120); bridge(420); flat(220);
-    log(140); log(330); flat(460); hills(700, 40, 2); flat(160); stack(150, 1, 'vat'); stack(420, 1, 'vat'); flat(560);
-    slope(300, 150); flat(180); kicker(150, 80); landing(560, 230); flat(260); slope(380, -120); flat(120); slope(500, 160); flat(300);
+    flat(420); block(100, 30, 'hooi'); flat(260); block(100, 34, 'hooi'); flat(300);
+    mud(240); flat(140); log(110, 16); flat(360); seesaw(260); flat(260); check();
+    ramp(180, 60); gap(150, 30); flat(320); block(70, 34, 'pallet'); flat(260);
+    step(28); flat(220); block(70, 30, 'hooi'); flat(260); drop(28); flat(200);
+    whoops(5, 16); flat(300); log(120, 18); flat(400); check();
+    table(160, 140, 55); flat(280); mud(200); flat(160); block(120, 36, 'hooi'); flat(300); block(60, 26, 'band'); flat(420);
   } else if (n === 2) {
-    flat(480); slope(340, -130); flat(80); slope(320, 150); flat(160); ramp(200, 90); gap(240, 70); flat(240);
-    step(11); flat(200); stack(120, 3); flat(320); seesaw(280); flat(200); check(); flat(260);
-    mud(300); flat(100); step(11); flat(480);
-    ramp(210, 90); gap(240, 100); flat(200); bridge(260); gap(150, 40); flat(220);
-    slope(240, -170); flat(60); slope(320, 220); flat(140); seesaw(280); flat(180); check(); flat(100);
-    log(120, 13); log(260, 13); log(400, 13); flat(500);
-    stack(260, 1, 'vat'); stack(520, 3); flat(380); hills(800, 50, 3); flat(300);
-    slope(300, 150); flat(180); kicker(160, 75); gap(120, 30); landing(520, 230); flat(260); step(11); flat(160); slope(300, -100); flat(400);
+    flat(400); log(120, 16); log(330, 18); flat(520); rock(150, 22); rock(250, 18); flat(450);
+    whoops(6, 16); flat(260); mud(260); flat(140); step(26); flat(260); log(130, 18); flat(420); check();
+    slope(300, -90); flat(160); step(28); flat(220); rock(100, 24); flat(320); bridge(360); flat(240); log(110, 20); flat(280);
+    slope(380, 140); flat(220); check(); mud(300); flat(80); log(70, 16); flat(320);
+    rock(110, 20); rock(220, 22); flat(460); step(30); flat(220); whoops(4, 18); flat(300); log(140, 20); flat(420);
   } else if (n === 3) {
-    flat(450); log(150); log(300, 12); flat(420); mud(260); flat(140); step(9); flat(260);
-    hills(600, 35, 2); flat(120); log(100, 13); flat(260); step(11); flat(140); step(11); flat(300);
-    ramp(190, 70); gap(170, 40); flat(220); check(); mud(320); flat(160);
-    slope(300, -110); flat(120); log(60, 13); flat(200); step(11); flat(200); bridge(300); flat(180);
-    mud(200); flat(60); log(40); flat(240); slope(360, 150); flat(260);
-    kicker(150, 60); landing(480, 180); flat(200); check(); flat(100);
-    log(140, 12); log(330, 12); log(520, 12); flat(640); step(11); flat(120); step(11); flat(400);
+    flat(400); pipe(140, 30); flat(460); block(80, 36, 'beton'); flat(300); stack(150, 2); flat(380);
+    block(60, 30, 'pallet'); flat(170); block(60, 36, 'pallet'); flat(300); check();
+    ramp(190, 70); gap(200, 40); flat(280); block(70, 32, 'band'); flat(260);
+    step(30); flat(170); step(30); flat(170); step(30); flat(300); drop(50); flat(260);
+    pipe(150, 32); flat(420); stack(200, 1, 'vat'); flat(320); check();
+    seesaw(280); flat(260); block(120, 40, 'beton'); flat(320); slope(260, 90); flat(150); kicker(150, 70); landing(500, 160); flat(300);
+    pipe(150, 28); flat(260); block(70, 34, 'band'); flat(420);
+  } else if (n === 4) {
+    flat(400); rock(120, 18); rock(200, 22); rock(290, 18); flat(540);
+    step(26); flat(170); step(28); flat(170); step(30); flat(320);
+    ramp(200, 80); gap(220, 60); flat(280); check(); rock(150, 26); flat(320); drop(40); flat(220);
+    whoops(5, 22); flat(260); block(80, 40, 'beton'); flat(320); slope(300, -120); flat(140); step(30); flat(220); check();
+    rock(100, 22); rock(180, 24); flat(650); ramp(210, 85); gap(220, 80); flat(260); bridge(300); flat(260);
+    step(32); flat(220); rock(150, 24); flat(300); block(100, 38, 'beton'); flat(460);
   } else {
     // every kicker comes after a downhill run-up for speed, and lands on a long downhill: big air, soft landings
-    flat(420); slope(300, 160); flat(160); kicker(150, 80); landing(760, 420); flat(420);
-    slope(300, 120); flat(160); kicker(160, 90); landing(820, 460); flat(360); check(); flat(400);
-    slope(320, 140); flat(180); kicker(170, 100); landing(860, 500); flat(420); check(); flat(80);
-    stack(200, 2); flat(300); slope(300, 120); flat(160); kicker(160, 85); landing(820, 440); flat(420);
-    slope(340, 160); flat(180); kicker(180, 110); landing(900, 540); flat(500);
+    flat(420); slope(300, 160); flat(300); kicker(150, 80); landing(760, 420); flat(420);
+    block(70, 30, 'band'); flat(300); table(170, 160, 60); flat(200);
+    slope(300, 120); flat(300); kicker(160, 90); landing(820, 460); flat(360); check(); flat(400);
+    slope(320, 140); flat(320); kicker(170, 100); landing(860, 500); flat(420); check(); flat(80);
+    stack(200, 2); flat(300); table(180, 180, 70); flat(220); slope(300, 120); flat(300); kicker(160, 85); landing(820, 440); flat(420);
+    slope(340, 160); flat(320); kicker(230, 105); landing(900, 530); flat(500);
   }
   const finish = x - 120;
   flat(700); endPiece();
-  return { pieces, bridges, seesaws, crates, checkpoints, logs, muds, finish, deep: deep + 500 };
+  return { pieces, bridges, seesaws, crates, checkpoints, logs, muds, decos, hints, finish, deep: deep + 500 };
 }
 
 export function mount(root) {
@@ -164,14 +194,14 @@ export function mount(root) {
   let W = 800, H = 450, dpr = 1, Z = 1;
   const stopFit = fitCanvas(cv, (w, h, d) => { W = w; H = h; dpr = d; Z = clamp(h / 640, 0.7, 1.4); });
 
-  const best = store.get('cm-best', {});
+  const best = store.get('cm-best2', {});
   // garage: coins, owned vehicles, the chosen one and a colour per vehicle
   const garage = Object.assign({ coins: 0, owned: ['cross'], sel: 'cross', colors: {} }, store.get('cm-garage', {}));
   const saveGarage = () => store.set('cm-garage', garage);
   let V = VEHICLES.find((v) => v.id === garage.sel) || VEHICLES[0], IW = 0, wheelieT = 0, runCoins = 0;
   const vColor = (v = V) => garage.colors[v.id] || COLORS[VEHICLES.indexOf(v) % COLORS.length];
   let lv = 0, world, B, leanS = 0, R, F, Hd, parts = [], state = 'menu', time = 0, bonus = 0, camX = 0, camY = 0, crashT = 0, cp = null;
-  let air = 0, airAng = 0, lastAng = 0, flipCount = 0, contactR = null, contactF = null, wheelRot = 0, closeDlg = null, raf = 0, last = 0, msgTimer = 0, engine = null;
+  let falls = 0, rGrace = 0, pitchW = null, gsNow = 0, gsChord = 0, air = 0, airAng = 0, lastAng = 0, flipCount = 0, contactR = null, contactF = null, wheelRot = 0, closeDlg = null, raf = 0, last = 0, msgTimer = 0, engine = null;
   const inp = { gas: 0, brake: 0, back: 0, fwd: 0 };
 
   // ---------- menu ----------
@@ -183,7 +213,7 @@ export function mount(root) {
       const st = b ? b.stars : 0;
       return `<button data-l="${i}" style="background:${L.color}"><span class="n">Level ${i + 1}: ${L.name}</span><span class="d">${L.text}</span><span class="s">${'★'.repeat(st)}<i>${'★'.repeat(3 - st)}</i></span><span class="bt">${b ? 'Beste tijd: ' + b.t.toFixed(3) + ' s' : 'Nog niet gereden'}</span></button>`;
     }).join('')}</div>
-    <div class="cm-help">GAS en REM rechtsonder, leunen met ↺ ↻ linksonder. Gas + achterover = wheelie (rustig opbouwen!). In de lucht leunen = salto. Toetsenbord: ↑ gas, ↓ rem, ← → leunen. Een nette salto geeft 1 seconde aftrek en 🪙 5, elke seconde wheelie 🪙 1, de finish 🪙 20-40.</div>
+    <div class="cm-help">GAS en REM rechtsonder, leunen met ↺ ↻ linksonder. Achterover leunen ↺ tilt je voorwiel op: zo kom je over stammen, banden en treden (eerst voorwiel erop, dan gas). Loslaten en hij zakt weer. In de lucht leunen = salto. Val je? Dan sta je meteen weer bij de laatste vlag. Toetsenbord: ↑ gas, ↓ rem, ← → leunen. Een nette salto geeft 1 seconde aftrek en 🪙 5, elke seconde wheelie 🪙 1, de finish 🪙 20-40.</div>
     <h2 class="gh">Garage <span class="coins">🪙 ${garage.coins}</span></h2>
     <div class="cm-gar">${VEHICLES.map((v) => {
       const own = garage.owned.includes(v.id), sel = garage.sel === v.id;
@@ -223,7 +253,7 @@ export function mount(root) {
     return previews[key];
   }
 
-  function start(n, fromCheckpoint) {
+  function start(n, fromCheckpoint, keepTime = 0) {
     lv = n; coinEl.textContent = '🪙 ' + garage.coins; menuEl.hidden = true; closeDlg && closeDlg(); closeDlg = null;
     world = build(n); parts = [];
     lvnEl.textContent = `Level ${n + 1}: ${LEVELS[n].name}`;
@@ -236,15 +266,16 @@ export function mount(root) {
     IW = 0.5 * MW * V.wr * V.wr;
     B = { x: sx + V.half, y: sy - V.wr - V.L0, vx: 0, vy: 0, a: 0, w: 0 };
     R = mk(sx, sy - V.wr, V.wr); F = mk(sx + V.half * 2, sy - V.wr, V.wr); Hd = mk(sx + V.half, sy - 100, V.hr);
-    wheelieT = 0; runCoins = 0;
+    wheelieT = 0; if (!fromCheckpoint) runCoins = 0;
     leanS = 0; placeRider();
-    time = at ? at.t : 0; bonus = 0; air = 0; airAng = 0; flipCount = 0; crashT = 0;
+    if (at) { for (const c of world.checkpoints) if (c.x <= at.x + 1) c.hit = true; for (const t of world.hints) if (t.x <= at.x + 1) t.done = true; }
+    time = fromCheckpoint ? Math.max(keepTime, at ? at.t : 0) : 0; if (!fromCheckpoint) { bonus = 0; falls = 0; } air = 0; airAng = 0; flipCount = 0; crashT = 0;
     lastAng = Math.atan2(F.y - R.y, F.x - R.x);
     camX = R.x - 200; camY = R.y - 300;
-    state = 'ready'; say(at ? 'Vanaf de vlag!' : 'Klaar? Geef gas!', 1200);
+    state = 'ready'; say(fromCheckpoint ? (at ? 'Vanaf de vlag!' : 'Nog een keer!') : 'Klaar? Geef gas!', 900);
     if (!engine) engine = engineSound();
   }
-  function say(t, ms = 1200) { msgEl.textContent = t; msgEl.style.opacity = '1'; clearTimeout(msgTimer); msgTimer = setTimeout(() => { msgEl.style.opacity = '0'; }, ms); }
+  function say(t, ms = 1200, small = false) { msgEl.textContent = t; msgEl.style.fontSize = small ? 'clamp(18px,3.2vw,30px)' : ''; msgEl.style.opacity = '1'; clearTimeout(msgTimer); msgTimer = setTimeout(() => { msgEl.style.opacity = '0'; }, ms); }
 
   // ---------- input ----------
   // Touch: every touch event works out from all fingers on the screen which buttons are held,
@@ -346,6 +377,8 @@ export function mount(root) {
 
   function step(dt) {
     if (state === 'ride') time += dt;
+    gsNow = Math.atan2(groundY(R.x + 14) - groundY(R.x - 14), 28); // the slope under the rear wheel
+    gsChord = Math.atan2(groundY(F.x) - groundY(R.x), F.x - R.x || 1); // and from wheel to wheel
     const sub = 8, h = dt / sub;
     for (let s = 0; s < sub; s++) subStep(h);
     // flips: count the bike's rotation while both wheels are off the ground
@@ -354,11 +387,10 @@ export function mount(root) {
     const onGround = contactR || contactF;
     if (!onGround) { air += dt; airAng += da; }
     else {
-      // landing after a real jump at a bad angle (way too far nose-up or nose-down compared to the slope): crash
+      // a hard landing (far off the slope) only costs speed: you crash when your head hits the ground
       if (air > 0.35 && state === 'ride') {
-        const gs = Math.atan2(groundY(B.x + 20) - groundY(B.x - 20), 40);
-        let rel = ang - gs; while (rel > Math.PI) rel -= TAU; while (rel < -Math.PI) rel += TAU;
-        if (rel < -1.0 || rel > 0.95) { crash(rel < 0 ? 'Op je achterwiel geknald!' : 'Voorover geland!'); air = 0; airAng = 0; }
+        let rel = ang - gsNow; while (rel > Math.PI) rel -= TAU; while (rel < -Math.PI) rel += TAU;
+        if (Math.abs(rel) > 0.6) { B.vx *= 0.75; R.om *= 0.75; tone(110, 0.12, 'square', 0.1, -40); say('Klap!', 500); }
       }
       if (air > 0.3 && state === 'ride') {
         const flips = Math.floor((Math.abs(airAng) + 0.9) / TAU);
@@ -396,6 +428,7 @@ export function mount(root) {
     // checkpoints and finish
     if (state === 'ride') {
       for (const c of world.checkpoints) if (!c.hit && R.x > c.x) { c.hit = true; cp = { x: c.x, y: c.y, t: time }; say('Checkpoint!', 1000); tone(880, 0.1, 'triangle', 0.1); }
+      for (const t of world.hints) if (!t.done && R.x > t.x) { t.done = true; say(t.text, 3600, true); }
       if (R.x > world.finish) finish();
       if (Hd.y > world.deep || R.y > world.deep) crash('In het ravijn!');
     }
@@ -464,6 +497,7 @@ export function mount(root) {
     return best;
   }
   function subStep(h) {
+    pitchW = null;
     const riding = state === 'ride' || state === 'ready';
     if (state === 'ready' && (inp.gas || inp.back || inp.fwd)) state = 'ride';
     const crashed = state === 'crash' || state === 'done';
@@ -489,7 +523,9 @@ export function mount(root) {
     });
     // tyres on the ground
     contactR = contactF = null;
-    wheels.forEach((W, i) => {
+    let frontBlocked = false;
+    [1, 0].forEach((i) => { // the front first: the rear wheel looks at where the front is
+      const W = wheels[i];
       const ks = contacts(W, W.r, segs);
       if (!ks.length) return;
       for (const k of ks) {
@@ -508,6 +544,12 @@ export function mount(root) {
       if (k.ss) { k.ss.load += (k.cx - k.ss.px) / k.ss.L; k.ss.n++; }
       }
       const k = ks[0];
+      // The knobbly rear tyre climbs a steep face in front of it (with gas), but only once the front wheel is up:
+      // on top of the obstacle or in the air, and higher than the rear. So: lift the front onto it, then gas.
+      if (i === 0 && inp.gas && riding && !frontBlocked) {
+        for (const q of ks) if (q.nx < -0.8) { W.vy = Math.min(W.vy, -230); W.vx = Math.max(W.vx, 50); W.px = W.x - W.vx * h; W.py = W.y - W.vy * h; break; }
+      }
+      if (i === 1) frontBlocked = ks.some((q) => q.nx < -0.6);
       // mud: the wheels sink in and the bike slows down
       if (inMud(W.x)) { W.om *= 1 - Math.min(1, 2.2 * h); W.vx *= 1 - Math.min(1, 1.6 * h); if (i === 0 && inp.gas && Math.random() < h * 40) parts.push({ x: W.x - 10, y: W.y + 8, vx: -80 - Math.random() * 120, vy: -150 - Math.random() * 120, life: 0.5, col: '#6b4a2b', r: 3 + Math.random() * 3 }); }
       if (i === 0) contactR = k; else contactF = k;
@@ -532,11 +574,27 @@ export function mount(root) {
       if (inp.gas) {
         const sf = clamp(1 - (R.om * R.r) / V.vmax, 0, 1), tm = V.power * (V.wr / 17) * sf;
         R.t += tm;
-        // the front lifts a little from pulling away, and a lot when you lean back (at any speed)
-        if (contactR) tb -= V.power * (V.lift * sf + V.liftLean * Math.max(0, leanS));
+        // pulling away lifts the front a tiny bit; the wheelie itself comes from leaning back
+        if (contactR) tb -= V.power * V.lift * sf * 0.5;
       }
       if (inp.brake) for (const W of wheels) W.om *= 1 - Math.min(1, 22 * h);
-      if (grounded) tb -= leanS * V.leanG;
+
+      if (contactR) rGrace = 0.25; else rGrace = Math.max(0, rGrace - h);
+      if (contactR || (rGrace > 0 && !contactF)) {
+        // On the rear wheel, leaning sets how far the nose comes up (or presses down) compared to the slope.
+        // Hold back and the front rises steadily to a wheelie and stays there; let go and it comes down.
+        // Gas while leaning back lifts it a little higher. Without leaning, gas alone never tips you over.
+        // The bike turns around the rear axle, so the wheel stays where it is.
+        let rel = B.a - clamp(gsNow, -0.45, 0.45); while (rel > Math.PI) rel -= TAU; while (rel < -Math.PI) rel += TAU;
+        const back = Math.max(0, leanS), fwd = Math.max(0, -leanS);
+        let relC = B.a - gsChord; while (relC > Math.PI) relC -= TAU; while (relC < -Math.PI) relC += TAU;
+        const active = back > 0.02 || fwd > 0.02 || (rel < -0.22 && relC < -0.22 && !contactF);
+        if (active) {
+          const target = back > 0.02 || fwd > 0.02 ? -V.wheelie * back - (inp.gas ? 0.12 * back : 0) + 0.25 * fwd : -0.22;
+          const wDes = clamp(V.lk * 0.1 * (target - rel), -3.2, 3.2);
+          pitchW = wDes;
+        }
+      } else if (grounded) tb -= leanS * V.leanG;
       else {
         B.w -= leanS * V.airAcc * h;
         // the spinning rear wheel: gas in the air slowly lifts the nose, the brake drops it
@@ -549,6 +607,11 @@ export function mount(root) {
     // integrate
     B.vx += (fbx / M) * h; B.vy += (fby / M) * h; B.w += (tb / V.I) * h;
     B.vx *= 1 - 0.04 * h; B.vy *= 1 - 0.04 * h;
+    if (pitchW !== null) {
+      // steer the pitch after all the other forces, turning around the rear axle
+      const dw = (pitchW - B.w) * 0.3, [ax, ay] = rot(-V.half, 0), rx = ax - B.x, ry = ay - B.y;
+      B.w += dw; B.vx += dw * ry; B.vy -= dw * rx;
+    }
     B.x += B.vx * h; B.y += B.vy * h; B.a += B.w * h;
     for (const W of wheels) {
       W.vx += (W.fx / MW) * h; W.vy += (W.fy / MW) * h; W.om += (W.t / IW) * h; W.om *= 1 - 0.15 * h;
@@ -610,8 +673,8 @@ export function mount(root) {
     const old = best[lv], isBest = !old || tt < old.t;
     earn(10 + stars * 10 + (old ? 0 : 20));
     best[lv] = { t: isBest ? tt : old.t, stars: Math.max(stars, old ? old.stars : 0) };
-    store.set('cm-best', best);
-    reportScore('crossmotor', tt, { mode: 'Baan ' + (lv + 1), unit: 'sec', lower: true });
+    store.set('cm-best2', best);
+    reportScore('crossmotor', tt, { mode: L.name, unit: 'sec', lower: true });
     sfx.win();
     for (let k = 0; k < 40; k++) parts.push({ x: R.x + (Math.random() - 0.5) * 200, y: R.y - 200, vx: (Math.random() - 0.5) * 200, vy: -100 - Math.random() * 200, life: 1.8, col: ['#ffd400', '#e63946', '#2fb24a', '#2f7cf6'][k % 4], r: 4, g: 0.3 });
     setTimeout(() => {
@@ -627,18 +690,6 @@ export function mount(root) {
       });
     }, 900);
   }
-  function crashDialog() {
-    closeDlg = dialog(el, {
-      title: 'Gecrasht!', color: '#e63946',
-      text: cp ? 'Probeer het nog eens, of ga verder vanaf de laatste vlag.' : 'Probeer het nog eens!',
-      buttons: [
-        { label: 'Opnieuw proberen', onClick: () => { closeDlg = null; start(lv); } },
-        ...(cp ? [{ label: 'Vanaf de vlag', alt: true, onClick: () => { closeDlg = null; start(lv, true); } }] : []),
-        { label: 'Levels & garage', alt: true, onClick: () => { closeDlg = null; showMenu(); } },
-      ],
-    });
-  }
-
   // ---------- drawing ----------
   function draw() {
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -673,11 +724,14 @@ export function mount(root) {
     }
     // logs
     for (const lg of world.logs) {
-      if (lg.x < x0 - 30 || lg.x > x1 + 30) continue;
+      if (lg.x < x0 - 40 || lg.x > x1 + 40) continue;
+      if (lg.kind) { drawRound(lg); continue; }
       ctx.fillStyle = '#7a4a22'; ctx.beginPath(); ctx.arc(lg.x, lg.y, lg.r, 0, TAU); ctx.fill();
       ctx.fillStyle = '#d9a86c'; ctx.beginPath(); ctx.arc(lg.x, lg.y, lg.r * 0.78, 0, TAU); ctx.fill();
       ctx.strokeStyle = '#a8743f'; ctx.lineWidth = 1.5; for (const f of [0.55, 0.3]) { ctx.beginPath(); ctx.arc(lg.x, lg.y, lg.r * f, 0, TAU); ctx.stroke(); }
     }
+    // blocks: tyre stacks, hay bales, pallets, concrete
+    for (const d of world.decos) if (d.x1 > x0 && d.x0 < x1) drawBlock(d);
     // bridges
     for (const [a, b] of world.bridges) {
       ctx.strokeStyle = '#6b3a14'; ctx.lineWidth = 3;
@@ -716,6 +770,55 @@ export function mount(root) {
     drawBike();
     for (const q of parts) { ctx.globalAlpha = clamp(q.life * 2, 0, 1); ctx.fillStyle = q.col; ctx.beginPath(); ctx.arc(q.x, q.y, q.r, 0, TAU); ctx.fill(); }
     ctx.globalAlpha = 1;
+  }
+  // a boulder or a concrete pipe, cut off at the ground
+  function drawRound(o) {
+    const gy = groundY(o.x);
+    ctx.save(); ctx.beginPath(); ctx.rect(o.x - o.r - 2, o.y - o.r - 2, o.r * 2 + 4, gy - (o.y - o.r) + 4); ctx.clip();
+    if (o.kind === 'kei') {
+      ctx.fillStyle = '#8d939b'; ctx.beginPath(); ctx.ellipse(o.x, o.y, o.r * 1.08, o.r, 0, 0, TAU); ctx.fill();
+      ctx.fillStyle = '#b4bac2'; ctx.beginPath(); ctx.ellipse(o.x - o.r * 0.3, o.y - o.r * 0.35, o.r * 0.45, o.r * 0.3, -0.4, 0, TAU); ctx.fill();
+      ctx.strokeStyle = '#6a7078'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(o.x + o.r * 0.2, o.y - o.r * 0.6); ctx.lineTo(o.x + o.r * 0.45, o.y - o.r * 0.1); ctx.lineTo(o.x + o.r * 0.3, o.y + o.r * 0.3); ctx.stroke();
+    } else {
+      ctx.fillStyle = '#a9adb3'; ctx.beginPath(); ctx.arc(o.x, o.y, o.r, 0, TAU); ctx.fill();
+      ctx.fillStyle = '#4a4f57'; ctx.beginPath(); ctx.arc(o.x, o.y, o.r * 0.7, 0, TAU); ctx.fill();
+      ctx.strokeStyle = '#c9ccd1'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(o.x, o.y, o.r * 0.85, Math.PI * 1.1, Math.PI * 1.7); ctx.stroke();
+    }
+    ctx.restore();
+  }
+  function drawBlock(d) {
+    const { x0, y, h: hh, w } = d, xf = x0 + hh * 0.18, top = y - hh;
+    ctx.save();
+    ctx.beginPath(); ctx.moveTo(x0, y + 2); ctx.lineTo(xf, top - 3); ctx.lineTo(xf + w, top - 3); ctx.lineTo(xf + w + 6, y + 2); ctx.closePath(); ctx.clip();
+    const L = x0 - 2, Rr = xf + w + 8;
+    if (d.kind === 'band') {
+      // a stack of old tyres: rows of black tyres
+      ctx.fillStyle = '#1f2328'; ctx.fillRect(L, top - 4, Rr - L, hh + 8);
+      for (let yy = y; yy > top - 4; yy -= 13) for (let xx = L + ((y - yy) / 13 % 2 ? 14 : 0); xx < Rr; xx += 28) {
+        ctx.fillStyle = '#2d333b'; ctx.beginPath(); ctx.ellipse(xx + 14, yy - 6.5, 13, 6, 0, 0, TAU); ctx.fill();
+        ctx.fillStyle = '#15181c'; ctx.beginPath(); ctx.ellipse(xx + 14, yy - 6.5, 6, 2.5, 0, 0, TAU); ctx.fill();
+      }
+    } else if (d.kind === 'hooi') {
+      // round-edged hay bales with straw lines and twine
+      ctx.fillStyle = '#e9c46a'; ctx.fillRect(L, top - 4, Rr - L, hh + 8);
+      ctx.strokeStyle = '#c9a14a'; ctx.lineWidth = 1.5;
+      for (let yy = top + 4; yy < y; yy += 6) { ctx.beginPath(); ctx.moveTo(L, yy); for (let xx = L; xx < Rr; xx += 12) ctx.lineTo(xx + 6, yy + (xx % 24 ? 1.5 : -1.5)); ctx.stroke(); }
+      ctx.strokeStyle = '#8a5a2b'; ctx.lineWidth = 2.5; for (let xx = xf + 18; xx < xf + w - 6; xx += 34) { ctx.beginPath(); ctx.moveTo(xx, top - 3); ctx.lineTo(xx, y); ctx.stroke(); }
+    } else if (d.kind === 'pallet') {
+      // wooden pallets on top of each other
+      ctx.fillStyle = '#6b4423'; ctx.fillRect(L, top - 4, Rr - L, hh + 8);
+      for (let yy = y; yy > top - 4; yy -= 12) {
+        ctx.fillStyle = '#d4a373'; ctx.fillRect(L, yy - 12, Rr - L, 4); ctx.fillRect(L, yy - 4, Rr - L, 3);
+        for (let xx = L + 4; xx < Rr; xx += 22) ctx.fillRect(xx, yy - 8, 7, 4);
+      }
+    } else {
+      // a concrete block with a few cracks
+      ctx.fillStyle = '#b8bcc2'; ctx.fillRect(L, top - 4, Rr - L, hh + 8);
+      ctx.fillStyle = '#9da2a9'; ctx.fillRect(L, top - 4, Rr - L, 5);
+      ctx.strokeStyle = '#8a8f96'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(xf + w * 0.3, top); ctx.lineTo(xf + w * 0.36, top + hh * 0.4); ctx.lineTo(xf + w * 0.31, top + hh * 0.7); ctx.moveTo(xf + w * 0.75, y); ctx.lineTo(xf + w * 0.7, y - hh * 0.35); ctx.stroke();
+      ctx.fillStyle = '#ffd400'; for (let xx = L; xx < Rr; xx += 20) { ctx.fillRect(xx, top + 2, 10, 4); }
+    }
+    ctx.restore();
   }
   function groundY(x) {
     for (const pc of world.pieces) for (let i = 0; i < pc.length - 1; i++) { const a = pc[i], b = pc[i + 1]; if (x >= a[0] && x <= b[0] && b[0] > a[0]) return a[1] + ((x - a[0]) / (b[0] - a[0])) * (b[1] - a[1]); }
@@ -880,7 +983,8 @@ export function mount(root) {
     rotEl.hidden = !upright;
     if (upright && (state === 'ride' || state === 'ready')) pause();
     if (state === 'ride' || state === 'ready' || state === 'crash' || state === 'done') step(dt);
-    if (state === 'crash') { crashT += dt; if (crashT > 1.2 && !closeDlg) crashDialog(); }
+    // after a crash you are back at the last flag almost at once: falling is part of the game
+    if (state === 'crash') { crashT += dt; if (crashT > 0.9 && !closeDlg) { falls++; start(lv, true, time); } }
     if (state !== 'menu' && world) draw();
     if (world && R) el.dataset.state = `${state}:${Math.round(R.x)}:${Math.round(R.y)}:${(time - bonus).toFixed(2)}:${flipCount}:${Math.atan2(F.y - R.y, F.x - R.x).toFixed(2)}:${contactR || contactF ? 1 : 0}`;
   }
