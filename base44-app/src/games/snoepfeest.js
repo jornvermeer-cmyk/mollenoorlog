@@ -353,13 +353,12 @@ export function mount(root, { difficulty = 0 } = {}) {
         ctx.strokeStyle = 'rgba(120,0,10,.35)'; ctx.lineWidth = s * 0.07; rr(-s * 0.42, -s * 0.3, s * 0.84, s * 0.6, s * 0.25); ctx.stroke();
         break;
       }
-      case 1: { // spekje: pink and white twisted marshmallow
-        ctx.save(); rr(-s * 0.48, -s * 0.78, s * 0.96, s * 1.56, s * 0.45); ctx.clip();
-        ctx.fillStyle = '#fff4f8'; ctx.fillRect(-s, -s, s * 2, s * 2);
-        ctx.fillStyle = '#ff7eb6'; for (let i = -4; i < 5; i++) { ctx.beginPath(); ctx.moveTo(-s, i * s * 0.42); ctx.lineTo(s, i * s * 0.42 - s * 0.6); ctx.lineTo(s, i * s * 0.42 - s * 0.39); ctx.lineTo(-s, i * s * 0.42 + s * 0.21); ctx.fill(); }
-        ctx.fillStyle = 'rgba(255,255,255,.45)'; ctx.fillRect(-s * 0.32, -s * 0.7, s * 0.14, s * 1.4);
-        ctx.restore();
-        ctx.strokeStyle = 'rgba(200,60,120,.35)'; ctx.lineWidth = s * 0.05; rr(-s * 0.48, -s * 0.78, s * 0.96, s * 1.56, s * 0.45); ctx.stroke();
+      case 1: { // spekje: soft pink marshmallow pillow (plain, no stripes: stripes are for specials)
+        ctx.fillStyle = '#e05a98'; rr(-s * 0.62, -s * 0.5, s * 1.24, s * 1.12, s * 0.42); ctx.fill();
+        const g = ctx.createRadialGradient(-s * 0.2, -s * 0.3, s * 0.05, 0, 0, s * 0.8); g.addColorStop(0, '#ffd3e6'); g.addColorStop(0.6, '#ff8cc0'); g.addColorStop(1, '#f067a6');
+        ctx.fillStyle = g; rr(-s * 0.62, -s * 0.6, s * 1.24, s * 1.12, s * 0.42); ctx.fill();
+        ctx.fillStyle = 'rgba(255,255,255,.7)'; for (let i = 0; i < 9; i++) { const px = ((i * 41) % 17) / 17 * s * 0.9 - s * 0.45, py = ((i * 29) % 13) / 13 * s * 0.75 - s * 0.45; ctx.beginPath(); ctx.arc(px, py, s * 0.035, 0, 7); ctx.fill(); }
+        ctx.fillStyle = 'rgba(255,255,255,.55)'; ctx.beginPath(); ctx.ellipse(-s * 0.25, -s * 0.36, s * 0.22, s * 0.1, -0.3, 0, 7); ctx.fill();
         break;
       }
       case 2: { // schuimbanaan: yellow foam banana
@@ -391,16 +390,19 @@ export function mount(root, { difficulty = 0 } = {}) {
     }
     ctx.restore();
   }
-  function drawStick(s, col, dir) { // zuurstok: striped candy stick, lying in its direction
+  function drawStick(s, col, dir) { // zuurstok: candy with stripes in the direction it clears (h = row, v = column)
     ctx.save(); if (dir === 'v') ctx.rotate(Math.PI / 2);
-    ctx.save(); rr(-s * 0.95, -s * 0.3, s * 1.9, s * 0.6, s * 0.3); ctx.clip();
-    ctx.fillStyle = col; ctx.fillRect(-s, -s, s * 2, s * 2);
-    ctx.fillStyle = '#fff'; for (let i = -6; i < 7; i++) { ctx.beginPath(); ctx.moveTo(i * s * 0.32, -s * 0.4); ctx.lineTo(i * s * 0.32 + s * 0.14, -s * 0.4); ctx.lineTo(i * s * 0.32 + s * 0.34, s * 0.4); ctx.lineTo(i * s * 0.32 + s * 0.2, s * 0.4); ctx.fill(); }
-    ctx.fillStyle = 'rgba(255,255,255,.4)'; ctx.fillRect(-s, -s * 0.22, s * 2, s * 0.1);
+    const w = s * 0.9, h = s * 0.68;
+    ctx.save(); rr(-w, -h, w * 2, h * 2, h * 0.6); ctx.clip();
+    ctx.fillStyle = col; ctx.fillRect(-w, -h, w * 2, h * 2);
+    ctx.fillStyle = '#fff'; for (const y of [-0.55, 0, 0.55]) ctx.fillRect(-w, y * h - h * 0.11, w * 2, h * 0.22);
+    ctx.fillStyle = 'rgba(255,255,255,.35)'; ctx.fillRect(-w, -h, w * 2, h * 0.3);
     ctx.restore();
-    ctx.strokeStyle = 'rgba(0,0,0,.2)'; ctx.lineWidth = s * 0.05; rr(-s * 0.95, -s * 0.3, s * 1.9, s * 0.6, s * 0.3); ctx.stroke();
-    // little arrows that show which way it clears
-    ctx.fillStyle = '#fff'; for (const sx of [-1, 1]) { ctx.beginPath(); ctx.moveTo(sx * s * 1.12, 0); ctx.lineTo(sx * s * 0.98, -s * 0.16); ctx.lineTo(sx * s * 0.98, s * 0.16); ctx.fill(); }
+    ctx.strokeStyle = 'rgba(0,0,0,.25)'; ctx.lineWidth = s * 0.06; rr(-w, -h, w * 2, h * 2, h * 0.6); ctx.stroke();
+    // arrows at both ends, gently pulsing outward
+    const o = Math.sin(t * 6) * s * 0.05;
+    ctx.fillStyle = '#fff'; ctx.strokeStyle = 'rgba(0,0,0,.3)'; ctx.lineWidth = s * 0.04;
+    for (const sx of [-1, 1]) { ctx.beginPath(); ctx.moveTo(sx * (w + s * 0.2 + o), 0); ctx.lineTo(sx * (w - s * 0.02 + o), -s * 0.2); ctx.lineTo(sx * (w - s * 0.02 + o), s * 0.2); ctx.closePath(); ctx.fill(); ctx.stroke(); }
     ctx.restore();
   }
   function drawLolly(s, col) { // big swirl lolly
@@ -411,7 +413,17 @@ export function mount(root, { difficulty = 0 } = {}) {
     ctx.stroke();
     ctx.fillStyle = 'rgba(255,255,255,.5)'; ctx.beginPath(); ctx.ellipse(-s * 0.3, -s * 0.42, s * 0.18, s * 0.1, -0.6, 0, 7); ctx.fill();
   }
-  function drawWafel(s) { // stroopwafel: golden waffle with a grid and syrup edge
+  function drawWafel(s) { // stroopwafel: golden waffle with a grid and syrup edge; it throbs and drips caramel
+    const beat = Math.sin(t * 7); s *= 1 + 0.09 * beat + 0.03 * Math.sin(t * 17) * Math.max(0, beat);
+    // caramel drips: they grow, fall off and start again
+    for (let i = 0; i < 3; i++) {
+      const ph = (t * 0.7 + i * 0.37) % 1, dx = (i - 1) * s * 0.36, base = Math.sqrt(Math.max(0, 0.6 - (dx / s) * (dx / s))) * s + s * 0.05;
+      ctx.fillStyle = '#b8661c';
+      if (ph < 0.7) { const len = s * 0.42 * (ph / 0.7), rd = s * 0.08 + s * 0.04 * ph; ctx.beginPath(); ctx.moveTo(dx - s * 0.11, base - s * 0.06); ctx.lineTo(dx + s * 0.11, base - s * 0.06); ctx.lineTo(dx + rd, base + len); ctx.arc(dx, base + len, rd, 0, Math.PI); ctx.closePath(); ctx.fill(); ctx.fillStyle = 'rgba(255,220,150,.6)'; ctx.fillRect(dx - s * 0.03, base, s * 0.03, len * 0.8); }
+      else { const k = (ph - 0.7) / 0.3; ctx.globalAlpha = 1 - k; ctx.beginPath(); ctx.ellipse(dx, base + s * 0.42 + k * s * 0.45, s * 0.09, s * 0.12, 0, 0, 7); ctx.fill(); ctx.globalAlpha = 1; }
+    }
+    // warm glow so it looks charged
+    ctx.fillStyle = `rgba(255,190,90,${0.25 + 0.2 * beat})`; ctx.beginPath(); ctx.arc(0, 0, s * 0.95, 0, 7); ctx.fill();
     ctx.fillStyle = '#9a5a1e'; ctx.beginPath(); ctx.arc(0, s * 0.05, s * 0.8, 0, 7); ctx.fill();
     const g = ctx.createRadialGradient(-s * 0.2, -s * 0.25, s * 0.1, 0, 0, s * 0.8); g.addColorStop(0, '#f6c66d'); g.addColorStop(1, '#d48c32');
     ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, s * 0.76, 0, 7); ctx.fill();
