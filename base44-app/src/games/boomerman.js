@@ -11,6 +11,7 @@ const MODES = [
 ];
 const POWER = { bomb: '💣', fire: '🔥', speed: '☕' };
 const DIRS = [[0, -1], [1, 0], [0, 1], [-1, 0]];
+const BOX = 0.4, BASE_SPEED = 3.6, SPEED_UP = 0.6; // grandpa's half size in tiles; walking speed in tiles per second
 const CSS = `
 .bm{position:absolute;inset:0;overflow:hidden;background:#3a7d3a;touch-action:none;user-select:none;-webkit-user-select:none;font-family:Nunito,system-ui,sans-serif}
 .bm canvas{position:absolute;inset:0;width:100%;height:100%}
@@ -71,7 +72,7 @@ export function mount(root, { difficulty = 0 } = {}) {
       const [x, y] = spots[i], kind = level >= 2 && i % 3 === 2 ? 'step' : 'phone';
       enemies.push({ x, y, tx: x, ty: y, p: 1, dir: rnd(4), kind, speed: M.espeed * (kind === 'step' ? 1.45 : 1) * (1 + (level - 1) * 0.04), dying: null });
     }
-    me = { x: 1, y: 1, tx: 1, ty: 1, p: 1, dir: 2, face: 1, speed: me ? me.speed : 4.2, maxBombs: me ? me.maxBombs : 1, range: me ? me.range : 2, inv: 2, dead: 0 };
+    me = { x: 1, y: 1, tx: 1, ty: 1, p: 1, dir: 2, face: 1, speed: me ? me.speed : BASE_SPEED, maxBombs: me ? me.maxBombs : 1, range: me ? me.range : 2, inv: 2, dead: 0 };
     state = 'ready'; say(`Level ${level}`, 1300); setTimeout(() => { if (state === 'ready') state = 'play'; }, 1100);
   }
   function resetRun() { me = null; level = 1; score = 0; lives = M.lives; makeLevel(); }
@@ -87,12 +88,35 @@ export function mount(root, { difficulty = 0 } = {}) {
     if (free(nx, ny)) { a.tx = nx; a.ty = ny; a.p = 0; }
   }
 
+  // grandpa walks freely (not tile by tile); a bomb he just laid lets him step off it
+  const meTile = () => [Math.round(me.x), Math.round(me.y)];
+  function solidForMe(c, r) { if (at(c, r) !== ' ') return true; const b = bombAt(c, r); return !!b && !b.meFree; }
+  function boxBlocked(x, y) {
+    const c0 = Math.floor(x - BOX + 0.5), c1 = Math.floor(x + BOX + 0.5), r0 = Math.floor(y - BOX + 0.5), r1 = Math.floor(y + BOX + 0.5);
+    for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) if (solidForMe(c, r)) return true;
+    return false;
+  }
+  const toward = (v, to, d) => (Math.abs(to - v) <= d ? to : v + Math.sign(to - v) * d);
+  function moveMe(dx, dy, d) {
+    // move along one axis; when a corner is in the way, slide into the nearest open lane (corner assist)
+    const along = dx ? 'x' : 'y', side = dx ? 'y' : 'x', dir = dx || dy;
+    const next = me[along] + dir * d;
+    if (!(dx ? boxBlocked(next, me.y) : boxBlocked(me.x, next))) { me[along] = next; return true; }
+    const ahead = Math.round(me[along]) + dir, v = me[side];
+    const lanes = [Math.floor(v), Math.ceil(v)].filter((l, k, a) => a.indexOf(l) === k && Math.abs(v - l) < 0.75)
+      .filter((l) => !(dx ? solidForMe(ahead, l) : solidForMe(l, ahead)) && !(dx ? solidForMe(Math.round(me.x), l) : solidForMe(l, Math.round(me.y))))
+      .sort((a, b) => Math.abs(v - a) - Math.abs(v - b));
+    if (lanes.length && Math.abs(v - lanes[0]) > 0.001) { me[side] = toward(v, lanes[0], d); return true; }
+    me[along] = toward(me[along], Math.round(me[along]), d);
+    return false;
+  }
+
   // ---- bombs and blasts ----
   function dropBomb() {
     if (state !== 'play' || me.dead) return;
-    const [x, y] = tileOf(me);
+    const [x, y] = meTile();
     if (bombAt(x, y) || bombs.filter((b) => b.mine).length >= me.maxBombs || at(x, y) !== ' ') return;
-    bombs.push({ x, y, t: 2.4, range: me.range, mine: true });
+    bombs.push({ x, y, t: 2.4, range: me.range, mine: true, meFree: true });
     tone(220, 0.08, 'triangle', 0.1, 160);
   }
   function explode(b) {
@@ -146,7 +170,7 @@ export function mount(root, { difficulty = 0 } = {}) {
     const opts = [0, 1, 2, 3].filter((d) => free(e.x + DIRS[d][0], e.y + DIRS[d][1]));
     if (!opts.length) return null;
     if (e.kind === 'step' && Math.random() < 0.5) { // scooters steer towards grandpa
-      const [mx, my] = tileOf(me);
+      const [mx, my] = meTile();
       const best = opts.slice().sort((a, b) => Math.hypot(e.x + DIRS[a][0] - mx, e.y + DIRS[a][1] - my) - Math.hypot(e.x + DIRS[b][0] - mx, e.y + DIRS[b][1] - my))[0];
       return best;
     }
@@ -167,17 +191,19 @@ export function mount(root, { difficulty = 0 } = {}) {
     for (const b of bombs.slice()) { b.t -= dt; if (b.t <= 0) explode(b); }
     if (me.dead) { me.dead -= dt; if (me.dead <= 0) afterDeath(); return; }
     me.inv = Math.max(0, me.inv - dt);
-    stepActor(me, dt, want);
-    const [mx, my] = tileOf(me);
+    if (want != null) { const [dx, dy] = DIRS[want]; me.dir = want; if (dx) me.face = dx; moveMe(dx, dy, me.speed * dt); }
+    me.tx = me.x; me.ty = me.y; me.p = 1;
+    for (const b of bombs) if (b.meFree && (Math.abs(me.x - b.x) >= 0.5 + BOX || Math.abs(me.y - b.y) >= 0.5 + BOX)) b.meFree = false;
+    const [mx, my] = meTile();
     if (inFlame(mx, my)) hurt();
     // pick up power-ups and use the door
     for (const it of items.slice()) {
       if (it.x !== mx || it.y !== my) continue;
-      if (it.kind === 'door') { if (!enemies.length && me.p >= 1 && state === 'play') nextLevel(); continue; }
+      if (it.kind === 'door') { if (!enemies.length && Math.hypot(me.x - mx, me.y - my) < 0.35 && state === 'play') nextLevel(); continue; }
       items = items.filter((q) => q !== it); sfx.good(); score += 50;
       if (it.kind === 'bomb') { me.maxBombs = Math.min(6, me.maxBombs + 1); say('Extra bom!', 900); }
       if (it.kind === 'fire') { me.range = Math.min(7, me.range + 1); say('Grotere knal!', 900); }
-      if (it.kind === 'speed') { me.speed = Math.min(7, me.speed + 0.7); say('Bakkie pleur!', 900); }
+      if (it.kind === 'speed') { me.speed = Math.min(BASE_SPEED + SPEED_UP * 4, me.speed + SPEED_UP); say('Bakkie pleur!', 900); }
     }
     for (const e of enemies) {
       if (e.dying != null) { e.dying -= dt; continue; }
@@ -314,7 +340,7 @@ export function mount(root, { difficulty = 0 } = {}) {
     ctx.font = `900 12px Nunito, sans-serif`; ctx.fillStyle = 'rgba(255,255,255,.75)'; ctx.fillText(`RECORD ${Math.max(best, score)}`, W / 2, 46);
     ctx.textAlign = 'right'; ctx.font = `18px system-ui`; ctx.fillStyle = '#fff';
     ctx.fillText('👴'.repeat(Math.max(0, lives)), W - 12, 22);
-    if (me) { ctx.font = `900 13px Nunito, sans-serif`; ctx.fillText(`💣${me.maxBombs}  🔥${me.range}  ☕${Math.round((me.speed - 4.2) / 0.7) + 1}`, W - 12, 46); }
+    if (me) { ctx.font = `900 13px Nunito, sans-serif`; ctx.fillText(`💣${me.maxBombs}  🔥${me.range}  ☕${Math.round((me.speed - BASE_SPEED) / SPEED_UP) + 1}`, W - 12, 46); }
   }
   function frame(now) { raf = requestAnimationFrame(frame); const dt = Math.min(0.05, (now - last) / 1000 || 0); last = now; update(dt); draw(); }
 
@@ -328,7 +354,7 @@ export function mount(root, { difficulty = 0 } = {}) {
   pad.addEventListener('pointerdown', (e) => { wakeAudio(); padId = e.pointerId; pad.setPointerCapture(e.pointerId); padMove(e); });
   pad.addEventListener('pointermove', (e) => { if (e.pointerId === padId) padMove(e); });
   const padUp = (e) => { if (e.pointerId !== padId) return; padId = null; want = null; knob.style.transform = ''; };
-  pad.addEventListener('pointerup', padUp); pad.addEventListener('pointercancel', padUp);
+  pad.addEventListener('pointerup', padUp); pad.addEventListener('pointercancel', padUp); pad.addEventListener('lostpointercapture', padUp);
   bombBtn.addEventListener('pointerdown', (e) => { e.preventDefault(); wakeAudio(); dropBomb(); });
   const KEYS = { ArrowUp: 0, ArrowRight: 1, ArrowDown: 2, ArrowLeft: 3, w: 0, d: 1, s: 2, a: 3 };
   const held = [];
