@@ -3,6 +3,7 @@
 import { injectCss, store, sfx, tone, wakeAudio, dialog, fitCanvas, reportScore, DIFFS } from './common.js';
 
 const COLS = ['#ff595e', '#ffca3a', '#8ac926', '#1982c4'];
+// jump strength: lower jumps (75% of the old height) so the ball is easier to control
 const MODES = [
   { spin: 0.9, gap: 470, kinds: ['ring', 'bar'], jump: 485 },
   { spin: 1.3, gap: 440, kinds: ['ring', 'bar', 'cross', 'ring2'], jump: 502 },
