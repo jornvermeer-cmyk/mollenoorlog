@@ -1,5 +1,5 @@
 // Kleurstuiter: tap to bounce the ball upward. It may only pass through parts of its own colour.
-// Colour drops change the ball's colour; stars give points.
+// Colour drops change the ball's colour; stars give points. Every obstacle can always be passed in its own colour.
 import { injectCss, store, sfx, tone, wakeAudio, dialog, fitCanvas, reportScore, DIFFS } from './common.js';
 
 const COLS = ['#ff595e', '#ffca3a', '#8ac926', '#1982c4'];
