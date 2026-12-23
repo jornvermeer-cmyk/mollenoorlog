@@ -1,4 +1,4 @@
-// Ouderlijk toezicht: a parent solves a times sum, then ticks per player which games are okay and saves.
+// Ouderlijk toezicht: a parent solves a times sum, then ticks per player which games are okay and presses Opslaan.
 // Changing it again asks for a new sum. The same sum guards managing players while toezicht is on,
 // so a child cannot simply delete their player and start a new one without limits.
 import { useMemo, useState } from "react";
