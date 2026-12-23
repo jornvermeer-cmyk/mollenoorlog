@@ -443,7 +443,7 @@ export function MinerArt() {
     <Svg>
       <rect x="6" y="32" width="148" height="82" rx="12" fill="#8a5a2b" stroke={O} strokeWidth="3" />
       <rect x="6" y="32" width="148" height="8" fill="#5fa83a" />
-      <rect x="62" y="6" width="36" height="22" rx="5" fill="#ffbe0b" stroke={O} strokeWidth="3" /><rect x="74" y="22" width="12" height="12" fill="#6b4a2b" stroke={O} strokeWidth="2" />
+      <circle cx="80" cy="24" r="7" fill="#f2c29b" stroke={O} strokeWidth="2.5" /><path d="M72 25 Q80 39 88 25 Q80 30 72 25Z" fill="#8a5a34" stroke={O} strokeWidth="2" /><circle cx="83" cy="23" r="1.3" fill={O} /><g transform="translate(0 -5)"><path d="M68 20 Q65 6 73 7 Q80 12 87 7 Q95 6 92 20Z" fill="#7a4a22" stroke={O} strokeWidth="2.5" /><rect x="68" y="15" width="24" height="4" fill="#3b2414" /><path d="M54 19 Q80 29 106 19 Q80 14 54 19Z" fill="#8b5a2b" stroke={O} strokeWidth="2.5" /></g>
       <line x1="80" y1="34" x2="100" y2="80" stroke={O} strokeWidth="3" />
       <path d="M92 80 L100 92 L108 80" stroke={O} strokeWidth="4" fill="none" />
       <path d="M34 76 l12 -8 l14 6 l-4 14 l-16 2Z" fill="#ffd23f" stroke={O} strokeWidth="2.5" /><path d="M40 76 l8 -3" stroke="#fff" strokeWidth="2" />

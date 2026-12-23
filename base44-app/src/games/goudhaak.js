@@ -1,5 +1,5 @@
-// Goudgraai: a mole on a cart swings a grabber. Tap to shoot it down, haul up gold and diamonds before time runs out.
-// Between levels there is a shop: dynamite, a faster winch, a strength potion (the mole grows big and strong) and extra time.
+// Goudgraai: a gold prospector with a cowboy hat cranks a winch over a mine shaft; the grabber swings below it. Tap to shoot it down, haul up gold and diamonds before time runs out.
+// Between levels there is a shop: dynamite, a faster winch, a strength potion (the prospector grows big and strong) and extra time.
 import { clamp, dialog, fitCanvas, injectCss, sfx, store, tone, wakeAudio, reportScore } from './common.js';
 
 const MODES = [
@@ -303,53 +303,88 @@ export function mount(root) {
     ctx.restore();
   }
 
-  function drawMole() {
+  // the crank turns only while the rope moves: winding up when hauling, unwinding when the claw shoots out
+  let crankA = 0, crankT = 0;
+  function drawMiner() {
     const strain = hook.state === 'back' && hook.item ? clamp((hook.item.w * (power ? 0.35 : 1) - 2.5) / 4.5, 0, 1) : 0;
-    const x = ORX + (strain ? Math.sin(t * 45) * 0.35 * strain : 0), y = ORY;
-    // cart
-    ctx.fillStyle = '#6b4a2b'; ctx.fillRect(x - 9, y - 4, 18, 6);
-    ctx.fillStyle = '#3b2414'; ctx.beginPath(); ctx.arc(x - 6, y + 2.5, 2.2, 0, TAU); ctx.arc(x + 6, y + 2.5, 2.2, 0, TAU); ctx.fill();
-    // the mole grows with every winch upgrade and gets huge with the potion
-    // (mostly wider: the sky band has little room above its head)
-    const big = 1 + up.reel * 0.08 + (power ? 0.22 : 0), mus = big - 1;
+    const dtc = clamp(t - crankT, 0, 0.1); crankT = t;
+    crankA += dtc * (hook.state === 'back' ? (strain ? 2.5 : 7) * (1 + up.reel * 0.3) : hook.state === 'out' ? -9 : 0);
+    const x = ORX, y = ORY, G = TOP - 0.4, sh = strain ? Math.sin(t * 45) * 0.3 * strain : 0;
+    // wooden headframe over the shaft with a pulley on top
+    ctx.strokeStyle = '#6b4423'; ctx.lineWidth = 0.9; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(x - 3.2, G); ctx.lineTo(x - 1, y - 0.8); ctx.moveTo(x + 3.2, G); ctx.lineTo(x + 1, y - 0.8); ctx.moveTo(x - 2.3, y + 2.6); ctx.lineTo(x + 2.3, y + 2.6); ctx.stroke();
+    ctx.fillStyle = '#8b5a2b'; ctx.fillRect(x - 1.7, y - 1.8, 3.4, 0.9);
+    ctx.fillStyle = '#7d7d7d'; ctx.beginPath(); ctx.arc(x, y - 0.3, 1.1, 0, TAU); ctx.fill();
+    ctx.strokeStyle = '#3d3d3d'; ctx.lineWidth = 0.25; ctx.beginPath();
+    for (let k = 0; k < 2; k++) { const a = crankA * 1.5 + k * Math.PI / 2; ctx.moveTo(x - Math.cos(a), y - 0.3 - Math.sin(a)); ctx.lineTo(x + Math.cos(a), y - 0.3 + Math.sin(a)); }
+    ctx.stroke();
+    // hand winch: a wooden drum on two legs, with a crank
+    const wx = x - 6.5 + sh, wy = y + 1.6;
+    ctx.strokeStyle = '#6b4423'; ctx.lineWidth = 0.7;
+    ctx.beginPath(); ctx.moveTo(wx - 1.8, G); ctx.lineTo(wx, wy); ctx.lineTo(wx + 1.8, G); ctx.stroke();
+    ctx.fillStyle = '#a8743f'; ctx.beginPath(); ctx.arc(wx, wy, 1.7, 0, TAU); ctx.fill();
+    ctx.strokeStyle = '#5c3a1e'; ctx.lineWidth = 0.3; ctx.beginPath(); ctx.arc(wx, wy, 1.7, 0, TAU); ctx.stroke();
+    ctx.strokeStyle = '#2b1a0e'; ctx.lineWidth = 0.25; ctx.beginPath(); ctx.arc(wx, wy, 1.15, 0, TAU); ctx.stroke(); // wound rope
+    const hx = wx + Math.cos(crankA) * 2.3, hy = wy + Math.sin(crankA) * 2.3;
+    ctx.strokeStyle = '#4b5563'; ctx.lineWidth = 0.5; ctx.beginPath(); ctx.moveTo(wx, wy); ctx.lineTo(hx, hy); ctx.stroke();
+    ctx.fillStyle = '#4b5563'; ctx.beginPath(); ctx.arc(wx, wy, 0.45, 0, TAU); ctx.fill();
+    // the prospector: cowboy hat, beard, checked shirt and braces.
+    // He grows with every winch upgrade and gets huge with the potion (mostly wider: little room above the hat).
+    const px = x - 11 + sh, big = 1 + up.reel * 0.08 + (power ? 0.22 : 0), mus = big - 1, sy = 1 + mus * 0.08;
+    const T = (lx, ly) => [px + (lx - px) * big, G + (ly - G) * sy]; // where a point of the unscaled body ends up
     ctx.save();
-    ctx.translate(x + 4, y - 3); ctx.scale(big, 1 + mus * 0.08); ctx.translate(-x - 4, -y + 3);
+    ctx.translate(px, G); ctx.scale(big, sy); ctx.translate(-px, -G);
     if (power) {
       ctx.fillStyle = `rgba(120,255,140,${0.22 + 0.12 * Math.sin(t * 6)})`;
-      ctx.beginPath(); ctx.ellipse(x + 4, y - 7.5, 8, 7, 0, 0, TAU); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(px, G - 8, 5.5, 9, 0, 0, TAU); ctx.fill();
     }
-    // mole body
-    ctx.fillStyle = '#5d4a43'; ctx.beginPath(); ctx.ellipse(x + 4, y - 8, 5, 5.5, 0, 0, TAU); ctx.fill();
-    ctx.fillStyle = '#8f7569'; ctx.beginPath(); ctx.ellipse(x + 4.6, y - 6.5, 3, 3.5, 0, 0, TAU); ctx.fill();
-    if (mus > 0) {
-      // a strong arm in front: the biceps bulges more with every upgrade, and flexes when it pulls
-      const flex = strain ? 0.6 + 0.4 * Math.abs(Math.sin(t * 5)) : 0.6 + 0.15 * Math.sin(t * 2);
-      ctx.strokeStyle = '#3b2c27'; ctx.lineWidth = 0.35; ctx.fillStyle = '#6a554d';
-      ctx.beginPath(); ctx.ellipse(x + 7.4, y - 4.6, 1.6 + mus * 2.4, 1 + mus * 1.2, 0.15, 0, TAU); ctx.fill(); ctx.stroke();
-      ctx.beginPath(); ctx.ellipse(x + 7.2, y - 5.4 - mus * 1.2 * flex, 0.9 + mus * 2.2 * flex, 0.7 + mus * 1.8 * flex, 0, Math.PI, TAU); ctx.fill(); ctx.stroke();
-      ctx.fillStyle = '#ff8fa3'; ctx.beginPath(); ctx.arc(x + 9.4 + mus * 2.4, y - 4.6, 0.9, 0, TAU); ctx.fill(); // paw
-      ctx.strokeStyle = '#6e5850'; ctx.lineWidth = 0.25;
-      ctx.beginPath(); ctx.moveTo(x + 3, y - 8); ctx.quadraticCurveTo(x + 4.6, y - 7, x + 6.2, y - 8); ctx.stroke();
-    }
-    ctx.fillStyle = '#ff8fa3'; ctx.beginPath(); ctx.arc(x + 8.8, y - 9, 1.4, 0, TAU); ctx.fill();
+    // legs (jeans) and boots, bent a little when he pulls hard
+    const bend = strain * 0.8;
+    ctx.strokeStyle = '#3b5a8c'; ctx.lineWidth = 1.5; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(px - 0.7, G - 5.4); ctx.lineTo(px - 1.3 - bend, G - 0.7); ctx.moveTo(px + 0.7, G - 5.4); ctx.lineTo(px + 1.3 + bend, G - 0.7); ctx.stroke();
+    ctx.fillStyle = '#4a2c16';
+    ctx.beginPath(); ctx.ellipse(px - 1.3 - bend, G - 0.4, 1.1, 0.5, 0, 0, TAU); ctx.ellipse(px + 1.6 + bend, G - 0.4, 1.1, 0.5, 0, 0, TAU); ctx.fill();
+    // shirt with a check pattern
+    ctx.fillStyle = '#d1453b'; ctx.beginPath(); ctx.roundRect(px - 2.2, G - 10.8, 4.4, 5.8, 1.2); ctx.fill();
+    ctx.strokeStyle = 'rgba(80,10,10,.45)'; ctx.lineWidth = 0.25; ctx.beginPath();
+    for (let k = -1; k <= 1; k++) { ctx.moveTo(px + k * 1.2, G - 10.6); ctx.lineTo(px + k * 1.2, G - 5.2); }
+    for (let k = 0; k < 3; k++) { ctx.moveTo(px - 2.1, G - 9.4 + k * 1.6); ctx.lineTo(px + 2.1, G - 9.4 + k * 1.6); }
+    ctx.stroke();
+    ctx.strokeStyle = '#3b2414'; ctx.lineWidth = 0.35; ctx.beginPath(); ctx.moveTo(px - 1.1, G - 10.7); ctx.lineTo(px - 1.1, G - 5.1); ctx.moveTo(px + 1.1, G - 10.7); ctx.lineTo(px + 1.1, G - 5.1); ctx.stroke();
+    ctx.fillStyle = '#3b2414'; ctx.fillRect(px - 2.2, G - 5.6, 4.4, 0.6); // belt
+    ctx.fillStyle = '#ffd23f'; ctx.fillRect(px - 0.4, G - 5.65, 0.8, 0.7); // buckle
+    // head, nose and a bushy beard
+    const hdx = px + 0.4, hdy = G - 12.6;
+    ctx.fillStyle = '#f2c29b'; ctx.beginPath(); ctx.arc(hdx, hdy, 1.9, 0, TAU); ctx.fill();
+    ctx.fillStyle = '#8a5a34'; ctx.beginPath(); ctx.ellipse(hdx + 0.3, hdy + 1, 2, 1.7, 0, 0, Math.PI); ctx.lineTo(hdx - 1.7, hdy + 0.4); ctx.fill();
+    ctx.fillStyle = '#e8a77f'; ctx.beginPath(); ctx.arc(hdx + 1.8, hdy + 0.1, 0.6, 0, TAU); ctx.fill();
     if (strain) {
       // squeezed eyes, red cheeks and sweat
-      ctx.strokeStyle = '#111'; ctx.lineWidth = 0.45; ctx.beginPath(); ctx.moveTo(x + 4.6, y - 11.4); ctx.lineTo(x + 6.6, y - 10.6); ctx.lineTo(x + 4.6, y - 10); ctx.stroke();
-      ctx.fillStyle = `rgba(255,70,70,${0.35 + 0.4 * strain})`; ctx.beginPath(); ctx.arc(x + 6.8, y - 7.6, 1.3, 0, TAU); ctx.fill();
+      ctx.strokeStyle = '#111'; ctx.lineWidth = 0.3; ctx.beginPath(); ctx.moveTo(hdx + 0.2, hdy - 1); ctx.lineTo(hdx + 1.1, hdy - 0.6); ctx.lineTo(hdx + 0.2, hdy - 0.3); ctx.stroke();
+      ctx.fillStyle = `rgba(255,70,70,${0.35 + 0.4 * strain})`; ctx.beginPath(); ctx.arc(hdx - 0.3, hdy + 0.1, 0.7, 0, TAU); ctx.fill();
       ctx.fillStyle = '#7fd3ff';
-      for (let k = 0; k < 3; k++) { const f = (t * 1.6 + k / 3) % 1; ctx.beginPath(); ctx.arc(x + 1 - f * 3 + k, y - 14 + f * 5, 0.45, 0, TAU); ctx.fill(); }
+      for (let k = 0; k < 3; k++) { const f = (t * 1.6 + k / 3) % 1; ctx.beginPath(); ctx.arc(hdx - 2 - f * 2 + k * 0.6, hdy - 2.5 + f * 4, 0.35, 0, TAU); ctx.fill(); }
     } else {
-      ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(x + 5.6, y - 10.8, 1.2, 0, TAU); ctx.fill();
-      ctx.fillStyle = '#111'; ctx.beginPath(); ctx.arc(x + 6, y - 10.8, 0.7, 0, TAU); ctx.fill();
+      ctx.fillStyle = '#111'; ctx.beginPath(); ctx.arc(hdx + 0.8, hdy - 0.6, 0.35, 0, TAU); ctx.fill();
     }
-    // helmet + lamp
-    ctx.fillStyle = '#ffbe0b'; ctx.beginPath(); ctx.ellipse(x + 3.6, y - 12.6, 4.6, 2.6, 0, Math.PI, TAU); ctx.fill(); ctx.fillRect(x - 1.4, y - 12.9, 10, 1);
-    ctx.fillStyle = '#fff6c2'; ctx.beginPath(); ctx.arc(x + 4, y - 14.4, 1.1, 0, TAU); ctx.fill();
+    // big cowboy hat
+    ctx.fillStyle = '#7a4a22'; ctx.beginPath();
+    ctx.moveTo(hdx - 1.9, hdy - 1.3); ctx.quadraticCurveTo(hdx - 2.1, hdy - 4.4, hdx - 1, hdy - 4.3); ctx.quadraticCurveTo(hdx, hdy - 3.7, hdx + 1, hdy - 4.3); ctx.quadraticCurveTo(hdx + 2.1, hdy - 4.4, hdx + 1.9, hdy - 1.3); ctx.fill();
+    ctx.fillStyle = '#3b2414'; ctx.fillRect(hdx - 1.95, hdy - 2.2, 3.9, 0.7); // hat band
+    ctx.fillStyle = '#8b5a2b'; ctx.beginPath(); ctx.moveTo(hdx - 4.4, hdy - 1.9); ctx.quadraticCurveTo(hdx, hdy - 0.3, hdx + 4.4, hdy - 1.9); ctx.quadraticCurveTo(hdx, hdy - 1, hdx - 4.4, hdy - 1.9); ctx.fill();
     ctx.restore();
-    // winch
-    ctx.fillStyle = '#9aa3b2'; ctx.beginPath(); ctx.arc(x - 4, y - 6, 2.6, 0, TAU); ctx.fill();
-    const spin = t * (strain ? 2 : 6);
-    ctx.strokeStyle = '#555'; ctx.lineWidth = 0.6; ctx.beginPath(); ctx.arc(x - 4, y - 6, 1.6, spin, spin + 4); ctx.stroke();
+    // arm to the crank handle (shoulder and elbow worked out from the scaled body), the biceps bulges with every upgrade
+    const [sx, sy2] = T(px + 1.2, G - 9.8), dx = hx - sx, dy = hy - sy2, d = Math.min(Math.hypot(dx, dy), 5.9), seg = 3 * Math.max(1, big * 0.9);
+    const ux = dx / (Math.hypot(dx, dy) || 1), uy = dy / (Math.hypot(dx, dy) || 1), h = Math.sqrt(Math.max(0, seg * seg - (d / 2) ** 2));
+    const sg = ux >= 0 ? 1 : -1, ex = sx + ux * d / 2 - uy * h * sg, ey = sy2 + uy * d / 2 + ux * h * sg; // elbow hangs down
+    ctx.strokeStyle = '#d1453b'; ctx.lineWidth = 1.2 + mus * 1.2; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(sx, sy2); ctx.lineTo(ex, ey); ctx.lineTo(hx, hy); ctx.stroke();
+    if (mus > 0) {
+      const flex = strain ? 0.6 + 0.4 * Math.abs(Math.sin(t * 5)) : 0.6 + 0.15 * Math.sin(t * 2);
+      ctx.fillStyle = '#e0574c'; ctx.beginPath(); ctx.ellipse((sx + ex) / 2, (sy2 + ey) / 2 - 0.3, 0.8 + mus * 2 * flex, 0.6 + mus * 1.6 * flex, Math.atan2(ey - sy2, ex - sx), 0, TAU); ctx.fill();
+    }
+    ctx.fillStyle = '#f2c29b'; ctx.beginPath(); ctx.arc(hx, hy, 0.6 + mus * 0.3, 0, TAU); ctx.fill();
+    return { wx, wy };
   }
 
   function draw() {
@@ -358,6 +393,16 @@ export function mount(root) {
     const sg = ctx.createLinearGradient(0, 0, 0, TOP);
     sg.addColorStop(0, '#ffe7a8'); sg.addColorStop(1, '#ffcf7a');
     ctx.fillStyle = sg; ctx.fillRect(0, 0, 100, TOP);
+    // gold-rush scenery: far-off mesas and a few cacti
+    ctx.fillStyle = 'rgba(190,100,50,.35)';
+    ctx.beginPath(); ctx.moveTo(0, TOP); ctx.lineTo(0, TOP - 7); ctx.lineTo(9, TOP - 7); ctx.lineTo(12, TOP - 3); ctx.lineTo(18, TOP - 3); ctx.lineTo(20, TOP); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(72, TOP); ctx.lineTo(75, TOP - 5); ctx.lineTo(88, TOP - 5); ctx.lineTo(90, TOP - 9); ctx.lineTo(100, TOP - 9); ctx.lineTo(100, TOP); ctx.fill();
+    ctx.strokeStyle = '#4f8a3a'; ctx.lineCap = 'round';
+    for (const [cx, ch] of [[24, 5], [66, 6.5], [94, 4]]) {
+      ctx.lineWidth = 1.3; ctx.beginPath(); ctx.moveTo(cx, TOP); ctx.lineTo(cx, TOP - ch); ctx.stroke();
+      ctx.lineWidth = 0.8; ctx.beginPath(); ctx.moveTo(cx, TOP - ch * 0.45); ctx.lineTo(cx - 1.4, TOP - ch * 0.45); ctx.lineTo(cx - 1.4, TOP - ch * 0.75);
+      ctx.moveTo(cx, TOP - ch * 0.6); ctx.lineTo(cx + 1.3, TOP - ch * 0.6); ctx.lineTo(cx + 1.3, TOP - ch * 0.85); ctx.stroke();
+    }
     // dirt
     const dg = ctx.createLinearGradient(0, TOP, 0, WH);
     dg.addColorStop(0, '#b8743c'); dg.addColorStop(0.5, '#8a5228'); dg.addColorStop(1, '#5a3418');
@@ -375,11 +420,11 @@ export function mount(root) {
     items.forEach(drawItem);
     for (const b of booms) { ctx.globalAlpha = Math.min(1, b.life * 2); ctx.fillStyle = b.c; ctx.beginPath(); ctx.arc(b.x, b.y, 0.6 + b.life, 0, TAU); ctx.fill(); }
     ctx.globalAlpha = 1;
-    drawMole();
-    // rope + claw
+    const w = drawMiner();
+    // rope from the winch drum over the pulley down to the claw
     const p = tip();
-    ctx.strokeStyle = '#2b1a0e'; ctx.lineWidth = 0.45;
-    ctx.beginPath(); ctx.moveTo(ORX - 4, ORY - 6); ctx.lineTo(ORX, ORY); ctx.lineTo(p.x, p.y); ctx.stroke();
+    ctx.strokeStyle = '#2b1a0e'; ctx.lineWidth = 0.4;
+    ctx.beginPath(); ctx.moveTo(w.wx, w.wy - 1.15); ctx.lineTo(ORX - 1.1, ORY - 0.3); ctx.moveTo(ORX, ORY + 0.8); ctx.lineTo(p.x, p.y); ctx.stroke();
     if (hook.item) drawItem(hook.item);
     ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(-hook.a);
     ctx.strokeStyle = '#4b5563'; ctx.lineWidth = 0.8; ctx.lineCap = 'round';
