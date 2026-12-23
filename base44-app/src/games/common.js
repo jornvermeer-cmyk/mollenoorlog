@@ -119,13 +119,26 @@ export function dialog(root, { title, text = '', stars = 0, color = '#1b2140', b
 }
 
 // Tiny synth sounds; silent until the first touch.
-let ac = null;
+// On the iPad: sounds count as 'playback' so they also play when the device is on silent, the context is
+// woken again after it was 'interrupted' (app in the background, a call, the camera), and every tap or key
+// anywhere wakes it, because iOS only allows starting audio inside a touchend, click or key event.
+let ac = null, unlocked = false;
 export function wakeAudio() {
+  try { if (navigator.audioSession && navigator.audioSession.type !== 'playback') navigator.audioSession.type = 'playback'; } catch { /* older iOS */ }
   if (!ac) { try { ac = new (window.AudioContext || window.webkitAudioContext)(); } catch { return; } }
-  if (ac.state === 'suspended') ac.resume().catch(() => {});
+  if (ac.state !== 'running') ac.resume().catch(() => {});
+  if (!unlocked) {
+    // a silent sound started inside the tap unlocks the speaker on older iPads
+    try { const b = ac.createBuffer(1, 1, 22050), src = ac.createBufferSource(); src.buffer = b; src.connect(ac.destination); src.start(0); unlocked = true; } catch { /* ignore */ }
+  }
+}
+if (typeof window !== 'undefined') {
+  for (const ev of ['touchend', 'click', 'keydown']) window.addEventListener(ev, wakeAudio, { capture: true, passive: true });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && ac && ac.state !== 'running') ac.resume().catch(() => {}); });
 }
 export function tone(freq = 440, dur = 0.12, type = 'sine', vol = 0.15, slide = 0) {
   if (!ac || store.get('muted', false)) return;
+  if (ac.state !== 'running') ac.resume().catch(() => {});
   try {
     const t = ac.currentTime, o = ac.createOscillator(), g = ac.createGain();
     o.type = type; o.frequency.setValueAtTime(freq, t);
