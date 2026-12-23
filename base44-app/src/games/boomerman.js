@@ -5,12 +5,13 @@ import { injectCss, store, sfx, tone, wakeAudio, dialog, fitCanvas, reportScore,
 
 const GW = 13, GH = 11;
 const MODES = [
-  { lives: 4, enemies: 3, espeed: 2.2, crates: 0.5 },
-  { lives: 3, enemies: 4, espeed: 2.7, crates: 0.58 },
-  { lives: 3, enemies: 5, espeed: 3.2, crates: 0.64 },
+  { lives: 4, enemies: 3, espeed: 1.6, crates: 0.5 },
+  { lives: 3, enemies: 4, espeed: 1.9, crates: 0.58 },
+  { lives: 3, enemies: 5, espeed: 2.2, crates: 0.64 },
 ];
 const POWER = { bomb: '💣', fire: '🔥', speed: '☕' };
 const DIRS = [[0, -1], [1, 0], [0, 1], [-1, 0]];
+const FUSE = 2.67; // seconds, like the classic (160 frames)
 const BOX = 0.4, BASE_SPEED = 2.8, SPEED_UP = 0.5; // grandpa's half size in tiles; walking speed in tiles per second
 const CSS = `
 .bm{position:absolute;inset:0;overflow:hidden;background:#3a7d3a;touch-action:none;user-select:none;-webkit-user-select:none;font-family:Nunito,system-ui,sans-serif}
@@ -22,6 +23,8 @@ const CSS = `
 .bm-bomb{position:absolute;right:calc(18px + env(safe-area-inset-right));bottom:calc(26px + env(safe-area-inset-bottom));width:104px;height:104px;border-radius:50%;border:0;background:radial-gradient(circle at 35% 30%,#ff8a8a,#e63946 60%,#a4161a);box-shadow:0 7px 0 #7a0f14;font-size:46px;color:#fff}
 .bm-bomb:active{transform:translateY(5px);box-shadow:0 2px 0 #7a0f14}
 .bm.lefty .bm-pad{left:auto;right:calc(16px + env(safe-area-inset-right))}
+.bm-left{position:absolute;top:-4px;right:-4px;min-width:34px;height:34px;padding:0 6px;border-radius:17px;background:#fff;color:#a4161a;font:900 20px/34px Nunito,sans-serif;box-shadow:0 3px 0 rgba(0,0,0,.25)}
+.bm-bomb.empty{filter:grayscale(.8) brightness(.8)}
 .bm.lefty .bm-bomb{right:auto;left:calc(18px + env(safe-area-inset-left))}
 .bm.lefty .bm-hand{right:auto;left:calc(24px + env(safe-area-inset-left))}
 .bm-hand{position:absolute;right:calc(24px + env(safe-area-inset-right));bottom:calc(142px + env(safe-area-inset-bottom));border:0;border-radius:14px;padding:8px 12px;background:rgba(0,0,0,.28);color:#fff;font:900 13px Nunito,sans-serif}
@@ -31,7 +34,7 @@ const CSS = `
 export function mount(root, { difficulty = 0 } = {}) {
   const M = MODES[difficulty] || MODES[0];
   const el = document.createElement('div'); el.className = 'bm'; root.appendChild(el); injectCss(el, CSS);
-  el.insertAdjacentHTML('beforeend', `<canvas></canvas><div class="bm-msg"></div><div class="bm-pad"><div class="bm-knob"></div></div><button class="bm-bomb" aria-label="Bom">💣</button><button class="bm-hand" aria-label="Stuurknop links of rechts">🕹️ ⇄ 💣</button>`);
+  el.insertAdjacentHTML('beforeend', `<canvas></canvas><div class="bm-msg"></div><div class="bm-pad"><div class="bm-knob"></div></div><button class="bm-bomb" aria-label="Bom">💣<b class="bm-left"></b></button><button class="bm-hand" aria-label="Stuurknop links of rechts">🕹️ ⇄ 💣</button>`);
   const cv = el.querySelector('canvas'), ctx = cv.getContext('2d'), msgEl = el.querySelector('.bm-msg'), pad = el.querySelector('.bm-pad'), knob = el.querySelector('.bm-knob'), bombBtn = el.querySelector('.bm-bomb');
   let W = 400, H = 700, dpr = 1, T = 30, ox = 0, oy = 0;
   const stopFit = fitCanvas(cv, (w, h, d) => {
@@ -74,7 +77,7 @@ export function mount(root, { difficulty = 0 } = {}) {
     const count = Math.min(spots.length, M.enemies + Math.floor((level - 1) * 0.7));
     for (let i = 0; i < count; i++) {
       const [x, y] = spots[i], kind = level >= 2 && i % 3 === 2 ? 'step' : 'phone';
-      enemies.push({ x, y, tx: x, ty: y, p: 1, dir: rnd(4), kind, speed: M.espeed * (kind === 'step' ? 1.45 : 1) * (1 + (level - 1) * 0.04), dying: null });
+      enemies.push({ x, y, tx: x, ty: y, p: 1, dir: rnd(4), kind, speed: Math.min(BASE_SPEED * 1.05, M.espeed * (kind === 'step' ? 1.45 : 1) * (1 + (level - 1) * 0.03)), dying: null });
     }
     me = { x: 1, y: 1, tx: 1, ty: 1, p: 1, dir: 2, face: 1, speed: me ? me.speed : BASE_SPEED, maxBombs: me ? me.maxBombs : 1, range: me ? me.range : 2, inv: 2, dead: 0 };
     state = 'ready'; say(`Level ${level}`, 1300); setTimeout(() => { if (state === 'ready' && !asking) state = 'play'; }, 1100);
@@ -120,7 +123,7 @@ export function mount(root, { difficulty = 0 } = {}) {
     if (state !== 'play' || me.dead) return;
     const [x, y] = meTile();
     if (bombAt(x, y) || bombs.filter((b) => b.mine).length >= me.maxBombs || at(x, y) !== ' ') return;
-    bombs.push({ x, y, t: 2.4, range: me.range, mine: true, meFree: true });
+    bombs.push({ x, y, t: FUSE, range: me.range, mine: true, meFree: true });
     tone(220, 0.08, 'triangle', 0.1, 160);
   }
   function explode(b) {
@@ -171,7 +174,8 @@ export function mount(root, { difficulty = 0 } = {}) {
 
   // ---- enemies ----
   function enemyChoose(e) {
-    const opts = [0, 1, 2, 3].filter((d) => free(e.x + DIRS[d][0], e.y + DIRS[d][1]));
+    // like a bomb, a burning tile counts as a wall for them: they turn away instead of walking into the fire
+    const opts = [0, 1, 2, 3].filter((d) => free(e.x + DIRS[d][0], e.y + DIRS[d][1]) && !inFlame(e.x + DIRS[d][0], e.y + DIRS[d][1]));
     if (!opts.length) return null;
     if (e.kind === 'step' && Math.random() < 0.5) { // scooters steer towards grandpa
       const [mx, my] = meTile();
@@ -223,6 +227,8 @@ export function mount(root, { difficulty = 0 } = {}) {
     }
     for (const e of enemies) {
       if (e.dying != null) { e.dying -= dt; continue; }
+      // halfway to a tile that catches fire: turn around instead of walking into it
+      if (e.p < 0.5 && inFlame(e.tx, e.ty)) { [e.x, e.tx] = [e.tx, e.x]; [e.y, e.ty] = [e.ty, e.y]; e.p = 1 - e.p; e.dir = (e.dir + 2) % 4; }
       stepActor(e, dt, e.p >= 1 ? enemyChoose(e) : null);
       const [ex, ey] = tileOf(e);
       if (inFlame(ex, ey)) { e.dying = 0.6; score += e.kind === 'step' ? 200 : 100; tone(660, 0.1, 'square', 0.06, 990); }
@@ -321,7 +327,10 @@ export function mount(root, { difficulty = 0 } = {}) {
       if (f.part === 'v' || f.part === 'c') { rr(px + (T - t2) / 2, py, t2, T, t2 / 2); ctx.fill(); }
     }
   }
+  const bombsLeft = () => Math.max(0, me.maxBombs - bombs.filter((b) => b.mine).length);
+  const leftEl = el.querySelector('.bm-left'); let leftShown = -1;
   function draw() {
+    if (me && bombsLeft() !== leftShown) { leftShown = bombsLeft(); leftEl.textContent = leftShown; bombBtn.classList.toggle('empty', leftShown === 0); }
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.fillStyle = '#2f6b2f'; ctx.fillRect(0, 0, W, H);
     ctx.fillStyle = 'rgba(0,0,0,.2)'; rr(ox - 6, oy - 2, T * GW + 12, T * GH + 10, 12); ctx.fill();
@@ -356,7 +365,7 @@ export function mount(root, { difficulty = 0 } = {}) {
     ctx.font = `900 12px Nunito, sans-serif`; ctx.fillStyle = 'rgba(255,255,255,.75)'; ctx.fillText(`RECORD ${Math.max(best, score)}`, W / 2, 46);
     ctx.textAlign = 'right'; ctx.font = `18px system-ui`; ctx.fillStyle = '#fff';
     ctx.fillText('👴'.repeat(Math.max(0, lives)), W - 12, 22);
-    if (me) { ctx.font = `900 13px Nunito, sans-serif`; ctx.fillText(`💣${me.maxBombs}  🔥${me.range}  ☕${Math.round((me.speed - BASE_SPEED) / SPEED_UP) + 1}`, W - 12, 46); }
+    if (me) { ctx.font = `900 13px Nunito, sans-serif`; ctx.fillText(`💣${bombsLeft()}/${me.maxBombs}  🔥${me.range}  ☕${Math.round((me.speed - BASE_SPEED) / SPEED_UP) + 1}`, W - 12, 46); }
   }
   function frame(now) { raf = requestAnimationFrame(frame); const dt = Math.min(0.05, (now - last) / 1000 || 0); last = now; update(dt); draw(); }
 
