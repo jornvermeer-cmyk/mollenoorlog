@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { GameShell } from "@/components/GameShell";
 import { mount } from "@/games/goudhaak";
 // The route keeps its old path so links stay valid.
-// Goudkoorts: mole with a claw, golden beetle as a bonus, shop between levels; specials are expensive. No difficulty picker: it gets harder per level.
+// Goudkoorts: gold prospector with a claw, golden beetle as a bonus, shop between levels; specials are expensive. No difficulty picker: it gets harder per level.
 
 export const Route = createFileRoute("/goudhaak")({
   ssr: false,
