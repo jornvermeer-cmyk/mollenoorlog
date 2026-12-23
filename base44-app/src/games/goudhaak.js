@@ -1,6 +1,6 @@
 // Goudgraai: a mole on a cart swings a grabber. Tap to shoot it down, haul up gold and diamonds before time runs out.
 // Between levels there is a shop: dynamite, a faster winch, a strength potion (the mole grows big and strong) and extra time.
-import { clamp, dialog, fitCanvas, injectCss, sfx, store, tone, wakeAudio, reportScore, DIFFS } from './common.js';
+import { clamp, dialog, fitCanvas, injectCss, sfx, store, tone, wakeAudio, reportScore } from './common.js';
 
 const MODES = [
   { time: 75, stones: 3, swing: 1.3 },
@@ -55,8 +55,11 @@ const CSS = `
 @keyframes ghup{to{transform:translate(-50%,-160%);opacity:0}}
 `;
 
-export function mount(root, { difficulty = 0 } = {}) {
-  const mode = MODES[difficulty] || MODES[0];
+// No difficulty to pick (any more): it starts like the old Makkelijk and every level gets a little harder
+// (less time, more stones, a faster swing) until it is like the old Moeilijk at level 10.
+export function mount(root) {
+  let mode = MODES[0];
+  const modeFor = (lv) => { const k = clamp((lv - 1) / 9, 0, 1), a = MODES[0], b = MODES[2]; return { time: Math.round(a.time + (b.time - a.time) * k), stones: Math.round(a.stones + (b.stones - a.stones) * k), swing: a.swing + (b.swing - a.swing) * k }; };
   const el = document.createElement('div');
   el.className = 'gh';
   root.appendChild(el);
@@ -66,7 +69,14 @@ export function mount(root, { difficulty = 0 } = {}) {
     <button class="gh-dyn" aria-label="Dynamiet gooien" hidden><span>🧨</span><i class="n"></i></button>`);
   const cv = el.querySelector('canvas'), ctx = cv.getContext('2d');
   const $ = (s) => el.querySelector(s);
-  const lvKey = 'gh-level-' + difficulty;
+  // progress used to be kept per difficulty: carry over the furthest one (level, piggy bank and shop) once,
+  // the old values stay stored as they were
+  if (store.get('gh-level', null) == null) {
+    const lv = [0, 1, 2].map((d) => store.get('gh-level-' + d, 1));
+    const d = lv.indexOf(Math.max(...lv));
+    store.set('gh-level', lv[d]); store.set('gh-bank2', store.get('gh-bank2-' + d, 0)); store.set('gh-up', store.get('gh-up-' + d, {}));
+  }
+  const lvKey = 'gh-level';
 
   let W = 300, H = 500, dpr = 1, sc = 3, WH = 140; // world is 100 wide, WH high
   const stopFit = fitCanvas(cv, (w, h, d) => {
@@ -82,8 +92,8 @@ export function mount(root, { difficulty = 0 } = {}) {
     for (let k = 0; k < 60 && Math.abs(Math.atan2(it.x - ORX, it.y - ORY)) > 1.12; k++) it.x += Math.sign(ORX - it.x) * 0.5;
   }
 
-  // the piggy bank and what you bought are kept per difficulty
-  const bankKey = 'gh-bank2-' + difficulty, upKey = 'gh-up-' + difficulty;
+  // the piggy bank and what you bought
+  const bankKey = 'gh-bank2', upKey = 'gh-up';
   let bank = store.get(bankKey, 0), up = { reel: 0, dyn: 0, potion: 0, time: 0, ...store.get(upKey, {}) }, power = false, booms = [];
   const saveShop = () => { store.set(bankKey, bank); store.set(upKey, up); };
   const dynBtn = $('.gh-dyn');
@@ -93,7 +103,7 @@ export function mount(root, { difficulty = 0 } = {}) {
 
   function buildLevel() {
     closeDlg && closeDlg(); closeDlg = null;
-    money = 0; timeLeft = mode.time;
+    mode = modeFor(level); money = 0; timeLeft = mode.time;
     // bought for this level: extra time and the potion are used up now
     if (up.time) { timeLeft += 15; up.time = 0; }
     power = !!up.potion; up.potion = 0; booms = []; saveShop();
@@ -222,7 +232,7 @@ export function mount(root, { difficulty = 0 } = {}) {
     playing = false;
     power = false;
     level++; store.set(lvKey, level); sfx.win();
-    reportScore('goudhaak', level - 1, { mode: DIFFS[difficulty], unit: 'niveaus' });
+    reportScore('goudhaak', level - 1, { unit: 'niveaus' });
     bank += money; saveShop(); hud();
     const part = total ? money / total : 0;
     closeDlg = dialog(el, { title: part >= 0.95 ? 'Alles binnen!' : 'Tijd om!', text: `Je hebt ${money} goud gevonden. In je spaarpot zit nu ${bank}.`, stars: part >= 0.8 ? 3 : part >= 0.5 ? 2 : 1, color: '#c98a00', buttons: [{ label: 'Naar de winkel', onClick: shop }, { label: 'Volgend niveau', alt: true, onClick: buildLevel }] });
