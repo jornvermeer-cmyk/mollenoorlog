@@ -129,7 +129,7 @@ export function mount(root, { cloud = null } = {}) {
   function updUndo() { undoBtn.disabled = !undoStack.length; redoBtn.disabled = !redoStack.length; }
   updUndo();
 
-  function resetRider(keepTrail) { rider = { x: START.x, y: START.y, vx: 40, vy: 0, ang: 0, ground: false }; dist = 0; offLoops = new Set(); if (!keepTrail) trail = []; }
+  function resetRider(keepTrail) { rider = { x: START.x, y: START.y, vx: 40, vy: 0, ang: 0, spin: 0, ground: false }; dist = 0; offLoops = new Set(); if (!keepTrail) trail = []; }
   resetRider();
 
   // ----- dropdown menus -----
@@ -434,10 +434,16 @@ export function mount(root, { cloud = null } = {}) {
         if (tx * rider.vx + ty * rider.vy < 0) { tx = -tx; ty = -ty; }
         if (c.turbo) { rider.vx += tx * TURBO * h; rider.vy += ty * TURBO * h; }
         rider.vx *= 1 - 0.05 * h; rider.vy *= 1 - 0.05 * h;
-        const target = Math.atan2(ty, tx);
+        // the sled lies flat on the line: its bottom faces the surface, whichever way it is moving,
+        // so it can ride backwards and turns all the way round in a looping
+        const target = Math.atan2(c.nx, -c.ny), before = rider.ang;
         rider.ang += angDiff(target, rider.ang) * Math.min(1, h * 14);
+        const w = angDiff(rider.ang, before) / h;
+        rider.spin += (clamp(w, -14, 14) - rider.spin) * Math.min(1, h * 10);
       } else {
-        rider.ang += angDiff(Math.atan2(rider.vy, rider.vx) * 0.3, rider.ang) * Math.min(1, h * 2);
+        // in the air it keeps the spin it had when it left the line: salto's!
+        rider.ang += rider.spin * h;
+        rider.spin *= 1 - 0.12 * h;
       }
     }
     const sp = Math.hypot(rider.vx, rider.vy);

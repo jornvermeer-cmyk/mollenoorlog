@@ -274,7 +274,14 @@ export function mount(root, { difficulty = 0 } = {}) {
   // input ---------------------------------------------------------------
   let dragX = null;
   const down = (e) => { wakeAudio(); dragX = e.clientX; cv.setPointerCapture?.(e.pointerId); if (!touched) { touched = true; tipEl.style.opacity = '0'; } };
-  const move = (e) => { if (dragX == null || state !== 'play') { dragX = e.clientX; return; } theta -= ((e.clientX - dragX) / Math.max(200, W)) * 4.2; dragX = e.clientX; };
+  // finger: a swipe across the screen turns the tower about 2/3 round.
+  // mouse: a fixed, faster rate (a full turn per ~600 px), so a small movement is enough on a wide PC screen
+  const move = (e) => {
+    if (dragX == null || state !== 'play') { dragX = e.clientX; return; }
+    const dx = e.clientX - dragX;
+    theta -= e.pointerType === 'mouse' ? dx * ((Math.PI * 2) / 600) : (dx / Math.max(200, W)) * 4.2;
+    dragX = e.clientX;
+  };
   const up = () => { dragX = null; };
   cv.addEventListener('pointerdown', down);
   cv.addEventListener('pointermove', move);
