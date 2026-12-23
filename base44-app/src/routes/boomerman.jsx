@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { GameShell } from "@/components/GameShell";
 import { mount } from "@/games/boomerman";
 
-// BoomerMan: a grumpy grandpa with a rollator lays bombs in a grid arena; clear the phones and scooters, then find the bingo door (hidden under a crate).
+// BoomerMan: a grumpy grandpa with a rollator walks freely (with corner help) and lays bombs in a grid arena; clear the phones and scooters, then find the bingo door (hidden under a crate).
 export const Route = createFileRoute("/boomerman")({
   ssr: false,
   head: () => ({ meta: [{ title: "BoomerMan · Goeie Games" }] }),
