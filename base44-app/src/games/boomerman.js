@@ -11,7 +11,7 @@ const MODES = [
 ];
 const POWER = { bomb: '💣', fire: '🔥', speed: '☕' };
 const DIRS = [[0, -1], [1, 0], [0, 1], [-1, 0]];
-const BOX = 0.4, BASE_SPEED = 3.6, SPEED_UP = 0.6; // grandpa's half size in tiles; walking speed in tiles per second
+const BOX = 0.4, BASE_SPEED = 2.8, SPEED_UP = 0.5; // grandpa's half size in tiles; walking speed in tiles per second
 const CSS = `
 .bm{position:absolute;inset:0;overflow:hidden;background:#3a7d3a;touch-action:none;user-select:none;-webkit-user-select:none;font-family:Nunito,system-ui,sans-serif}
 .bm canvas{position:absolute;inset:0;width:100%;height:100%}
@@ -21,13 +21,17 @@ const CSS = `
 .bm-knob{position:absolute;left:50%;top:50%;width:58px;height:58px;margin:-29px 0 0 -29px;border-radius:50%;background:#fff;box-shadow:0 4px 0 rgba(0,0,0,.25);z-index:1}
 .bm-bomb{position:absolute;right:calc(18px + env(safe-area-inset-right));bottom:calc(26px + env(safe-area-inset-bottom));width:104px;height:104px;border-radius:50%;border:0;background:radial-gradient(circle at 35% 30%,#ff8a8a,#e63946 60%,#a4161a);box-shadow:0 7px 0 #7a0f14;font-size:46px;color:#fff}
 .bm-bomb:active{transform:translateY(5px);box-shadow:0 2px 0 #7a0f14}
+.bm.lefty .bm-pad{left:auto;right:calc(16px + env(safe-area-inset-right))}
+.bm.lefty .bm-bomb{right:auto;left:calc(18px + env(safe-area-inset-left))}
+.bm.lefty .bm-hand{right:auto;left:calc(24px + env(safe-area-inset-left))}
+.bm-hand{position:absolute;right:calc(24px + env(safe-area-inset-right));bottom:calc(142px + env(safe-area-inset-bottom));border:0;border-radius:14px;padding:8px 12px;background:rgba(0,0,0,.28);color:#fff;font:900 13px Nunito,sans-serif}
 .bm-msg{position:absolute;left:0;right:0;top:38%;text-align:center;font:clamp(28px,7vw,52px) Bungee,system-ui;color:#fff;text-shadow:0 4px 0 #1b4d1b;pointer-events:none;transition:opacity .3s}
 `;
 
 export function mount(root, { difficulty = 0 } = {}) {
   const M = MODES[difficulty] || MODES[0];
   const el = document.createElement('div'); el.className = 'bm'; root.appendChild(el); injectCss(el, CSS);
-  el.insertAdjacentHTML('beforeend', `<canvas></canvas><div class="bm-msg"></div><div class="bm-pad"><div class="bm-knob"></div></div><button class="bm-bomb" aria-label="Bom">💣</button>`);
+  el.insertAdjacentHTML('beforeend', `<canvas></canvas><div class="bm-msg"></div><div class="bm-pad"><div class="bm-knob"></div></div><button class="bm-bomb" aria-label="Bom">💣</button><button class="bm-hand" aria-label="Stuurknop links of rechts">🕹️ ⇄ 💣</button>`);
   const cv = el.querySelector('canvas'), ctx = cv.getContext('2d'), msgEl = el.querySelector('.bm-msg'), pad = el.querySelector('.bm-pad'), knob = el.querySelector('.bm-knob'), bombBtn = el.querySelector('.bm-bomb');
   let W = 400, H = 700, dpr = 1, T = 30, ox = 0, oy = 0;
   const stopFit = fitCanvas(cv, (w, h, d) => {
@@ -73,7 +77,7 @@ export function mount(root, { difficulty = 0 } = {}) {
       enemies.push({ x, y, tx: x, ty: y, p: 1, dir: rnd(4), kind, speed: M.espeed * (kind === 'step' ? 1.45 : 1) * (1 + (level - 1) * 0.04), dying: null });
     }
     me = { x: 1, y: 1, tx: 1, ty: 1, p: 1, dir: 2, face: 1, speed: me ? me.speed : BASE_SPEED, maxBombs: me ? me.maxBombs : 1, range: me ? me.range : 2, inv: 2, dead: 0 };
-    state = 'ready'; say(`Level ${level}`, 1300); setTimeout(() => { if (state === 'ready') state = 'play'; }, 1100);
+    state = 'ready'; say(`Level ${level}`, 1300); setTimeout(() => { if (state === 'ready' && !asking) state = 'play'; }, 1100);
   }
   function resetRun() { me = null; level = 1; score = 0; lives = M.lives; makeLevel(); }
 
@@ -182,6 +186,17 @@ export function mount(root, { difficulty = 0 } = {}) {
 
   // ---- update ----
   let want = null;
+  // left- or right-handed: where the joystick and the bomb button sit (asked once, remembered, ⇄ to change)
+  let asking = false;
+  const setHand = (h) => { store.set('bm-hand', h); el.classList.toggle('lefty', h === 'left'); };
+  function askHand() {
+    asking = true; want = null;
+    dialog(el, { title: 'Links- of rechtshandig?', text: 'Waar wil je de stuurknop hebben?', color: '#2f6b2f', buttons: [
+      { label: '🕹️ links · 💣 rechts', onClick: () => { setHand('right'); asking = false; if (state === 'ready') state = 'play'; } },
+      { label: '💣 links · 🕹️ rechts', onClick: () => { setHand('left'); asking = false; if (state === 'ready') state = 'play'; } },
+    ] });
+  }
+  el.querySelector('.bm-hand').addEventListener('click', () => { if (state === 'play') state = 'ready'; askHand(); });
   function update(dt) {
     t += dt;
     if (msgT > 0) { msgT -= dt; if (msgT <= 0) msgEl.style.opacity = '0'; }
@@ -192,6 +207,7 @@ export function mount(root, { difficulty = 0 } = {}) {
     if (me.dead) { me.dead -= dt; if (me.dead <= 0) afterDeath(); return; }
     me.inv = Math.max(0, me.inv - dt);
     if (want != null) { const [dx, dy] = DIRS[want]; me.dir = want; if (dx) me.face = dx; moveMe(dx, dy, me.speed * dt); }
+    else { me.x = toward(me.x, Math.round(me.x), me.speed * dt * 0.6); me.y = toward(me.y, Math.round(me.y), me.speed * dt * 0.6); } // let go: settle in the middle of the tile
     me.tx = me.x; me.ty = me.y; me.p = 1;
     for (const b of bombs) if (b.meFree && (Math.abs(me.x - b.x) >= 0.5 + BOX || Math.abs(me.y - b.y) >= 0.5 + BOX)) b.meFree = false;
     const [mx, my] = meTile();
@@ -365,7 +381,10 @@ export function mount(root, { difficulty = 0 } = {}) {
   const ku = (e) => { if (e.key in KEYS) { const i = held.indexOf(KEYS[e.key]); if (i >= 0) held.splice(i, 1); want = held.length ? held[held.length - 1] : null; } };
   window.addEventListener('keydown', kd); window.addEventListener('keyup', ku);
 
+  const hand = store.get('bm-hand', null);
+  if (hand) setHand(hand);
   resetRun();
+  if (!hand) askHand();
   raf = requestAnimationFrame((n) => { last = n; frame(n); });
   return { destroy() { cancelAnimationFrame(raf); stopFit(); window.removeEventListener('keydown', kd); window.removeEventListener('keyup', ku); el.remove(); } };
 }
