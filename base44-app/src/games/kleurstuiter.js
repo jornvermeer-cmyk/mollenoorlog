@@ -4,9 +4,9 @@ import { injectCss, store, sfx, tone, wakeAudio, dialog, fitCanvas, reportScore,
 
 const COLS = ['#ff595e', '#ffca3a', '#8ac926', '#1982c4'];
 const MODES = [
-  { spin: 0.9, gap: 470, kinds: ['ring', 'bar'], jump: 560 },
-  { spin: 1.3, gap: 440, kinds: ['ring', 'bar', 'cross', 'ring2'], jump: 580 },
-  { spin: 1.8, gap: 420, kinds: ['ring', 'bar', 'cross', 'ring2'], jump: 600 },
+  { spin: 0.9, gap: 470, kinds: ['ring', 'bar'], jump: 485 },
+  { spin: 1.3, gap: 440, kinds: ['ring', 'bar', 'cross', 'ring2'], jump: 502 },
+  { spin: 1.8, gap: 420, kinds: ['ring', 'bar', 'cross', 'ring2'], jump: 520 },
 ];
 const GRAV = 1500, BR = 13, TAU = Math.PI * 2;
 const CSS = `
