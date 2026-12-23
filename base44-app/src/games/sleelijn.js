@@ -430,7 +430,7 @@ export function mount(root, { cloud = null } = {}) {
       const pvx = rider.vx, pvy = rider.vy, wasGround = rider.ground;
       const c = collide();
       rider.ground = !!c;
-      // sharp corner (like the bottom of a V): a real sled would bend round it instead of stopping dead,
+      // sharp corner (like the bottom of a V, or a W): a real sled would bend round it instead of stopping dead,
       // so keep most of the speed and send it along the new line (not up a wall that is nearly straight up)
       if (c && (wasGround || hits.length > 1)) {
         const sp0 = Math.hypot(pvx, pvy), sp1 = Math.hypot(rider.vx, rider.vy);
