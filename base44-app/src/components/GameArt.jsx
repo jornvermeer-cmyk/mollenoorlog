@@ -542,6 +542,21 @@ export function HeadsArt() {
 }
 
 // RolBal: a glowing ball rolling into a tunnel, with a rainbow track
+export function PlayArt() {
+  return (
+    <Svg>
+      <rect x="0" y="0" width="160" height="120" fill="#fff6e0" />
+      <rect x="10" y="14" width="64" height="70" rx="8" fill="#fff" stroke={O} strokeWidth="3" transform="rotate(-6 42 49)" />
+      <circle cx="40" cy="44" r="14" fill="#ffd400" stroke={O} strokeWidth="2.5" />
+      <path d="M22 76 L40 58 L58 76Z" fill="#ff8fa3" stroke={O} strokeWidth="2.5" />
+      <rect x="54" y="40" width="10" height="44" rx="3" fill="#3a86ff" stroke={O} strokeWidth="2.5" transform="rotate(30 59 62)" />
+      {["#e63946", "#ff8c1a", "#ffd400", "#7bd23f", "#3a86ff"].map((c, i) => <rect key={c} x={88 + i * 13} y={40 + i * 5} width="11" height={62 - i * 8} rx="4" fill={c} stroke={O} strokeWidth="2" />)}
+      <circle cx="30" cy="102" r="9" fill="#2fb24a" stroke={O} strokeWidth="2.5" />
+      <text x="58" y="110" fontSize="22">🍎🍎🍎</text>
+    </Svg>
+  );
+}
+
 export function BallArt() {
   return (
     <Svg>
