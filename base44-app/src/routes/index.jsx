@@ -459,6 +459,7 @@ function Hub() {
           <h1 className="font-['Bungee',sans-serif] text-[clamp(40px,9vw,72px)] leading-none text-[#ffbe0b] [text-shadow:0_4px_0_#b5452a,0_8px_18px_rgba(0,0,0,.35)]">Speeldoos</h1>
           <p className="mt-2 text-lg font-bold text-white/80">{active ? `Hoi ${active.name}! Kies een spelletje` : "Kies een spelletje"}</p>
         </header>
+        {/* two game cards side by side on phones */}
         <main className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 lg:grid-cols-4">
           {GAMES.map(({ to, name, text, bg, Art, online }) => (
             <Link
