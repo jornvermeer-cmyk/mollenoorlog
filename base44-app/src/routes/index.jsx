@@ -82,6 +82,7 @@ function Hub() {
   );
 }
 
+// A row of game cards with an optional heading (favourites, most played, all games).
 function Section({ title, games, favs, onFav }) {
   return (
     <section className="mb-7">
