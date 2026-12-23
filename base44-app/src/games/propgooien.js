@@ -1,4 +1,4 @@
-// Propgooien: swipe a paper ball into the bin. A desk fan blows it sideways.
+// Kantoorkampioen (route: propgooien): swipe a paper ball into the bin in an office. A desk fan blows it sideways.
 import { clamp, fitCanvas, injectCss, sfx, store, tone, wakeAudio, reportScore, DIFFS } from './common.js';
 
 const MODES = [
@@ -117,36 +117,104 @@ export function mount(root, { difficulty = 0 } = {}) {
   // drawing -------------------------------------------------------------
   function quad(a, b, c, d, fill) { ctx.fillStyle = fill; ctx.beginPath(); ctx.moveTo(...a); ctx.lineTo(...b); ctx.lineTo(...c); ctx.lineTo(...d); ctx.closePath(); ctx.fill(); }
 
+  // an open-plan office: tiled ceiling with light panels, carpet tiles, windows with blinds and a city view,
+  // a whiteboard with a chart, a clock, a water cooler, a plant and a filing cabinet
+  const P2 = (x, y, z) => { const q = proj(x, y, z); return [q[0], q[1]]; };
+  function wallQuad(x, y0, y1, z0, z1, fill) { quad(P2(x, y1, z0), P2(x, y1, z1), P2(x, y0, z1), P2(x, y0, z0), fill); }
   function drawRoom() {
     const BZ = 8, XW = 3.2, YT = 3;
-    const fl = [proj(-XW, 0, 0), proj(XW, 0, 0), proj(XW, 0, BZ), proj(-XW, 0, BZ)].map((p) => [p[0], p[1]]);
-    const back = [proj(-XW, 0, BZ), proj(XW, 0, BZ), proj(XW, YT, BZ), proj(-XW, YT, BZ)].map((p) => [p[0], p[1]]);
-    ctx.fillStyle = '#f6e7c8'; ctx.fillRect(0, 0, W, H);
-    // side walls
-    quad([0, 0], back[3], back[0], [0, H], '#efd9ad');
-    quad([W, 0], back[2], back[1], [W, H], '#efd9ad');
-    quad(back[0], back[1], back[2], back[3], '#f9ecd2');
-    // floor
-    const g = ctx.createLinearGradient(0, back[0][1], 0, H);
-    g.addColorStop(0, '#b98a5a'); g.addColorStop(1, '#8a5d34');
-    ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(back[0][0], back[0][1]); ctx.lineTo(back[1][0], back[1][1]); ctx.lineTo(W, H); ctx.lineTo(0, H); ctx.fill();
-    // floor boards
-    ctx.strokeStyle = 'rgba(0,0,0,.08)'; ctx.lineWidth = 1;
-    for (let x = -XW; x <= XW; x += 0.5) { const a = proj(x, 0, 0), b = proj(x, 0, BZ); ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke(); }
-    // window on the back wall
-    const w1 = proj(-1.2, 2.5, BZ), w2 = proj(0.4, 1.4, BZ);
-    ctx.fillStyle = '#bfe6ff'; ctx.fillRect(w1[0], w1[1], w2[0] - w1[0], w2[1] - w1[1]);
-    ctx.strokeStyle = '#fff'; ctx.lineWidth = 4; ctx.strokeRect(w1[0], w1[1], w2[0] - w1[0], w2[1] - w1[1]);
-    ctx.beginPath(); ctx.moveTo((w1[0] + w2[0]) / 2, w1[1]); ctx.lineTo((w1[0] + w2[0]) / 2, w2[1]); ctx.stroke();
-    // bookshelf
-    const s1 = proj(1.0, 2.2, BZ), s2 = proj(2.4, 0, BZ);
-    ctx.fillStyle = '#8a5a2b'; ctx.fillRect(s1[0], s1[1], s2[0] - s1[0], s2[1] - s1[1]);
-    const cols = ['#e63946', '#2f7cf6', '#ffc81f', '#2fb24a', '#b45cff'];
-    for (let r = 0; r < 3; r++) {
-      const sy = s1[1] + ((s2[1] - s1[1]) / 3) * r + 4, sh = (s2[1] - s1[1]) / 3 - 8;
-      let x = s1[0] + 4;
-      for (let k = 0; x < s2[0] - 10; k++) { const bw = 5 + ((k * 7 + r * 3) % 6); ctx.fillStyle = cols[(k + r) % 5]; ctx.fillRect(x, sy + (k % 3), bw, sh - (k % 3)); x += bw + 1; }
+    const back = [P2(-XW, 0, BZ), P2(XW, 0, BZ), P2(XW, YT, BZ), P2(-XW, YT, BZ)];
+    ctx.fillStyle = '#e9edf2'; ctx.fillRect(0, 0, W, H);
+    // ceiling with a grid of tiles and bright light panels
+    quad([0, 0], [W, 0], back[2], back[3], '#f3f5f8');
+    ctx.strokeStyle = 'rgba(80,90,110,.18)'; ctx.lineWidth = 1;
+    for (let x = -XW; x <= XW + 0.01; x += 0.8) { const a = P2(x, YT, 0.2), b = P2(x, YT, BZ); ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke(); }
+    for (let z = 0.4; z <= BZ; z += 0.8) { const a = P2(-XW, YT, z), b = P2(XW, YT, z); ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke(); }
+    for (const z of [1.2, 3.6, 6]) for (const x of [-1.6, 0.8]) {
+      quad(P2(x, YT, z), P2(x + 0.8, YT, z), P2(x + 0.8, YT, z + 0.8), P2(x, YT, z + 0.8), '#ffffff');
+      ctx.strokeStyle = 'rgba(150,170,200,.6)'; ctx.lineWidth = 1.5; ctx.beginPath(); const a = P2(x + 0.4, YT, z + 0.05), b = P2(x + 0.4, YT, z + 0.75); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke();
     }
+    // walls: cool office grey
+    quad([0, 0], back[3], back[0], [0, H], '#cfd8e3');
+    quad([W, 0], back[2], back[1], [W, H], '#d6dee8');
+    quad(back[0], back[1], back[2], back[3], '#e4e9ef');
+    // left wall: two big windows with a city skyline and half-open blinds
+    for (const [z0, z1] of [[1.6, 3.8], [4.6, 6.8]]) {
+      const y0 = 0.9, y1 = 2.5;
+      ctx.save(); ctx.beginPath(); const c = [P2(-XW, y1, z0), P2(-XW, y1, z1), P2(-XW, y0, z1), P2(-XW, y0, z0)];
+      ctx.moveTo(...c[0]); c.slice(1).forEach((q) => ctx.lineTo(...q)); ctx.closePath(); ctx.clip();
+      const top = Math.min(c[0][1], c[1][1]), bot = Math.max(c[2][1], c[3][1]);
+      const sky = ctx.createLinearGradient(0, top, 0, bot); sky.addColorStop(0, '#8fd0ff'); sky.addColorStop(1, '#d8f0ff');
+      ctx.fillStyle = sky; ctx.fillRect(Math.min(c[0][0], c[3][0]) - 2, top - 2, Math.abs(c[1][0] - c[0][0]) + 4, bot - top + 4);
+      // skyline: towers drawn on the wall plane
+      for (let k = 0; k < 9; k++) {
+        const za = z0 + ((z1 - z0) * k) / 9, zb = za + (z1 - z0) / 9 * 0.8, hgt = y0 + 0.25 + ((k * 37) % 7) / 10;
+        wallQuad(-XW, y0, hgt, za, zb, k % 2 ? '#7d8fa8' : '#9aaac0');
+        for (let wy = y0 + 0.12; wy < hgt - 0.08; wy += 0.14) wallQuad(-XW, wy, wy + 0.05, za + 0.04, zb - 0.04, 'rgba(255,240,180,.55)');
+      }
+      // blinds over the top half
+      for (let y = y1; y > y0 + 0.75; y -= 0.09) wallQuad(-XW, y - 0.05, y, z0, z1, 'rgba(240,243,247,.95)');
+      ctx.restore();
+      const f = [P2(-XW, y1, z0), P2(-XW, y1, z1), P2(-XW, y0, z1), P2(-XW, y0, z0)];
+      ctx.strokeStyle = '#9aa6b5'; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(...f[0]); f.slice(1).forEach((q) => ctx.lineTo(...q)); ctx.closePath(); ctx.stroke();
+    }
+    // right wall: a low cubicle partition with sticky notes
+    wallQuad(XW, 0, 1.2, 1.4, 7.2, '#6f8fb3');
+    wallQuad(XW, 1.15, 1.25, 1.4, 7.2, '#4f6b8c');
+    [[2.2, 0.8, '#ffe066'], [2.8, 0.95, '#ff9ecf'], [3.3, 0.75, '#8ce99a'], [5.2, 0.85, '#ffe066']].forEach(([z, y, col]) => wallQuad(XW, y - 0.14, y + 0.14, z, z + 0.28, col));
+    // carpet tiles
+    const g = ctx.createLinearGradient(0, back[0][1], 0, H);
+    g.addColorStop(0, '#8b95a3'); g.addColorStop(1, '#6b7584');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(back[0][0], back[0][1]); ctx.lineTo(back[1][0], back[1][1]); ctx.lineTo(W, H); ctx.lineTo(0, H); ctx.fill();
+    for (let x = -XW, i2 = 0; x < XW; x += 0.8, i2++) for (let z = 0, j2 = 0; z < BZ; z += 0.8, j2++) if ((i2 + j2) % 2) quad(P2(x, 0, z), P2(x + 0.8, 0, z), P2(x + 0.8, 0, z + 0.8), P2(x, 0, z + 0.8), 'rgba(255,255,255,.05)');
+    ctx.strokeStyle = 'rgba(0,0,0,.08)'; ctx.lineWidth = 1;
+    for (let x = -XW; x <= XW; x += 0.8) { const a = P2(x, 0, 0), b = P2(x, 0, BZ); ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke(); }
+    // skirting board
+    quad(P2(-XW, 0.12, BZ), P2(XW, 0.12, BZ), P2(XW, 0, BZ), P2(-XW, 0, BZ), '#9aa6b5');
+    // back wall: whiteboard with a bar chart going up
+    const [wx1, wy1] = P2(-2.5, 2.45, BZ), [wx2, wy2] = P2(-0.5, 1.25, BZ), u = (wx2 - wx1) / 20;
+    ctx.fillStyle = '#9aa6b5'; ctx.fillRect(wx1 - u * 0.5, wy1 - u * 0.5, wx2 - wx1 + u, wy2 - wy1 + u);
+    ctx.fillStyle = '#ffffff'; ctx.fillRect(wx1, wy1, wx2 - wx1, wy2 - wy1);
+    [3, 5, 4, 7, 9].forEach((v, k) => { ctx.fillStyle = ['#2f7cf6', '#2f7cf6', '#2f7cf6', '#2fb24a', '#2fb24a'][k]; ctx.fillRect(wx1 + u * (2 + k * 3), wy2 - u * (1 + v), u * 2, u * v); });
+    ctx.strokeStyle = '#e63946'; ctx.lineWidth = Math.max(1.5, u * 0.35); ctx.beginPath(); ctx.moveTo(wx1 + u * 2, wy2 - u * 5); ctx.lineTo(wx1 + u * 9, wy2 - u * 6); ctx.lineTo(wx1 + u * 12, wy2 - u * 8); ctx.lineTo(wx1 + u * 17, wy2 - u * 11); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(wx1 + u * 15, wy2 - u * 11.4); ctx.lineTo(wx1 + u * 17, wy2 - u * 11); ctx.lineTo(wx1 + u * 16.4, wy2 - u * 9.2); ctx.stroke();
+    ctx.fillStyle = '#1f3b70'; ctx.font = `900 ${Math.max(8, u * 2)}px Nunito, sans-serif`; ctx.textAlign = 'left'; ctx.textBaseline = 'top'; ctx.fillText('KWARTAAL 4', wx1 + u, wy1 + u * 0.6);
+    // clock
+    const [cx, cy, cs] = proj(0.4, 2.2, BZ), cr = cs * 0.28;
+    ctx.fillStyle = '#fff'; ctx.strokeStyle = '#2b3445'; ctx.lineWidth = Math.max(2, cr * 0.18); ctx.beginPath(); ctx.arc(cx, cy, cr, 0, TAU); ctx.fill(); ctx.stroke();
+    ctx.lineWidth = Math.max(1.5, cr * 0.12); ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx, cy - cr * 0.65); ctx.moveTo(cx, cy); ctx.lineTo(cx + cr * 0.45, cy + cr * 0.1); ctx.stroke();
+    // grey filing cabinet
+    const [fx1, fy1] = P2(0.9, 1.3, BZ), [fx2, fy2] = P2(1.6, 0, BZ);
+    ctx.fillStyle = '#7f8a99'; ctx.fillRect(fx1, fy1, fx2 - fx1, fy2 - fy1);
+    for (let k = 0; k < 3; k++) { const yy = fy1 + ((fy2 - fy1) / 3) * k; ctx.fillStyle = '#95a0ae'; ctx.fillRect(fx1 + 3, yy + 3, fx2 - fx1 - 6, (fy2 - fy1) / 3 - 6); ctx.fillStyle = '#4a5568'; ctx.fillRect((fx1 + fx2) / 2 - 6, yy + (fy2 - fy1) / 6 - 2, 12, 4); }
+    // water cooler
+    const [qx, qy, qs] = proj(2.35, 0, BZ - 0.3);
+    ctx.fillStyle = '#e8edf3'; ctx.fillRect(qx - qs * 0.22, qy - qs * 1.0, qs * 0.44, qs * 1.0);
+    ctx.fillStyle = 'rgba(120,190,255,.75)'; ctx.beginPath(); ctx.roundRect(qx - qs * 0.2, qy - qs * 1.55, qs * 0.4, qs * 0.55, qs * 0.12); ctx.fill();
+    ctx.fillStyle = '#2f7cf6'; ctx.fillRect(qx - qs * 0.06, qy - qs * 0.7, qs * 0.12, qs * 0.06);
+    // plant in the left corner
+    const [px, py, ps] = proj(-2.6, 0, BZ - 0.4);
+    ctx.fillStyle = '#c96f3b'; ctx.beginPath(); ctx.moveTo(px - ps * 0.2, py - ps * 0.4); ctx.lineTo(px + ps * 0.2, py - ps * 0.4); ctx.lineTo(px + ps * 0.15, py); ctx.lineTo(px - ps * 0.15, py); ctx.fill();
+    ctx.fillStyle = '#2fa84f';
+    for (let k = 0; k < 7; k++) { const a = -Math.PI / 2 + (k - 3) * 0.35; ctx.beginPath(); ctx.ellipse(px + Math.cos(a) * ps * 0.32, py - ps * 0.45 + Math.sin(a) * ps * 0.5, ps * 0.08, ps * 0.3, a + Math.PI / 2, 0, TAU); ctx.fill(); }
+  }
+
+  // the front edge of your desk: grey laminate with a keyboard, a coffee mug and a stack of paper
+  function drawDesk() {
+    const dh = H * 0.08, y = H - dh;
+    ctx.fillStyle = '#b9c2cd'; ctx.fillRect(0, y, W, dh);
+    ctx.fillStyle = '#d3dae2'; ctx.fillRect(0, y, W, 6);
+    if (W < 600) return; // phones: the tip text needs this space
+    const kw = Math.min(W * 0.28, 260), kh = dh * 0.55;
+    ctx.fillStyle = '#2b3445'; ctx.beginPath(); ctx.roundRect(12, y - kh * 0.35, kw, kh, 8); ctx.fill();
+    ctx.fillStyle = '#4a5568';
+    for (let r = 0; r < 2; r++) for (let k = 0; k < 10; k++) ctx.fillRect(20 + k * (kw - 16) / 10, y - kh * 0.35 + 6 + r * (kh / 2.4), (kw - 16) / 10 - 4, kh / 2.4 - 6);
+    const mx = W - 70, mr = Math.min(28, dh * 0.42);
+    ctx.fillStyle = '#e63946'; ctx.beginPath(); ctx.roundRect(mx - mr, y - mr * 1.2, mr * 2, mr * 2, 6); ctx.fill();
+    ctx.strokeStyle = '#e63946'; ctx.lineWidth = 6; ctx.beginPath(); ctx.arc(mx + mr, y - mr * 0.2, mr * 0.5, -1.2, 1.2); ctx.stroke();
+    ctx.fillStyle = '#5a3418'; ctx.beginPath(); ctx.ellipse(mx, y - mr * 1.2, mr * 0.9, mr * 0.25, 0, 0, TAU); ctx.fill();
+    ctx.fillStyle = '#fff'; ctx.font = `900 ${mr * 0.55}px Nunito, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('#1', mx, y - mr * 0.15);
+    ctx.fillStyle = '#ffe066'; ctx.save(); ctx.translate(mx - mr * 3.2, y - 4); ctx.rotate(-0.1); ctx.fillRect(-mr * 0.7, -mr * 0.9, mr * 1.4, mr * 1.4); ctx.restore();
   }
 
   function drawBin() {
@@ -225,8 +293,7 @@ export function mount(root, { difficulty = 0 } = {}) {
     drawBinFront(b);
     if (!behind) drawBall();
     // desk edge at the front
-    ctx.fillStyle = '#7a4f2a'; ctx.fillRect(0, H - H * 0.08, W, H * 0.08);
-    ctx.fillStyle = '#9b6a3b'; ctx.fillRect(0, H - H * 0.08, W, 6);
+    drawDesk();
     // swipe hint arrow
     if (state === 'ready' && streak === 0) {
       const [x, y] = proj(0, Y0, 0);
