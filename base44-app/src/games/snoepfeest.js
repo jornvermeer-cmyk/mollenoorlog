@@ -1,6 +1,6 @@
 // Snoepfeest: swap Dutch sweets to make rows of three or more. 20 levels that get harder.
 // Sweets: winegum, spekje, schuimbanaan, zure mat, drop and pepermunt.
-// Specials (bigger sweets): 4 in a row -> zuurstok (clears a row or column),
+// Specials (only specials have stripes): 4 in a row -> zuurstok (stripes show the row or column it clears),
 // an L or T shape -> lolly (clears a 3x3 area), 5 in a row -> stroopwafel (clears one kind of sweet).
 // Goals per level: points, collect sweets, or melt all the sugar glaze (glazuur).
 import { injectCss, store, tone, wakeAudio, dialog, fitCanvas, reportScore } from './common.js';
