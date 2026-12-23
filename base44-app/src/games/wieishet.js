@@ -51,7 +51,7 @@ function people() {
   }
   return out;
 }
-// little pictures for the question buttons: a sample face that shows just that feature
+// little pictures for the question buttons: a sample face that shows just that feature (or a colour, or an eye)
 const BASE_P = { id: 1, skin: SKIN[1], hair: 'bruin', bruin: true, hatCol: '#e63946' };
 const SAMPLE = {
   long: { long: true }, short: {}, bald: { hair: null, bald: true }, glasses: { glasses: true }, hat: { hat: true },
