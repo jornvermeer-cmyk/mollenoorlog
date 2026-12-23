@@ -4,6 +4,6 @@ import { mount } from "@/games/muurwacht";
 
 export const Route = createFileRoute("/muurwacht")({
   ssr: false,
-  head: () => ({ meta: [{ title: "Muurwacht · Goeie Games" }] }),
-  component: () => <GameShell id="muurwacht" title="Muurwacht" color="#6b4a2b" mount={mount} />,
+  head: () => ({ meta: [{ title: "De Nachtwacht · Goeie Games" }] }),
+  component: () => <GameShell id="muurwacht" title="De Nachtwacht" color="#6b4a2b" mount={mount} />,
 });

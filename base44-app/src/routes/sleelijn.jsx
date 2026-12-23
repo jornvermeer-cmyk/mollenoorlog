@@ -7,7 +7,7 @@ import { useAuth } from "@/lib/AuthContext";
 
 export const Route = createFileRoute("/sleelijn")({
   ssr: false,
-  head: () => ({ meta: [{ title: "Sleelijn · Goeie Games" }] }),
+  head: () => ({ meta: [{ title: "Sleetje Glijden · Goeie Games" }] }),
   component: SleelijnPage,
 });
 
@@ -35,5 +35,5 @@ function SleelijnPage() {
   );
   const mountWithCloud = useCallback((root, opts) => mount(root, { ...opts, cloud }), [cloud]);
 
-  return <GameShell id="sleelijn" title="Sleelijn" color="#3b4a8f" mount={mountWithCloud} levels={null} />;
+  return <GameShell id="sleelijn" title="Sleetje Glijden" color="#3b4a8f" mount={mountWithCloud} levels={null} />;
 }

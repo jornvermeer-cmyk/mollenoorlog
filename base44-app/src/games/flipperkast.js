@@ -141,7 +141,7 @@ export function mount(root) {
   // ---------- menu ----------
   function showMenu() {
     state = 'menu'; closeDlg && closeDlg(); closeDlg = null; menuEl.hidden = false; plEl.hidden = true;
-    menuEl.innerHTML = `<h2>Flipperkast</h2><div class="fk-tb">${TABLES.map((t, i) => `<button data-t="${i}" style="background:${t.menu}">
+    menuEl.innerHTML = `<h2>Flippen!</h2><div class="fk-tb">${TABLES.map((t, i) => `<button data-t="${i}" style="background:${t.menu}">
       <span class="i">${t.icon}</span><span class="n">${t.name}</span><span class="d">${t.text}</span>
       <span class="bt">${best[i] ? 'Record: ' + best[i].toLocaleString('nl-NL') : 'Nog geen record'}</span></button>`).join('')}</div>
       <div class="fk-help">Tik links of rechts op het scherm voor de flippers (je mag ze ingedrukt houden). Houd LANCEER ingedrukt en laat los om de bal weg te schieten.

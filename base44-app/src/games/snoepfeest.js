@@ -77,7 +77,7 @@ export function mount(root, { difficulty = 0 } = {}) {
   function showMap() {
     state = 'map'; backBtn.hidden = true; mapEl.hidden = false;
     let total = 0; for (const k in prog.stars) total += prog.stars[k];
-    mapEl.innerHTML = `<h2>Snoepfeest</h2><p>Maak rijtjes van 3 dezelfde snoepjes. ⭐ ${total} / 60</p><div class="sf-grid"></div>`;
+    mapEl.innerHTML = `<h2>Zoete Inval</h2><p>Maak rijtjes van 3 dezelfde snoepjes. ⭐ ${total} / 60</p><div class="sf-grid"></div>`;
     const g = mapEl.querySelector('.sf-grid');
     for (let i = 1; i <= LEVELS.length; i++) {
       const b = document.createElement('button'); const st = prog.stars[i] || 0, open = i <= prog.open;

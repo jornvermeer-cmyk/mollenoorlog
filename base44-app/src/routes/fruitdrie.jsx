@@ -5,6 +5,6 @@ import { mount } from "@/games/fruitdrie";
 // Fruitdrie: Tik fruit naar het bakje, drie dezelfde verdwijnen.
 export const Route = createFileRoute("/fruitdrie")({
   ssr: false,
-  head: () => ({ meta: [{ title: "Fruitdrie · Goeie Games" }] }),
-  component: () => <GameShell id="fruitdrie" title="Fruitdrie" color="#2a5d9e" mount={mount} />,
+  head: () => ({ meta: [{ title: "Appeltje Eitje · Goeie Games" }] }),
+  component: () => <GameShell id="fruitdrie" title="Appeltje Eitje" color="#2a5d9e" mount={mount} />,
 });

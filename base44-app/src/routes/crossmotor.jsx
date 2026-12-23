@@ -4,6 +4,6 @@ import { mount } from "@/games/crossmotor";
 
 export const Route = createFileRoute("/crossmotor")({
   ssr: false,
-  head: () => ({ meta: [{ title: "Crossmotor · Goeie Games" }] }),
-  component: () => <GameShell id="crossmotor" title="Crossmotor" color="#b5834c" mount={mount} levels={null} />,
+  head: () => ({ meta: [{ title: "WitteCross · Goeie Games" }] }),
+  component: () => <GameShell id="crossmotor" title="WitteCross" color="#b5834c" mount={mount} levels={null} />,
 });

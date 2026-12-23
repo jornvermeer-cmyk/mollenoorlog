@@ -327,7 +327,7 @@ export function mount(root, { difficulty = 0 } = {}) {
   // start choice
   const start = document.createElement('div');
   start.className = 'bs-start';
-  start.innerHTML = `<div><h2>Boogschieter</h2><button class="sd-btn one">Tegen de computer</button><button class="sd-btn alt two">Met z'n tweeën</button></div>`;
+  start.innerHTML = `<div><h2>Robin Hoed</h2><button class="sd-btn one">Tegen de computer</button><button class="sd-btn alt two">Met z'n tweeën</button></div>`;
   el.appendChild(start);
   start.querySelector('.one').onclick = () => { wakeAudio(); twoPlayer = false; start.remove(); newMatch(); };
   start.querySelector('.two').onclick = () => { wakeAudio(); twoPlayer = true; start.remove(); newMatch(); };

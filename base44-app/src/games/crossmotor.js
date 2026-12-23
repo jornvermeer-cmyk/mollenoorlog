@@ -116,7 +116,7 @@ export function mount(root) {
   function showMenu() {
     state = 'menu'; closeDlg && closeDlg(); closeDlg = null; menuEl.hidden = false;
     if (engine) { engine.stop(); engine = null; }
-    menuEl.innerHTML = `<h2>Crossmotor</h2><div class="cm-lv">${LEVELS.map((L, i) => {
+    menuEl.innerHTML = `<h2>WitteCross</h2><div class="cm-lv">${LEVELS.map((L, i) => {
       const b = best[i];
       const st = b ? b.stars : 0;
       return `<button data-l="${i}" style="background:${L.color}"><span class="n">Level ${i + 1}: ${L.name}</span><span class="d">${L.text}</span><span class="s">${'★'.repeat(st)}<i>${'★'.repeat(3 - st)}</i></span><span class="bt">${b ? 'Beste tijd: ' + b.t.toFixed(3) + ' s' : 'Nog niet gereden'}</span></button>`;

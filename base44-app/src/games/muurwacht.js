@@ -84,7 +84,7 @@ export function mount(root, { difficulty = 0 } = {}) {
       <div class="mw-ctl r"><button class="fire">Schiet</button></div>
     </div>
     <div class="mw-cover pz" style="display:none"><div><h2>Pauze</h2><button class="sd-btn go-on">Verder spelen</button></div></div>
-    <div class="mw-cover rotate" style="display:none"><div><span class="rot">📱</span><h2>Draai je iPad</h2>Muurwacht speel je liggend.</div></div>`);
+    <div class="mw-cover rotate" style="display:none"><div><span class="rot">📱</span><h2>Draai je iPad</h2>De Nachtwacht speel je liggend.</div></div>`);
   const field = el.querySelector('.mw-field'), cv = el.querySelector('canvas'), ctx = cv.getContext('2d');
   const goBtn = el.querySelector('.mw-go'), cnEl = el.querySelector('.cn'), waveEl = el.querySelector('.wave');
   const bestKey = 'mw-best-' + difficulty;

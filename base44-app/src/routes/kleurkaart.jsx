@@ -4,6 +4,6 @@ import { mount } from "@/games/kleurkaart";
 
 export const Route = createFileRoute("/kleurkaart")({
   ssr: false,
-  head: () => ({ meta: [{ title: "Kleurkaart · Goeie Games" }] }),
-  component: () => <GameShell id="kleurkaart" title="Kleurkaart" color="#14724a" mount={mount} />,
+  head: () => ({ meta: [{ title: "Pestkop · Goeie Games" }] }),
+  component: () => <GameShell id="kleurkaart" title="Pestkop" color="#14724a" mount={mount} />,
 });

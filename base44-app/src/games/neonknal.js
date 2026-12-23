@@ -751,7 +751,7 @@ export function mount(root, { difficulty = 0 } = {}) {
   buildLevel();
   const start = document.createElement('div');
   start.className = 'nk-start';
-  start.innerHTML = `<div class="nk-card"><h2>Neonknal</h2>
+  start.innerHTML = `<div class="nk-card"><h2>Knallen maar!</h2>
     <p>Vonk rent door de neonstad. Leg EMP-bommen, blaas kratten op en vang power-ups. Schakel alle drones en bots uit: dan gaat de verborgen metropoort open.</p>
     <ul>
       <li><kbd>←↑↓→</kbd> of <kbd>WASD</kbd> lopen${touch ? ' · stuurknop links' : ''}</li>
