@@ -389,8 +389,9 @@ export function mount(root, { cloud = null } = {}) {
     segsDirty = false;
   }
 
+  let hits = [];
   function collide() {
-    let touched = null;
+    let touched = null; hits = [];
     for (const s of segs) {
       // a looping's first quarter switches off once you are over the top, so you ride out instead of round again
       if (s.loop != null && s.k < 0.3 && offLoops.has(s.loop)) continue;
@@ -414,7 +415,7 @@ export function mount(root, { cloud = null } = {}) {
       }
       const vn = rider.vx * nx + rider.vy * ny;
       if (vn < 0) { rider.vx -= vn * nx; rider.vy -= vn * ny; }
-      touched = { nx, ny, tx: s.tx, ty: s.ty, turbo: s.turbo };
+      touched = { nx, ny, tx: s.tx, ty: s.ty, turbo: s.turbo }; hits.push(touched);
       if (s.loop != null && s.k > 0.4 && s.k < 0.65) offLoops.add(s.loop); // been over the top
     }
     return touched;
@@ -426,8 +427,22 @@ export function mount(root, { cloud = null } = {}) {
     for (let s = 0; s < sub; s++) {
       rider.vy += G * h;
       rider.x += rider.vx * h; rider.y += rider.vy * h;
+      const pvx = rider.vx, pvy = rider.vy, wasGround = rider.ground;
       const c = collide();
       rider.ground = !!c;
+      // sharp corner (like the bottom of a V): a real sled would bend round it instead of stopping dead,
+      // so keep most of the speed and send it along the new line (not up a wall that is nearly straight up)
+      if (c && (wasGround || hits.length > 1)) {
+        const sp0 = Math.hypot(pvx, pvy), sp1 = Math.hypot(rider.vx, rider.vy);
+        if (sp0 > 30 && sp1 < sp0 * 0.8) {
+          let hit = hits[0];
+          for (const q of hits) if (q.nx * pvx + q.ny * pvy < hit.nx * pvx + hit.ny * pvy) hit = q; // the line we ran into
+          // carry on the same way sideways: up the far side of a V, not back down into the point
+          const d = Math.abs(pvx) > 10 && Math.abs(hit.tx) > 0.05 ? hit.tx * pvx : hit.tx * pvx + hit.ty * pvy;
+          const sg = d < 0 ? -1 : 1, tx = hit.tx * sg, ty = hit.ty * sg;
+          if (ty > -0.97) { const keep = Math.max(sp1, sp0 * 0.85); rider.vx = tx * keep; rider.vy = ty * keep; }
+        }
+      }
       if (c) {
         // tangent direction that matches motion
         let tx = c.tx, ty = c.ty;
