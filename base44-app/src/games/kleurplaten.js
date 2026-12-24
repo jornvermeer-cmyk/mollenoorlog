@@ -1,4 +1,4 @@
-// Extra colouring pages for the Speelhoek, grouped by theme. Every closed shape is a part you can colour;
+// Extra colouring pages for the Speelhoek (59 of them), grouped by theme. Every closed shape is a part you can colour;
 // a shape with fill="none" is only a line. Pages are 400 x 400. New pages go at the END of the list:
 // saved colours are stored by page number.
 
