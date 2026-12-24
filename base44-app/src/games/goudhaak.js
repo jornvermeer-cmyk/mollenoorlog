@@ -536,7 +536,7 @@ export function mount(root) {
     if (flash > 0) { ctx.globalAlpha = flash * 0.55; ctx.fillStyle = '#fff6c2'; ctx.fillRect(0, 0, 100, WH); flash = Math.max(0, flash - 0.06); }
     ctx.globalAlpha = 1;
     if (up.mega > 0 && playing && hook.state !== 'swing') {
-      // a light red glow while the claw is down: everything inside it is blown up if you use the BigBoom now
+      // a light red glow while the claw is down: everything inside it is blown up if you use the BigBoom now (MEGA_R)
       ctx.save(); ctx.beginPath(); ctx.rect(0, TOP, 100, WH - TOP); ctx.clip(); // only inside the mine
       const p0 = hook.item || tip(), g = ctx.createRadialGradient(p0.x, p0.y, MEGA_R * 0.2, p0.x, p0.y, MEGA_R);
       g.addColorStop(0, 'rgba(255,70,50,.05)'); g.addColorStop(0.75, 'rgba(255,70,50,.16)'); g.addColorStop(1, 'rgba(255,70,50,.28)');
