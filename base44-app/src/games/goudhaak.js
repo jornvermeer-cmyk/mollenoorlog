@@ -6,26 +6,13 @@
 // A game has 3 lives: when they are gone it is game over and you start again at level 1 with an empty piggy bank
 // and shop. The highscore is the furthest level you finished in one game (same score as before, so old records count).
 // Lives are stored under gh-lives, so closing the app halfway does not give you new lives.
-// Between levels there is a shop: the BigBoom (a parody of a heavy firework: a fat black tube with a green fuse), strong arms (💪, a faster winch),
-// strength potions (30 s super strong whenever you like) and extra time.
+// Between levels there is a shop: the BigBoom (a parody of a heavy firework: a fat black tube with a green fuse),
+// the Grote Boem (three of them taped together: it also blows up everything around it), strong arms (💪, a faster
+// winch), a strength potion (30 s super strong whenever you like) and extra time.
+// The levels themselves (always the same mine for the same level), how the claw moves and the goals are in
+// goudhaak-sim.js, where a computer player checks how hard every level is.
 import { clamp, dialog, fitCanvas, injectCss, sfx, store, tone, wakeAudio, reportScore } from './common.js';
-
-const MODES = [
-  { time: 75, stones: 3, swing: 1.3 },
-  { time: 60, stones: 5, swing: 1.6 },
-  { time: 55, stones: 7, swing: 1.9 },
-];
-const KINDS = {
-  goldS: { r: 3, v: 10, w: 1.2 },
-  goldM: { r: 5.5, v: 25, w: 2.6 },
-  goldL: { r: 9, v: 60, w: 5.5 },
-  stoneS: { r: 4, v: 2, w: 3.2 },
-  stoneL: { r: 7, v: 5, w: 7 },
-  diamond: { r: 2.6, v: 80, w: 0.9 },
-  bag: { r: 3.6, v: 0, w: 1.6 },
-  bug: { r: 2.2, v: 120, w: 0.3 }, // a golden beetle that crawls through the tunnels
-};
-const TOP = 20, ORX = 50, ORY = 15, TAU = Math.PI * 2;
+import { TOP, ORX, ORY, WH, TAU, SWING_MAX, HOOK_R, L0, makeLevel, goalFor, swingAngle, outSpeed, backStep } from './goudhaak-sim.js';
 // the BigBoom: a parody of a heavy firework: a fat black cardboard tube with red plastic caps, a red and yellow
 // label with a little snake on it, and a green fuse sticking out of the side. Its colours, in one place:
 const KNAL = { tube: '#1b1b1b', cap: '#d62828', label: '#ffd23f', text: '#d62828', snake: '#2f9e44', fuse: '#3cc24a' };
@@ -36,10 +23,17 @@ const knalSvg = (s) => `<svg viewBox="0 0 40 40" width="${s}" height="${s}" aria
   <rect x="10" y="14.5" width="20" height="11" rx="1" fill="${KNAL.label}"/>
   <path d="M12.5 23.6 q2.4-3.4 4.8 0 t4.8 0 t3.6-.6" stroke="${KNAL.snake}" stroke-width="1.6" fill="none" stroke-linecap="round"/><circle cx="26.2" cy="22.7" r="1.3" fill="${KNAL.snake}"/>
   <text x="20" y="19.4" text-anchor="middle" font-family="Bungee,Impact,sans-serif" font-size="4" fill="${KNAL.text}">BIGBOOM</text></g></svg>`;
-const POTION_S = 30, POTION_MAX = 3, KNAL_MAX = 5;
-// shop: winch levels cost more each time; BigBooms and potions are used up when you use them in the game
+// the Grote Boem: three BigBooms taped together with a big MEGA label
+const megaSvg = (s) => `<svg viewBox="0 0 40 40" width="${s}" height="${s}" aria-hidden="true">
+  <path d="M20 9 Q24 1 32 3" stroke="${KNAL.fuse}" stroke-width="2.4" fill="none" stroke-linecap="round"/><circle cx="32" cy="3" r="2.6" fill="#ffd23f"/><circle cx="32" cy="3" r="1.2" fill="#fff"/>
+  ${[11, 20, 29].map((y) => `<rect x="4" y="${y - 4.5}" width="32" height="9" rx="1.5" fill="${KNAL.tube}"/><rect x="2.5" y="${y - 5}" width="4" height="10" rx="1.3" fill="${KNAL.cap}" stroke="#7a0f0f" stroke-width=".7"/><rect x="33.5" y="${y - 5}" width="4" height="10" rx="1.3" fill="${KNAL.cap}" stroke="#7a0f0f" stroke-width=".7"/>`).join('')}
+  <rect x="9" y="13" width="22" height="14" rx="2" fill="${KNAL.label}" stroke="${KNAL.cap}" stroke-width="1.2"/>
+  <text x="20" y="23.4" text-anchor="middle" font-family="Bungee,Impact,sans-serif" font-size="7.5" fill="${KNAL.text}">MEGA</text></svg>`;
+const POTION_S = 30, POTION_MAX = 1, KNAL_MAX = 5, MEGA_MAX = 3, MEGA_R = 14; // MEGA_R: how far the Grote Boem reaches
+// shop: winch levels cost more each time; BigBooms, Grote Booms and the potion are used up when you use them
 const SHOP = [
   { k: 'dyn', icon: knalSvg(64), name: 'BigBoom', text: 'Blaas zware stenen op en bespaar tijd! Tik op de BigBoom als er iets zwaars aan je haak hangt.', price: () => 250 },
+  { k: 'mega', icon: megaSvg(64), name: 'Grote Boem', text: 'Blaast ook alles eromheen op, goud ook! Handig bij een muur van stenen voor een diamant.', price: () => 600 },
   { k: 'reel', icon: '💪', name: 'Sterke armen', text: 'Je goudzoeker wordt sterker en haalt alles sneller binnen. Blijft voor altijd.', price: (u) => [700, 1400, 2400][u.reel] },
   { k: 'potion', icon: '🧪', name: 'Krachtdrankje', text: `${POTION_S} seconden supersterk. Drink het wanneer jij wilt: tik op 🧪.`, price: () => 300 },
   { k: 'time', icon: '⏱️', name: 'Extra tijd', text: '15 seconden extra in het volgende niveau.', price: () => 300 },
@@ -59,6 +53,7 @@ const CSS = `
 .gh-dyn[hidden]{display:none}
 .gh-dyn:not(.pot){background:#2b2b2b;box-shadow:0 6px 0 #000}
 .gh-dyn.pot.on:disabled{opacity:1}
+.gh-dyn.mega{bottom:calc(98px + env(safe-area-inset-bottom));background:#7a0f0f;box-shadow:0 6px 0 #3d0707}
 .gh-dyn.pot{left:auto;right:12px;background:#2fb24a;box-shadow:0 6px 0 #1d7a30;overflow:hidden}
 .gh-dyn.pot .bar{position:absolute;left:0;bottom:0;height:7px;background:#b8ff9e;width:0}
 .gh-dyn.pot.on{box-shadow:0 0 0 4px #b8ff9e,0 6px 0 #1d7a30}
@@ -66,10 +61,11 @@ const CSS = `
 .gh-hud .goal.ok{background:#2fb24a;color:#fff}
 .gh-shake{animation:ghshake .45s linear}
 @keyframes ghshake{0%,100%{transform:none}20%{transform:translate(-7px,4px)}40%{transform:translate(6px,-5px)}60%{transform:translate(-4px,-3px)}80%{transform:translate(3px,4px)}}
-.gh-shop{position:absolute;inset:0;z-index:20;background:rgba(40,22,8,.82);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:16px;overflow:auto}
+.gh-shop{position:absolute;inset:0;z-index:20;background:rgba(40,22,8,.82);display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:12px;padding:16px;overflow:auto}
+.gh-shop>:first-child{margin-top:auto}.gh-shop>:last-child{margin-bottom:auto}
 .gh-shop h2{margin:0;color:#ffd23f;font:30px Bungee,system-ui,sans-serif;text-shadow:0 3px 0 #5a3a10}
 .gh-shop .bank{color:#fff;font:900 18px Nunito,sans-serif}
-.gh-shop .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;width:min(680px,100%)}
+.gh-shop .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;width:min(860px,100%)}
 .gh-shop .it{background:#fff6e0;border-radius:20px;padding:12px;text-align:center;color:#3b2414;display:flex;flex-direction:column;gap:4px;align-items:center}
 .gh-shop .it .ic{font-size:40px;line-height:1}
 .gh-shop .it b{font:900 17px Nunito,sans-serif}
@@ -83,23 +79,16 @@ const CSS = `
 .gh-pop{position:absolute;pointer-events:none;font:22px Bungee,system-ui,sans-serif;color:#ffd23f;text-shadow:0 2px 0 #5a3a10;transform:translate(-50%,-50%);animation:ghup 1s ease-out forwards}
 @keyframes ghup{to{transform:translate(-50%,-160%);opacity:0}}
 .gh-boom{position:absolute;z-index:5;width:220px;height:160px;pointer-events:none;transform:translate(-50%,-50%) rotate(-8deg);animation:ghboom 1.1s cubic-bezier(.2,1.6,.4,1) forwards}
+.gh-boom.mega{width:300px;height:220px}
+.gh-boom.mega b{font-size:50px;line-height:.95;text-align:center}
 .gh-boom svg{position:absolute;inset:0;width:100%;height:100%}
 .gh-boom b{position:absolute;inset:0;display:grid;place-items:center;font:46px Bungee,Impact,system-ui,sans-serif;color:#fff;-webkit-text-stroke:3px #d62828;text-shadow:4px 4px 0 #1b1b1b;letter-spacing:1px}
 @keyframes ghboom{0%{transform:translate(-50%,-50%) rotate(-8deg) scale(.2)}25%{transform:translate(-50%,-50%) rotate(-8deg) scale(1.1)}80%{opacity:1}100%{transform:translate(-50%,-50%) rotate(-4deg) scale(1);opacity:0}}
 `;
 
-// No difficulty to pick (any more): it starts like the old Makkelijk and every level gets a little harder
-// (less time, more stones, a faster swing) until it is like the old Moeilijk at level 10.
+// No difficulty to pick: every level gets a little harder (see goudhaak-sim.js), up to extremely hard at level 100.
 export function mount(root) {
-  let mode = MODES[0];
-  // harder every level: less time, more stones, a faster swing. Up to level 10 as before, then it keeps going
-  // (until level 25) towards 45 s, 11 stones and an even faster swing.
-  const modeFor = (lv) => {
-    const k = clamp((lv - 1) / 9, 0, 1), k2 = clamp((lv - 10) / 15, 0, 1), a = MODES[0], b = MODES[2];
-    return { time: Math.round(a.time + (b.time - a.time) * k - 10 * k2), stones: Math.round(a.stones + (b.stones - a.stones) * k + 4 * k2), swing: a.swing + (b.swing - a.swing) * k + 0.5 * k2 };
-  };
-  // the goal: a share of the gold and diamonds in the mine, from 45% in level 1 up to 75% from level 13 on
-  const goalPart = (lv) => Math.min(0.75, 0.45 + 0.025 * (lv - 1));
+  let P = null; // this level's settings: time, swing speed, ...
   const BONUS = 100; // gold per second left when you empty the whole mine before the time is up
   const el = document.createElement('div');
   el.className = 'gh';
@@ -107,6 +96,7 @@ export function mount(root) {
   injectCss(el, CSS);
   el.insertAdjacentHTML('beforeend', `<canvas></canvas>
     <div class="gh-hud"><div>Geld: <b class="money">0</b><br><span class="goal">🎯 Doel: <b class="gl"></b></span><br>🐷 Spaarpot: <span class="bank"></span></div><div class="r">Tijd: <b class="time"></b><br>Niveau <span class="lv"></span> <span class="pw"></span><br><span class="lives"></span></div></div>
+    <button class="gh-dyn mega" aria-label="Grote Boem" hidden><span>${megaSvg(48)}</span><i class="n"></i></button>
     <button class="gh-dyn" aria-label="BigBoom" hidden><span>${knalSvg(48)}</span><i class="n"></i></button>
     <button class="gh-dyn pot" aria-label="Krachtdrankje drinken" hidden><span>🧪</span><i class="n"></i><b class="bar"></b></button>`);
   const cv = el.querySelector('canvas'), ctx = cv.getContext('2d');
@@ -123,7 +113,6 @@ export function mount(root) {
   // The mine has the same size on every screen (100 wide, WH high, like an old wide PC screen), so a phone,
   // an iPad upright or sideways and a computer all get the same chances. It is scaled to fit and centred;
   // the space around it is filled with more desert sky and solid rock (wooden beams mark the mine's edge).
-  const WH = 90;
   let W = 300, H = 500, dpr = 1, sc = 3, ox = 0, oy = 0;
   const stopFit = fitCanvas(cv, (w, h, d) => {
     W = w; H = h; dpr = d; sc = Math.min(W / 100, H / WH);
@@ -137,46 +126,30 @@ export function mount(root) {
 
   // the piggy bank and what you bought
   const bankKey = 'gh-bank2', upKey = 'gh-up';
-  let bank = store.get(bankKey, 0), up = { reel: 0, dyn: 0, potion: 0, time: 0, ...store.get(upKey, {}) }, power = false, powerT = 0, booms = [];
+  let bank = store.get(bankKey, 0), up = { reel: 0, dyn: 0, mega: 0, potion: 0, time: 0, ...store.get(upKey, {}) }, power = false, powerT = 0, booms = [], rings = [];
+  // there is room for 1 potion now (it used to be 3): what you had above that is paid back in gold
+  if (up.potion > POTION_MAX) { bank += (up.potion - POTION_MAX) * 300; up.potion = POTION_MAX; }
   const saveShop = () => { store.set(bankKey, bank); store.set(upKey, up); };
-  const dynBtn = $('.gh-dyn:not(.pot)'), potBtn = $('.gh-dyn.pot');
+  const dynBtn = $('.gh-dyn:not(.pot):not(.mega)'), potBtn = $('.gh-dyn.pot'), megaBtn = $('.gh-dyn.mega');
   const MAX_LIVES = 3;
   let best = Math.max(store.get('gh-best', 0), store.get('hs:goudhaak:', 0) || 0, store.get(lvKey, 1) - 1);
   let lives = clamp(store.get('gh-lives', MAX_LIVES), 1, MAX_LIVES);
   let grunt = 0, level = store.get(lvKey, 1), goal = 0, money, total = 0, timeLeft, items, hook, t = 0, raf = 0, last = 0, playing = false, closeDlg = null;
 
-  function lump(r, n = 9) { return Array.from({ length: n }, () => r * (0.8 + Math.random() * 0.3)); }
-
   function buildLevel() {
     closeDlg && closeDlg(); closeDlg = null;
-    mode = modeFor(level); money = 0; timeLeft = mode.time;
+    // the same mine every time you play this level
+    const lv = makeLevel(level); P = lv.P;
+    money = 0; timeLeft = P.time;
     // bought for this level: extra time is used up now (potions wait until you drink one)
     if (up.time) { timeLeft += 15; up.time = 0; }
-    power = false; powerT = 0; booms = []; saveShop();
-    items = [];
-    const list = [];
-    const add = (k, n) => { for (let i = 0; i < n; i++) list.push(k); };
-    add('goldS', 4 + (level % 3)); add('goldM', 3); add('goldL', 1 + Math.floor(level / 3));
-    add('stoneS', mode.stones); add('stoneL', Math.ceil(mode.stones / 2));
-    add('diamond', Math.min(3, Math.floor(level / 2))); add('bag', 2);
-    if (level >= 2 && Math.random() < 0.6) add('bug', 1);
-    for (const k of list) {
-      const K = KINDS[k];
-      for (let tries = 0; tries < 80; tries++) {
-        const x = K.r + 3 + Math.random() * (94 - 2 * K.r);
-        const y = TOP + 10 + K.r + Math.random() * Math.max(10, WH - TOP - 16 - 2 * K.r);
-        if (Math.abs(Math.atan2(x - ORX, y - ORY)) > 1.12) continue; // out of the claw's reach
-        if (items.every((o) => Math.hypot(o.x - x, o.y - y) > o.r + K.r + 2)) {
-          items.push({ k, x, y, r: K.r, w: K.w, v: k === 'bag' ? [3, 8, 15, 30, 60][Math.floor(Math.random() * 5)] : K.v, shape: lump(K.r), rot: Math.random() * TAU, vx: (Math.random() < 0.5 ? -1 : 1) * 14, ph: Math.random() * TAU });
-          break;
-        }
-      }
-    }
+    power = false; powerT = 0; booms = []; rings = []; saveShop();
+    items = lv.items;
     total = items.filter((o) => !o.k.startsWith('stone')).reduce((n, o) => n + o.v, 0);
-    // the goal: a share (goalPart) of the gold and diamonds in this mine (lucky bags and the beetle are a bonus).
-    // Only what you catch in this level counts, so spending your piggy bank never changes it.
-    goal = Math.max(50, Math.round((items.filter((o) => o.k.startsWith('gold') || o.k === 'diamond').reduce((n, o) => n + o.v, 0) * goalPart(level)) / 10) * 10);
-    hook = { a: 0, L: 6, state: 'swing', item: null }; grunt = 0;
+    // the goal comes from the computer player (goudhaak-sim.js). Only what you catch in this level counts,
+    // so spending your piggy bank never changes it.
+    goal = goalFor(level);
+    hook = { a: 0, L: L0, state: 'swing', item: null }; grunt = 0;
     t = 0; playing = true; hud();
   }
 
@@ -190,6 +163,8 @@ export function mount(root) {
     $('.gl').textContent = goal; $('.goal').classList.toggle('ok', money >= goal);
     $('.pw').textContent = (power ? '🧪' : '') + '💪'.repeat(up.reel); // potion active, then one muscle per strong-arms level
     dynBtn.hidden = !up.dyn; dynBtn.querySelector('.n').textContent = '×' + up.dyn;
+    megaBtn.hidden = !up.mega; megaBtn.querySelector('.n').textContent = '×' + up.mega;
+    megaBtn.disabled = !(playing && hook && hook.state === 'back' && hook.item);
     potBtn.hidden = !up.potion && !power; potBtn.classList.toggle('on', power);
     potBtn.querySelector('.n').textContent = power ? Math.ceil(powerT) + 's' : '×' + up.potion;
     potBtn.disabled = !playing || power || !up.potion;
@@ -197,11 +172,11 @@ export function mount(root) {
   }
 
   // a comic-book burst with BOOMM! on it, where the bang was
-  function boomText(wx, wy) {
+  function boomText(wx, wy, mega) {
     const d = document.createElement('div');
-    d.className = 'gh-boom';
+    d.className = 'gh-boom' + (mega ? ' mega' : '');
     const pts = Array.from({ length: 24 }, (_, k) => { const a = (k / 24) * TAU, r = k % 2 ? 30 : 50; return `${50 + Math.cos(a) * r * 1.3},${50 + Math.sin(a) * r}`; }).join(' ');
-    d.innerHTML = `<svg viewBox="-20 0 140 100"><polygon points="${pts}" fill="#ffd23f" stroke="#d62828" stroke-width="4" stroke-linejoin="round"/></svg><b>BOOMM!</b>`;
+    d.innerHTML = `<svg viewBox="-20 0 140 100"><polygon points="${pts}" fill="#ffd23f" stroke="#d62828" stroke-width="4" stroke-linejoin="round"/></svg><b>${mega ? 'MEGA<br>BOOMM!' : 'BOOMM!'}</b>`;
     d.style.left = clamp(ox + wx * sc, 110, W - 110) + 'px'; d.style.top = clamp(oy + wy * sc, 90, H - 90) + 'px';
     el.appendChild(d); setTimeout(() => d.remove(), 1100);
   }
@@ -224,6 +199,22 @@ export function mount(root) {
     flash = 1; el.classList.remove('gh-shake'); void el.offsetWidth; el.classList.add('gh-shake');
     tone(55, 0.5, 'sawtooth', 0.25, -30); tone(140, 0.25, 'square', 0.12, -120); setTimeout(() => tone(90, 0.3, 'sawtooth', 0.12, -40), 90);
     boomText(it.x, it.y); hud();
+  });
+  // the Grote Boem: blows up what hangs on the hook AND everything around it (gold too, so pick your moment)
+  megaBtn.addEventListener('pointerdown', (e) => {
+    e.stopPropagation(); wakeAudio();
+    if (!playing || hook.state !== 'back' || !hook.item || up.mega <= 0) return;
+    up.mega--; saveShop();
+    const it = hook.item; hook.item = null;
+    const gone = items.filter((o) => Math.hypot(o.x - it.x, o.y - it.y) < MEGA_R + o.r * 0.5);
+    items = items.filter((o) => !gone.includes(o));
+    const cols = [KNAL.cap, KNAL.label, KNAL.fuse, '#ffffff', '#ff8c1a', '#5a5a5a'];
+    for (const o of [it, ...gone]) for (let k = 0; k < 22; k++) { const a = Math.random() * TAU, v = 10 + Math.random() * 40; booms.push({ x: o.x, y: o.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 0.5 + Math.random() * 0.7, c: cols[k % cols.length] }); }
+    rings.push({ x: it.x, y: it.y, life: 1 });
+    flash = 1.3; el.classList.remove('gh-shake'); void el.offsetWidth; el.classList.add('gh-shake');
+    tone(40, 0.8, 'sawtooth', 0.3, -20); tone(120, 0.4, 'square', 0.15, -100); setTimeout(() => tone(70, 0.5, 'sawtooth', 0.15, -30), 120);
+    boomText(it.x, it.y, true); hud();
+    if (!items.some((o) => !o.k.startsWith('stone'))) endLevel();
   });
   let flash = 0;
   // strength potion: drink it whenever you like, it works for 30 seconds
@@ -264,12 +255,12 @@ export function mount(root) {
       if (Math.random() < dt * 0.6) it.vx = -it.vx;
     }
     if (hook.state === 'swing') {
-      hook.a = Math.sin(t * mode.swing) * 1.25;
+      hook.a = swingAngle(t, P.swing);
     } else if (hook.state === 'out') {
-      hook.L += 70 * (1 + up.reel * 0.15) * dt;
+      hook.L += outSpeed(up.reel) * dt;
       const p = tip();
       for (const it of items) {
-        if (Math.hypot(it.x - p.x, it.y - p.y) < it.r + 1.8) {
+        if (Math.hypot(it.x - p.x, it.y - p.y) < it.r + HOOK_R) {
           hook.item = it; items = items.filter((o) => o !== it); hook.state = 'back';
           tone(it.k.startsWith('stone') ? 160 : 700, 0.1, 'square', 0.08);
           break;
@@ -277,21 +268,19 @@ export function mount(root) {
       }
       if (hook.state === 'out' && (p.x < 1 || p.x > 99 || p.y > WH - 1)) hook.state = 'back';
     } else if (hook.state === 'back') {
-      const w = hook.item ? hook.item.w * (power ? 0.35 : 1) : 0;
-      const strain = clamp((w - 2.5) / 4.5, 0, 1);
-      const reel = 1 + up.reel * 0.3;
-      // heavy loads come up in tired, jerky pulls
-      hook.L -= (75 * reel / (1 + w * 0.9)) * dt * (1 - strain * 0.55 + strain * 0.9 * Math.abs(Math.sin(t * 5)));
+      // heavy loads come up slowly, in tired, jerky pulls (the potion makes everything light)
+      const { dL, strain } = backStep(hook.item ? hook.item.w : 0, up.reel, power, t, dt);
+      hook.L -= dL;
       if (strain > 0) { grunt -= dt; if (grunt <= 0) { grunt = 0.42; tone(95 + Math.random() * 20, 0.16, 'sawtooth', 0.05 + strain * 0.04, -30); } }
       if (hook.item) { const p = tip(); hook.item.x = p.x + Math.sin(hook.a) * hook.item.r * 0.8; hook.item.y = p.y + Math.cos(hook.a) * hook.item.r * 0.8; }
-      if (hook.L <= 6) {
-        hook.L = 6;
+      if (hook.L <= L0) {
+        hook.L = L0;
         if (hook.item) {
           let v = hook.item.v;
-          if (hook.item.k === 'bag') { // a lucky bag: sometimes (30% / 12%) a BigBoom or a strength potion instead of gold
-            const r = Math.random();
-            if (r < 0.3 && up.dyn < KNAL_MAX) { v = 0; up.dyn++; saveShop(); popText('+1 BigBoom!', ORX, ORY + 4); }
-            else if (r < 0.42 && up.potion < POTION_MAX) { v = 0; up.potion++; saveShop(); popText('+1 Krachtdrankje!', ORX, ORY + 4); }
+          if (hook.item.k === 'bag') { // a lucky bag: what is in it is part of the level (a BigBoom, a potion or gold)
+            const pz = hook.item.prize;
+            if (pz === 'dyn') { if (up.dyn < KNAL_MAX) { up.dyn++; saveShop(); popText('+1 BigBoom!', ORX, ORY + 4); } else popText('BigBooms vol!', ORX, ORY + 4); }
+            else if (pz === 'potion') { if (up.potion < POTION_MAX) { up.potion++; saveShop(); popText('+1 Krachtdrankje!', ORX, ORY + 4); } else popText('Drankje al vol!', ORX, ORY + 4); }
           }
           if (v) popText('+' + v, ORX, ORY - 2);
           money += v;
@@ -301,13 +290,15 @@ export function mount(root) {
           hook.item = null;
         }
         hook.state = 'swing';
-        t = Math.asin(clamp(hook.a / 1.25, -1, 1)) / mode.swing; // continue swing from here
+        t = Math.asin(clamp(hook.a / SWING_MAX, -1, 1)) / P.swing; // continue swing from here
         hud();
         if (!items.some((o) => !o.k.startsWith('stone'))) endLevel();
       }
     }
     for (const b of booms) { b.life -= dt; b.x += b.vx * dt; b.y += b.vy * dt; b.vy += 20 * dt; }
     booms = booms.filter((b) => b.life > 0);
+    for (const r of rings) r.life -= dt * 1.6;
+    rings = rings.filter((r) => r.life > 0);
     const canDyn = hook.state === 'back' && !!hook.item;
     if (Math.ceil(timeLeft) !== +$('.time').textContent || dynBtn.disabled === canDyn) hud();
   }
@@ -338,7 +329,7 @@ export function mount(root) {
       const reached = level - 1, isBest = reached > best;
       if (isBest) { best = reached; store.set('gh-best', best); }
       sfx.lose();
-      level = 1; bank = 0; up = { reel: 0, dyn: 0, potion: 0, time: 0 }; lives = MAX_LIVES;
+      level = 1; bank = 0; up = { reel: 0, dyn: 0, mega: 0, potion: 0, time: 0 }; lives = MAX_LIVES;
       store.set(lvKey, level); store.set('gh-lives', lives); saveShop();
       hud();
       closeDlg = dialog(el, { title: 'Game over!', text: `Je levens zijn op. Je hebt ${reached} ${reached === 1 ? 'niveau' : 'niveaus'} gehaald${isBest && reached ? ', dat is je nieuwe record!' : `. Je record is ${best}.`} Je begint weer bij niveau 1 met een lege spaarpot.`, color: '#c98a00', buttons: [{ label: 'Opnieuw beginnen', onClick: buildLevel }] });
@@ -350,8 +341,8 @@ export function mount(root) {
     ov.className = 'gh-shop';
     const render = () => {
       ov.innerHTML = `<h2>Winkel</h2><div class="bank">🐷 Spaarpot: ${bank} goud</div><div class="grid">${SHOP.map((s) => {
-        const pr = s.price(up), max = s.k === 'reel' ? up.reel >= 3 : s.k === 'dyn' ? up.dyn >= KNAL_MAX : s.k === 'potion' ? up.potion >= POTION_MAX : s.k === 'time' ? up.time >= 1 : false;
-        const own = s.k === 'reel' ? (up.reel ? '💪'.repeat(up.reel) + ` (${up.reel}/3)` : '') : up[s.k] ? (s.k === 'dyn' || s.k === 'potion' ? `Je hebt er ${up[s.k]}` : 'Gekocht!') : '';
+        const pr = s.price(up), max = s.k === 'reel' ? up.reel >= 3 : s.k === 'dyn' ? up.dyn >= KNAL_MAX : s.k === 'mega' ? up.mega >= MEGA_MAX : s.k === 'potion' ? up.potion >= POTION_MAX : s.k === 'time' ? up.time >= 1 : false;
+        const own = s.k === 'reel' ? (up.reel ? '💪'.repeat(up.reel) + ` (${up.reel}/3)` : '') : up[s.k] ? (s.k === 'dyn' || s.k === 'mega' ? `Je hebt er ${up[s.k]} (max ${s.k === 'dyn' ? KNAL_MAX : MEGA_MAX})` : s.k === 'potion' ? 'Je hebt er 1 (max 1)' : 'Gekocht!') : '';
         return `<div class="it"><div class="ic">${s.icon}</div><b>${s.name}</b><small>${s.text}</small><div class="own">${own}</div><button class="buy" data-k="${s.k}" ${max || pr > bank ? 'disabled' : ''}>${max ? 'Vol' : pr + ' goud'}</button></div>`;
       }).join('')}</div><button class="go">Start niveau ${level} ▶</button>`;
     };
@@ -538,6 +529,7 @@ export function mount(root) {
       ctx.beginPath(); ctx.moveTo(0, TOP); ctx.lineTo(0, WH); ctx.lineTo(100, WH); ctx.lineTo(100, TOP); ctx.stroke();
     }
     items.forEach(drawItem);
+    for (const r of rings) { ctx.globalAlpha = r.life * 0.8; ctx.strokeStyle = '#fff6c2'; ctx.lineWidth = 2.5 * r.life + 0.5; ctx.beginPath(); ctx.arc(r.x, r.y, MEGA_R * (1.15 - r.life * 0.85), 0, TAU); ctx.stroke(); }
     for (const b of booms) { ctx.globalAlpha = Math.min(1, b.life * 2); ctx.fillStyle = b.c; ctx.beginPath(); ctx.arc(b.x, b.y, 0.6 + b.life * 1.4, 0, TAU); ctx.fill(); }
     if (flash > 0) { ctx.globalAlpha = flash * 0.55; ctx.fillStyle = '#fff6c2'; ctx.fillRect(0, 0, 100, WH); flash = Math.max(0, flash - 0.06); }
     ctx.globalAlpha = 1;
@@ -562,7 +554,7 @@ export function mount(root) {
     draw();
   }
 
-  el._dbg = () => ({ up, bank, hook, power, powerT, items, goal, money, level, lives, best, endNow() { timeLeft = 0.01; } }); // for tests
+  el._dbg = () => ({ up, bank, hook, power, powerT, items, goal, money, level, lives, best, P, megaBtn, endNow() { timeLeft = 0.01; } }); // for tests
   buildLevel();
   raf = requestAnimationFrame(frame);
   return { destroy() { cancelAnimationFrame(raf); stopFit(); closeDlg && closeDlg(); el.remove(); } };
