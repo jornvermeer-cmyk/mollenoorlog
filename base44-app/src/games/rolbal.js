@@ -1,6 +1,7 @@
 // RolBal (route: rolbal): steer a rolling ball down an endless track that runs downhill. Dodge the blocks, don't roll
 // into a hole, fly off ramps over gaps and drops, grab the gems and ride over the arrows for a super turbo
 // (a few seconds unbreakable: smash through blocks and glide over holes). Faster and busier the further you get.
+// Records stay under the same keys (rb-best, rb-today) as before the downhill version.
 // Three worlds (Neon, Dino-land, Regenboogland) only look different: the course is the same for everyone
 // (built from a fixed seed), so all players share one highscore list whatever world they pick.
 import { clamp, dialog, fitCanvas, injectCss, reportScore, sfx, store, tone, wakeAudio } from './common.js';
