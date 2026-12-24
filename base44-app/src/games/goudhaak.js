@@ -6,14 +6,15 @@
 // A game has 3 lives: when they are gone it is game over and you start again at level 1 with an empty piggy bank
 // and shop. The highscore is the furthest level you finished in one game (same score as before, so old records count).
 // Lives are stored under gh-lives, so closing the app halfway does not give you new lives.
-// Between levels there is a shop: the BigBoom (a parody of a heavy firework: a fat black tube with a green fuse),
-// the Grote Boem (three of them taped together: it also blows up everything around it), strong arms (💪, a faster
+// Between levels there is a shop: the SmallBoom (a parody of a heavy firework: a fat black tube with a green fuse),
+// the BigBoom (three of them taped together: it also blows up everything around it; while you have one, a light red
+// glow around the claw, while it is down, shows how far it would reach), strong arms (💪, a faster
 // winch), a strength potion (30 s super strong whenever you like) and extra time.
 // The levels themselves (always the same mine for the same level), how the claw moves and the goals are in
 // goudhaak-sim.js, where a computer player checks how hard every level is.
 import { clamp, dialog, fitCanvas, injectCss, sfx, store, tone, wakeAudio, reportScore } from './common.js';
 import { TOP, ORX, ORY, WH, TAU, SWING_MAX, HOOK_R, L0, makeLevel, goalFor, swingAngle, outSpeed, backStep } from './goudhaak-sim.js';
-// the BigBoom: a parody of a heavy firework: a fat black cardboard tube with red plastic caps, a red and yellow
+// the SmallBoom: a parody of a heavy firework: a fat black cardboard tube with red plastic caps, a red and yellow
 // label with a little snake on it, and a green fuse sticking out of the side. Its colours, in one place:
 const KNAL = { tube: '#1b1b1b', cap: '#d62828', label: '#ffd23f', text: '#d62828', snake: '#2f9e44', fuse: '#3cc24a' };
 const knalSvg = (s) => `<svg viewBox="0 0 40 40" width="${s}" height="${s}" aria-hidden="true"><g transform="translate(20 22) scale(.86) rotate(-28) translate(-20 -20)">
@@ -22,18 +23,18 @@ const knalSvg = (s) => `<svg viewBox="0 0 40 40" width="${s}" height="${s}" aria
   <rect x="1.5" y="12" width="5" height="16" rx="1.6" fill="${KNAL.cap}" stroke="#7a0f0f" stroke-width=".8"/><rect x="33.5" y="12" width="5" height="16" rx="1.6" fill="${KNAL.cap}" stroke="#7a0f0f" stroke-width=".8"/>
   <rect x="10" y="14.5" width="20" height="11" rx="1" fill="${KNAL.label}"/>
   <path d="M12.5 23.6 q2.4-3.4 4.8 0 t4.8 0 t3.6-.6" stroke="${KNAL.snake}" stroke-width="1.6" fill="none" stroke-linecap="round"/><circle cx="26.2" cy="22.7" r="1.3" fill="${KNAL.snake}"/>
-  <text x="20" y="19.4" text-anchor="middle" font-family="Bungee,Impact,sans-serif" font-size="4" fill="${KNAL.text}">BIGBOOM</text></g></svg>`;
-// the Grote Boem: three BigBooms taped together with a big MEGA label
+  <text x="20" y="19.4" text-anchor="middle" font-family="Bungee,Impact,sans-serif" font-size="3.6" fill="${KNAL.text}">SMALLBOOM</text></g></svg>`;
+// the BigBoom: three SmallBooms taped together with a big BIG label
 const megaSvg = (s) => `<svg viewBox="0 0 40 40" width="${s}" height="${s}" aria-hidden="true">
   <path d="M20 9 Q24 1 32 3" stroke="${KNAL.fuse}" stroke-width="2.4" fill="none" stroke-linecap="round"/><circle cx="32" cy="3" r="2.6" fill="#ffd23f"/><circle cx="32" cy="3" r="1.2" fill="#fff"/>
   ${[11, 20, 29].map((y) => `<rect x="4" y="${y - 4.5}" width="32" height="9" rx="1.5" fill="${KNAL.tube}"/><rect x="2.5" y="${y - 5}" width="4" height="10" rx="1.3" fill="${KNAL.cap}" stroke="#7a0f0f" stroke-width=".7"/><rect x="33.5" y="${y - 5}" width="4" height="10" rx="1.3" fill="${KNAL.cap}" stroke="#7a0f0f" stroke-width=".7"/>`).join('')}
   <rect x="9" y="13" width="22" height="14" rx="2" fill="${KNAL.label}" stroke="${KNAL.cap}" stroke-width="1.2"/>
-  <text x="20" y="23.4" text-anchor="middle" font-family="Bungee,Impact,sans-serif" font-size="7.5" fill="${KNAL.text}">MEGA</text></svg>`;
-const POTION_S = 30, POTION_MAX = 1, KNAL_MAX = 5, MEGA_MAX = 3, MEGA_R = 14; // MEGA_R: how far the Grote Boem reaches
-// shop: winch levels cost more each time; BigBooms, Grote Booms and the potion are used up when you use them
+  <text x="20" y="23.4" text-anchor="middle" font-family="Bungee,Impact,sans-serif" font-size="8" fill="${KNAL.text}">BIG</text></svg>`;
+const POTION_S = 30, POTION_MAX = 1, KNAL_MAX = 5, MEGA_MAX = 3, MEGA_R = 14; // MEGA_R: how far the BigBoom reaches
+// shop: winch levels cost more each time; SmallBooms, BigBooms and the potion are used up when you use them
 const SHOP = [
-  { k: 'dyn', icon: knalSvg(64), name: 'BigBoom', text: 'Blaas zware stenen op en bespaar tijd! Tik op de BigBoom als er iets zwaars aan je haak hangt.', price: () => 250 },
-  { k: 'mega', icon: megaSvg(64), name: 'Grote Boem', text: 'Blaast ook alles eromheen op, goud ook! Handig bij een muur van stenen voor een diamant.', price: () => 600 },
+  { k: 'dyn', icon: knalSvg(64), name: 'SmallBoom', text: 'Blaas zware stenen op en bespaar tijd! Tik op de SmallBoom als er iets zwaars aan je haak hangt.', price: () => 250 },
+  { k: 'mega', icon: megaSvg(64), name: 'BigBoom', text: 'Blaast ook alles eromheen op, goud ook! De rode gloed laat zien hoe ver. Handig bij een muur van stenen voor een diamant.', price: () => 600 },
   { k: 'reel', icon: '💪', name: 'Sterke armen', text: 'Je goudzoeker wordt sterker en haalt alles sneller binnen. Blijft voor altijd.', price: (u) => [700, 1400, 2400][u.reel] },
   { k: 'potion', icon: '🧪', name: 'Krachtdrankje', text: `${POTION_S} seconden supersterk. Drink het wanneer jij wilt: tik op 🧪.`, price: () => 300 },
   { k: 'time', icon: '⏱️', name: 'Extra tijd', text: '15 seconden extra in het volgende niveau.', price: () => 300 },
@@ -97,8 +98,8 @@ export function mount(root) {
   injectCss(el, CSS);
   el.insertAdjacentHTML('beforeend', `<canvas></canvas>
     <div class="gh-hud"><div>Geld: <b class="money">0</b><br><span class="goal">🎯 Doel: <b class="gl"></b></span><br>🐷 Spaarpot: <span class="bank"></span></div><div class="r">Tijd: <b class="time"></b><br>Niveau <span class="lv"></span> <span class="pw"></span><br><span class="lives"></span></div></div>
-    <button class="gh-dyn mega" aria-label="Grote Boem" hidden><span>${megaSvg(48)}</span><i class="n"></i></button>
-    <button class="gh-dyn" aria-label="BigBoom" hidden><span>${knalSvg(48)}</span><i class="n"></i></button>
+    <button class="gh-dyn mega" aria-label="BigBoom" hidden><span>${megaSvg(48)}</span><i class="n"></i></button>
+    <button class="gh-dyn" aria-label="SmallBoom" hidden><span>${knalSvg(48)}</span><i class="n"></i></button>
     <button class="gh-dyn pot" aria-label="Krachtdrankje drinken" hidden><span>🧪</span><i class="n"></i><b class="bar"></b></button>`);
   const cv = el.querySelector('canvas'), ctx = cv.getContext('2d');
   const $ = (s) => el.querySelector(s);
@@ -177,7 +178,7 @@ export function mount(root) {
     const d = document.createElement('div');
     d.className = 'gh-boom' + (mega ? ' mega' : '');
     const pts = Array.from({ length: 24 }, (_, k) => { const a = (k / 24) * TAU, r = k % 2 ? 30 : 50; return `${50 + Math.cos(a) * r * 1.3},${50 + Math.sin(a) * r}`; }).join(' ');
-    d.innerHTML = `<svg viewBox="-20 0 140 100"><polygon points="${pts}" fill="#ffd23f" stroke="#d62828" stroke-width="4" stroke-linejoin="round"/></svg><b>${mega ? 'MEGA<br>BOOMM!' : 'BOOMM!'}</b>`;
+    d.innerHTML = `<svg viewBox="-20 0 140 100"><polygon points="${pts}" fill="#ffd23f" stroke="#d62828" stroke-width="4" stroke-linejoin="round"/></svg><b>${mega ? 'BIG<br>BOOMM!' : 'BOOMM!'}</b>`;
     d.style.left = clamp(ox + wx * sc, 110, W - 110) + 'px'; d.style.top = clamp(oy + wy * sc, 90, H - 90) + 'px';
     el.appendChild(d); setTimeout(() => d.remove(), 1100);
   }
@@ -194,14 +195,14 @@ export function mount(root) {
     if (!playing || hook.state !== 'back' || !hook.item || up.dyn <= 0) return;
     up.dyn--; saveShop();
     const it = hook.item; hook.item = null;
-    // a big bang in the BigBoom's colours, with a flash, a shaking screen and a cartoon BOOMM!
+    // a big bang in the SmallBoom's colours, with a flash, a shaking screen and a cartoon BOOMM!
     const cols = [KNAL.cap, KNAL.label, KNAL.fuse, '#ffffff', '#ff8c1a', '#5a5a5a'];
     for (let k = 0; k < 40; k++) { const a = Math.random() * TAU, v = 10 + Math.random() * 34; booms.push({ x: it.x, y: it.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 0.5 + Math.random() * 0.6, c: cols[k % cols.length] }); }
     flash = 1; el.classList.remove('gh-shake'); void el.offsetWidth; el.classList.add('gh-shake');
     tone(55, 0.5, 'sawtooth', 0.25, -30); tone(140, 0.25, 'square', 0.12, -120); setTimeout(() => tone(90, 0.3, 'sawtooth', 0.12, -40), 90);
     boomText(it.x, it.y); hud();
   });
-  // the Grote Boem: blows up what hangs on the hook AND everything around it (gold too, so pick your moment)
+  // the BigBoom: blows up what hangs on the hook AND everything around it (gold too, so pick your moment)
   megaBtn.addEventListener('pointerdown', (e) => {
     e.stopPropagation(); wakeAudio();
     if (!playing || hook.state !== 'back' || !hook.item || up.mega <= 0) return;
@@ -278,9 +279,9 @@ export function mount(root) {
         hook.L = L0;
         if (hook.item) {
           let v = hook.item.v;
-          if (hook.item.k === 'bag') { // a lucky bag: what is in it is part of the level (a BigBoom, a potion or gold)
+          if (hook.item.k === 'bag') { // a lucky bag: what is in it is part of the level (a SmallBoom, a potion or gold)
             const pz = hook.item.prize;
-            if (pz === 'dyn') { if (up.dyn < KNAL_MAX) { up.dyn++; saveShop(); popText('+1 BigBoom!', ORX, ORY + 4); } else popText('BigBooms vol!', ORX, ORY + 4); }
+            if (pz === 'dyn') { if (up.dyn < KNAL_MAX) { up.dyn++; saveShop(); popText('+1 SmallBoom!', ORX, ORY + 4); } else popText('SmallBooms vol!', ORX, ORY + 4); }
             else if (pz === 'potion') { if (up.potion < POTION_MAX) { up.potion++; saveShop(); popText('+1 Krachtdrankje!', ORX, ORY + 4); } else popText('Drankje al vol!', ORX, ORY + 4); }
           }
           if (v) popText('+' + v, ORX, ORY - 2);
@@ -534,6 +535,15 @@ export function mount(root) {
     for (const b of booms) { ctx.globalAlpha = Math.min(1, b.life * 2); ctx.fillStyle = b.c; ctx.beginPath(); ctx.arc(b.x, b.y, 0.6 + b.life * 1.4, 0, TAU); ctx.fill(); }
     if (flash > 0) { ctx.globalAlpha = flash * 0.55; ctx.fillStyle = '#fff6c2'; ctx.fillRect(0, 0, 100, WH); flash = Math.max(0, flash - 0.06); }
     ctx.globalAlpha = 1;
+    if (up.mega > 0 && playing && hook.state !== 'swing') {
+      // a light red glow while the claw is down: everything inside it is blown up if you use the BigBoom now
+      ctx.save(); ctx.beginPath(); ctx.rect(0, TOP, 100, WH - TOP); ctx.clip(); // only inside the mine
+      const p0 = hook.item || tip(), g = ctx.createRadialGradient(p0.x, p0.y, MEGA_R * 0.2, p0.x, p0.y, MEGA_R);
+      g.addColorStop(0, 'rgba(255,70,50,.05)'); g.addColorStop(0.75, 'rgba(255,70,50,.16)'); g.addColorStop(1, 'rgba(255,70,50,.28)');
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(p0.x, p0.y, MEGA_R, 0, TAU); ctx.fill();
+      ctx.strokeStyle = 'rgba(255,60,40,.5)'; ctx.lineWidth = 0.35; ctx.setLineDash([1.2, 1]); ctx.stroke(); ctx.setLineDash([]);
+      ctx.restore();
+    }
     const w = drawMiner();
     // rope from the winch drum over the pulley down to the claw
     const p = tip();
