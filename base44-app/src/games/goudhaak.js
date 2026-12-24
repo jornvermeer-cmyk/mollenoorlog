@@ -3,6 +3,7 @@
 // Miss the goal and you lose a life and try the same level again (what you caught still goes into the piggy bank).
 // A game has 3 lives: when they are gone it is game over and you start again at level 1 with an empty piggy bank
 // and shop. The highscore is the furthest level you finished in one game (same score as before, so old records count).
+// Lives are stored under gh-lives, so closing the app halfway does not give you new lives.
 // Between levels there is a shop: the Megaknaller (dynamite sticks dressed up as heavy fireworks), a faster winch,
 // strength potions (30 s super strong whenever you like) and extra time.
 import { clamp, dialog, fitCanvas, injectCss, sfx, store, tone, wakeAudio, reportScore } from './common.js';
