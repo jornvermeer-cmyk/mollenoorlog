@@ -102,7 +102,7 @@ export function mount(root) {
   };
   // the goal: a share of the gold and diamonds in the mine, from 45% in level 1 up to 75% from level 13 on
   const goalPart = (lv) => Math.min(0.75, 0.45 + 0.025 * (lv - 1));
-  const BONUS = 5; // gold per second left when you finish early
+  const BONUS = 5; // gold per second left when you finish early (tap Klaar! once the goal is reached)
   const el = document.createElement('div');
   el.className = 'gh';
   root.appendChild(el);
