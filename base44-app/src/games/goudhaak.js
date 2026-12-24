@@ -86,7 +86,8 @@ const CSS = `
 @keyframes ghboom{0%{transform:translate(-50%,-50%) rotate(-8deg) scale(.2)}25%{transform:translate(-50%,-50%) rotate(-8deg) scale(1.1)}80%{opacity:1}100%{transform:translate(-50%,-50%) rotate(-4deg) scale(1);opacity:0}}
 `;
 
-// No difficulty to pick: every level gets a little harder (see goudhaak-sim.js), up to extremely hard at level 100.
+// No difficulty to pick: every level gets a little harder (see goudhaak-sim.js), up to extremely hard at level 100
+// (in the computer's test a top player makes level 100 about 1 in 7 tries).
 export function mount(root) {
   let P = null; // this level's settings: time, swing speed, ...
   const BONUS = 100; // gold per second left when you empty the whole mine before the time is up
