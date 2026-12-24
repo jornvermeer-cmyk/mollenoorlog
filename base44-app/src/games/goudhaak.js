@@ -4,7 +4,7 @@
 // A game has 3 lives: when they are gone it is game over and you start again at level 1 with an empty piggy bank
 // and shop. The highscore is the furthest level you finished in one game (same score as before, so old records count).
 // Lives are stored under gh-lives, so closing the app halfway does not give you new lives.
-// Between levels there is a shop: the BigBoom (a parody of a heavy firework: a fat black tube with a green fuse), a faster winch,
+// Between levels there is a shop: the BigBoom (a parody of a heavy firework: a fat black tube with a green fuse), strong arms (💪, a faster winch),
 // strength potions (30 s super strong whenever you like) and extra time.
 import { clamp, dialog, fitCanvas, injectCss, sfx, store, tone, wakeAudio, reportScore } from './common.js';
 
@@ -38,7 +38,7 @@ const POTION_S = 30, POTION_MAX = 3, KNAL_MAX = 5;
 // shop: winch levels cost more each time; BigBooms and potions are used up when you use them in the game
 const SHOP = [
   { k: 'dyn', icon: knalSvg(64), name: 'BigBoom', text: 'Blaas zware stenen op en bespaar tijd! Tik op de BigBoom als er iets zwaars aan je haak hangt.', price: () => 250 },
-  { k: 'reel', icon: '⚡', name: 'Snelle lier', text: 'Haal alles sneller binnen. Blijft voor altijd.', price: (u) => [700, 1400, 2400][u.reel] },
+  { k: 'reel', icon: '💪', name: 'Sterke armen', text: 'Je goudzoeker wordt sterker en haalt alles sneller binnen. Blijft voor altijd.', price: (u) => [700, 1400, 2400][u.reel] },
   { k: 'potion', icon: '🧪', name: 'Krachtdrankje', text: `${POTION_S} seconden supersterk. Drink het wanneer jij wilt: tik op 🧪.`, price: () => 300 },
   { k: 'time', icon: '⏱️', name: 'Extra tijd', text: '15 seconden extra in het volgende niveau.', price: () => 300 },
 ];
@@ -178,7 +178,7 @@ export function mount(root) {
     $('.lives').textContent = '❤️'.repeat(lives) + '🤍'.repeat(MAX_LIVES - lives);
 
     $('.gl').textContent = goal; $('.goal').classList.toggle('ok', money >= goal);
-    $('.pw').textContent = (power ? '💪' : '') + '⚡'.repeat(up.reel);
+    $('.pw').textContent = (power ? '🧪' : '') + '💪'.repeat(up.reel);
     dynBtn.hidden = !up.dyn; dynBtn.querySelector('.n').textContent = '×' + up.dyn;
     potBtn.hidden = !up.potion && !power; potBtn.classList.toggle('on', power);
     potBtn.querySelector('.n').textContent = power ? Math.ceil(powerT) + 's' : '×' + up.potion;
@@ -338,7 +338,7 @@ export function mount(root) {
     const render = () => {
       ov.innerHTML = `<h2>Winkel</h2><div class="bank">🐷 Spaarpot: ${bank} goud</div><div class="grid">${SHOP.map((s) => {
         const pr = s.price(up), max = s.k === 'reel' ? up.reel >= 3 : s.k === 'dyn' ? up.dyn >= KNAL_MAX : s.k === 'potion' ? up.potion >= POTION_MAX : s.k === 'time' ? up.time >= 1 : false;
-        const own = s.k === 'reel' ? (up.reel ? '⚡'.repeat(up.reel) + ` (${up.reel}/3)` : '') : up[s.k] ? (s.k === 'dyn' || s.k === 'potion' ? `Je hebt er ${up[s.k]}` : 'Gekocht!') : '';
+        const own = s.k === 'reel' ? (up.reel ? '💪'.repeat(up.reel) + ` (${up.reel}/3)` : '') : up[s.k] ? (s.k === 'dyn' || s.k === 'potion' ? `Je hebt er ${up[s.k]}` : 'Gekocht!') : '';
         return `<div class="it"><div class="ic">${s.icon}</div><b>${s.name}</b><small>${s.text}</small><div class="own">${own}</div><button class="buy" data-k="${s.k}" ${max || pr > bank ? 'disabled' : ''}>${max ? 'Vol' : pr + ' goud'}</button></div>`;
       }).join('')}</div><button class="go">Start niveau ${level} ▶</button>`;
     };
