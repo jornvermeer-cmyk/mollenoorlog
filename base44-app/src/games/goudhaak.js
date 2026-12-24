@@ -178,7 +178,7 @@ export function mount(root) {
     $('.lives').textContent = '❤️'.repeat(lives) + '🤍'.repeat(MAX_LIVES - lives);
 
     $('.gl').textContent = goal; $('.goal').classList.toggle('ok', money >= goal);
-    $('.pw').textContent = (power ? '🧪' : '') + '💪'.repeat(up.reel);
+    $('.pw').textContent = (power ? '🧪' : '') + '💪'.repeat(up.reel); // potion active, then one muscle per strong-arms level
     dynBtn.hidden = !up.dyn; dynBtn.querySelector('.n').textContent = '×' + up.dyn;
     potBtn.hidden = !up.potion && !power; potBtn.classList.toggle('on', power);
     potBtn.querySelector('.n').textContent = power ? Math.ceil(powerT) + 's' : '×' + up.potion;
