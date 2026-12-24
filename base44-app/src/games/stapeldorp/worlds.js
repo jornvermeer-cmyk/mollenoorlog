@@ -6,12 +6,15 @@
 //   field    { x, y, w, h, item, grow, max }         ground you walk over to harvest
 //   machine  { x, y, look: wheel|blades|chimney|mixer|saw, color, in: { item: n }, make, time }
 //   gate     { x, y, to }                            rainbow to the next world
+//   bin      { x, y }                                compost heap: takes only what you can't use anywhere right now, so a full stack never gets stuck
 //   locked: true  hides it until an unlock opens it
-// unlocks: { id, cost, opens: [station ids] | capacity: n | spots: n | speed: k, after: [unlock ids], at: [x, y], icon }
+// unlocks: { id, cost, opens: [station ids] | capacity: n | spots: n | speed: k, after: [unlock ids], at: [x, y], icon, info: { title, text, recipe: station id } }
+//   a whole production chain opens in one go, so a raw product never waits for a machine that isn't there yet
 //   the spot appears on the ground once all `after` unlocks are done; walk onto it to pay.
 // products: { key: { price } }  only products with a price are sold in the shop.
 
 const BASE = { size: [1400, 1100], start: [700, 720], road: 1020, capacity: 6 };
+const BIN = { id: 'bin', kind: 'bin', x: 1130, y: 935 };
 
 export const WORLDS = {
   appel: {
@@ -22,6 +25,7 @@ export const WORLDS = {
     products: { apple: { price: 2 }, slice: { price: 4 }, wheat: {}, flour: {}, pie: { price: 12 } },
     stations: [
       { id: 'shop', kind: 'counter', x: 700, y: 900, spots: 2 },
+      BIN,
       { id: 't1', kind: 'tree', x: 300, y: 340, item: 'apple', grow: 2.2, max: 6 },
       { id: 't2', kind: 'tree', x: 470, y: 270, item: 'apple', grow: 2.2, max: 6 },
       { id: 't3', kind: 'tree', x: 300, y: 540, item: 'apple', grow: 2.2, max: 6, locked: true },
@@ -41,11 +45,11 @@ export const WORLDS = {
       { id: 'shopA', cost: 20, spots: 1, at: [930, 790], icon: 'shop', after: ['cut'] },
       { id: 'shoes', cost: 40, speed: 0.25, at: [1100, 790], icon: 'shoes', after: ['t4'] },
       { id: 'bag1', cost: 36, capacity: 4, at: [520, 780], icon: 'bag', after: ['cut'] },
-      { id: 'f1', cost: 45, opens: ['f1'], after: ['t4'] },
-      { id: 'mill', cost: 60, opens: ['mill'], after: ['f1'] },
-      { id: 'oven', cost: 90, opens: ['oven'], after: ['mill'] },
-      { id: 'shop', cost: 120, spots: 2, at: [930, 790], icon: 'shop', after: ['oven', 'shopA'] },
-      { id: 't56', cost: 80, opens: ['t5', 't6'], after: ['oven'] },
+      // grain, mill and bakery in one go: wheat -> mill -> sack of flour -> bakery: apple + flour -> apple pie
+      { id: 'f1', cost: 100, opens: ['f1', 'mill', 'oven'], after: ['t4'],
+        info: { title: 'Graanveld, molen en bakkerij', text: 'Oogst graan op het veld. De molen maalt het tot een zak meel. De bakkerij bakt van 1 appel en meel een appeltaart. Verkoop die voor 12 munten!', recipe: 'oven' } },
+      { id: 'shop', cost: 120, spots: 2, at: [930, 790], icon: 'shop', after: ['f1', 'shopA'] },
+      { id: 't56', cost: 80, opens: ['t5', 't6'], after: ['f1'] },
       { id: 'bag2', cost: 140, capacity: 5, at: [520, 780], icon: 'bag', after: ['bag1', 'shop'] },
       { id: 'gate', cost: 200, opens: ['gate'], after: ['shop', 't56'] },
     ],
@@ -60,6 +64,7 @@ export const WORLDS = {
     products: { milk: { price: 3 }, cheese: { price: 9 }, yoghurt: { price: 6 } },
     stations: [
       { id: 'shop', kind: 'counter', x: 700, y: 900, spots: 2 },
+      BIN,
       { id: 'c1', kind: 'cow', x: 260, y: 330, item: 'milk', grow: 2.6, max: 5 },
       { id: 'c2', kind: 'cow', x: 470, y: 300, item: 'milk', grow: 2.6, max: 5 },
       { id: 'c3', kind: 'cow', x: 260, y: 520, item: 'milk', grow: 2.6, max: 5, locked: true },
@@ -93,6 +98,7 @@ export const WORLDS = {
     products: { flour: { price: 2 }, bread: { price: 6 }, croissant: { price: 8 }, strawberry: { price: 2 }, cake: { price: 15 }, wheat: {} },
     stations: [
       { id: 'shop', kind: 'counter', x: 700, y: 900, spots: 2 },
+      BIN,
       { id: 'f1', kind: 'field', x: 320, y: 320, w: 230, h: 140, item: 'wheat', grow: 1.5, max: 6 },
       { id: 'f2', kind: 'field', x: 320, y: 530, w: 230, h: 140, item: 'wheat', grow: 1.5, max: 6, locked: true },
       { id: 'mill', kind: 'machine', x: 720, y: 360, look: 'blades', color: '#f4a261', in: { wheat: 1 }, make: 'flour', time: 1.4 },
@@ -125,6 +131,7 @@ export const WORLDS = {
     products: { milk: { price: 2 }, strawberry: { price: 2 }, cocoa: {}, ice_v: { price: 6 }, ice_s: { price: 9 }, ice_c: { price: 11 } },
     stations: [
       { id: 'shop', kind: 'counter', x: 700, y: 900, spots: 2 },
+      BIN,
       { id: 'c1', kind: 'cow', x: 280, y: 320, item: 'milk', grow: 2.2, max: 5 },
       { id: 'c2', kind: 'cow', x: 470, y: 300, item: 'milk', grow: 2.2, max: 5, locked: true },
       { id: 'vani', kind: 'machine', x: 740, y: 400, look: 'mixer', color: '#8ecae6', fill: '#fff2c2', in: { milk: 1 }, make: 'ice_v', time: 1.5, locked: true },
@@ -144,9 +151,10 @@ export const WORLDS = {
       { id: 'bag1', cost: 35, capacity: 4, at: [540, 790], icon: 'bag', after: ['vani'] },
       { id: 'bush', cost: 45, opens: ['b1', 'b2'], after: ['c2'] },
       { id: 'aard', cost: 60, opens: ['aard'], after: ['bush'] },
-      { id: 'cocoa', cost: 80, opens: ['k1', 'k2'], after: ['aard'] },
-      { id: 'choc', cost: 100, opens: ['choc'], after: ['cocoa'] },
-      { id: 'shop', cost: 120, spots: 2, at: [930, 790], icon: 'shop', after: ['choc', 'shopA'] },
+      // cocoa trees and the chocolate machine together: cocoa beans can't be sold on their own
+      { id: 'cocoa', cost: 150, opens: ['k1', 'k2', 'choc'], after: ['aard'],
+        info: { title: 'Cacaobomen en chocolade-ijs', text: 'Pluk cacaobonen. De machine mixt melk en een cacaoboon tot een chocolade-ijsje. Verkoop het voor 11 munten!', recipe: 'choc' } },
+      { id: 'shop', cost: 120, spots: 2, at: [930, 790], icon: 'shop', after: ['cocoa', 'shopA'] },
       { id: 'bag2', cost: 140, capacity: 5, at: [540, 790], icon: 'bag', after: ['bag1', 'shop'] },
       { id: 'gate', cost: 200, opens: ['gate'], after: ['shop'] },
     ],
@@ -160,6 +168,7 @@ export const WORLDS = {
     products: { log: { price: 2 }, plank: { price: 4 }, toy: { price: 9 }, chair: { price: 15 } },
     stations: [
       { id: 'shop', kind: 'counter', x: 700, y: 900, spots: 2 },
+      BIN,
       { id: 'ft1', kind: 'forest', x: 260, y: 330, item: 'log', grow: 2.4, max: 4 },
       { id: 'ft2', kind: 'forest', x: 440, y: 290, item: 'log', grow: 2.4, max: 4 },
       { id: 'ft3', kind: 'forest', x: 260, y: 540, item: 'log', grow: 2.4, max: 4, locked: true },

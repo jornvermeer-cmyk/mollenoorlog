@@ -116,6 +116,8 @@ export function mount(root) {
       W.st.push(o); W.by[s.id] = o;
     }
     W.shop = W.st.find((s) => s.kind === 'counter');
+    // coins already paid into an upgrade that was merged into another one come back
+    for (const id in sv.paid || {}) if (!cfg.unlocks.some((u) => u.id === id)) W.coins += sv.paid[id];
     for (const u of cfg.unlocks) {
       let at = u.at;
       if (!at) { const s = cfg.stations.find((q) => q.id === u.opens[0]); at = s.kind === 'machine' ? [s.x, s.y - 26] : s.kind === 'gate' ? [s.x, s.y - 20] : [s.x, s.y - 10]; }
@@ -215,6 +217,7 @@ export function mount(root) {
       case 'counter': return Math.abs(dx) < s.w / 2 + 40 && dy < -40 && dy > -150;
       case 'gate': return Math.hypot(dx, dy + 6) < 46;
       case 'cow': return Math.hypot(dx, dy) < 84;
+      case 'bin': return Math.hypot(dx, dy + 10) < 74;
       case 'bush': return Math.hypot(dx, dy) < 72;
       default: return Math.hypot(dx, dy) < 86;
     }
@@ -231,6 +234,11 @@ export function mount(root) {
   function takeToStack(key, from) {
     const idx = P.stack.length + P.incoming; P.incoming++;
     fly(key, from, () => stackPos(Math.min(idx, P.stack.length)), 0.36, () => { P.incoming--; P.stack.push(key); snd.pick(P.stack.length); dirty = true; }).toPlayer = true;
+  }
+  // something on your stack you can't put anywhere right now: not for sale and no machine has room for it
+  function useless(k) {
+    if (sellKeys().includes(k)) return false;
+    return !W.st.some((s) => s.on && s.kind === 'machine' && s.in[k] && (s.inb[k] || 0) + (s.pin[k] || 0) < IN_CAP);
   }
   function interact() {
     let best = null, bd = 1e9;
@@ -262,6 +270,11 @@ export function mount(root) {
         giveFromStack(i, () => pileTop(shopSlot(k), k, s.stock[k] || 0), () => { s.pst[k]--; s.stock[k] = (s.stock[k] || 0) + 1; }, (st) => addTo(st, s.id, 'stock', k));
         return true;
       }
+      return false;
+    }
+    if (s.kind === 'bin') {
+      const i = topIndex(useless);
+      if (i >= 0) { giveFromStack(i, () => ({ x: s.x, y: s.y - 30 }), () => { s.shake = 0.5; puff(s.x, s.y - 34, '#7cc46a', 3, 'spark'); }, () => {}); return true; }
       return false;
     }
     if (s.kind === 'gate' && s.armed && !travelling) { travel(s.to); return true; }
@@ -416,6 +429,7 @@ export function mount(root) {
       case 'forest': return { c: true, x: s.x, y: s.y - 4, r: 19 };
       case 'bush': return { c: true, x: s.x, y: s.y - 8, r: 24 };
       case 'cow': return { c: true, x: s.x, y: s.y - 12, r: 30 };
+      case 'bin': return { c: true, x: s.x, y: s.y - 8, r: 26 };
       case 'machine': return { x: s.x - 50, y: s.y - 56, w: 100, h: 54 };
       case 'counter': return { x: s.x - s.w / 2, y: s.y - 54, w: s.w, h: 52 };
       default: return null;
@@ -459,6 +473,7 @@ export function mount(root) {
       const m = near(W.st.filter((s) => s.on && s.kind === 'machine' && P.stack.some((k) => s.in[k] && (s.inb[k] || 0) < IN_CAP)));
       if (m) return { x: m.x, y: m.y - 100 };
       if (P.stack.some((k) => sell.includes(k))) return { x: W.shop.x, y: W.shop.y - 150 };
+      const bin = W.by.bin; if (bin && P.stack.some(useless)) return { x: bin.x, y: bin.y - 80 };
     }
     const g = W.st.find((s) => s.on && s.kind === 'gate');
     const s = near(W.st.filter((q) => q.on && (SOURCE[q.kind] || q.kind === 'machine') && q.n > 0));
@@ -616,6 +631,7 @@ export function mount(root) {
           break;
         }
         case 'gate': A.gate(c, s, time); break;
+        case 'bin': A.compost(c, s.x, s.y, s.shake, P.stack.some(useless) && Math.hypot(P.x - s.x, P.y - s.y) < 260, time); break;
         default:
       }
     });
@@ -648,6 +664,7 @@ export function mount(root) {
   let newInfo = null, infoKey = '';
   const listNL = (inp) => Object.keys(inp).map((k) => (inp[k] > 1 ? `${inp[k]} × ${NL[k]}` : NO_ARTICLE.has(k) ? NL[k] : `1 ${NL[k]}`)).join(' en ');
   function describe(u) {
+    if (u.info) { const m = W.by[u.info.recipe]; return { title: u.info.title, text: u.info.text, draw: (c) => A.recipe(c, 0, 0, m.in, m.make) }; }
     const st = (u.opens || []).map((id) => W.cfg.stations.find((q) => q.id === id)).filter(Boolean), s = st[0];
     if (s && s.kind === 'machine') {
       const pr = W.cfg.products[s.make].price, art = NO_ARTICLE.has(s.make) ? '' : 'een ';
@@ -674,7 +691,8 @@ export function mount(root) {
     const c = infoCv.getContext('2d'); c.setTransform(r, 0, 0, r, 0, 0); c.clearRect(0, 0, cw, ch);
     c.translate(cw / 2, ch / 2);
     // the recipe board can be wide: shrink it to fit
-    const sc = d.draw.length && u.opens && W.by[u.opens[0]]?.kind === 'machine' ? Math.min(1, 140 / (Object.keys(W.by[u.opens[0]].in).length * 42 + 76)) : 1;
+    const rm = u.info ? W.by[u.info.recipe] : u.opens && W.by[u.opens[0]];
+    const sc = rm?.kind === 'machine' ? Math.min(1, 140 / (Object.keys(rm.in).length * 42 + 76)) : 1;
     c.scale(sc, sc); d.draw(c);
     info.hidden = false;
   }

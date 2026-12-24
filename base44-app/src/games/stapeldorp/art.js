@@ -46,10 +46,14 @@ export function item(c, key, x, y, s = 1) {
       for (let i = -3; i <= 3; i++) ell(c, i * 2.1, -12, 1.6, 3.2, '#f4c542', i * 0.12);
       box(c, -3.4, -6.5, 6.8, 2.6, 1, '#b5662b');
       break;
-    case 'flour':
-      box(c, -8.5, -13, 17, 13, 5, '#f6f0e4'); rrect(c, -8.5, -13, 17, 13, 5); c.strokeStyle = '#d9ccb3'; c.lineWidth = 1; c.stroke();
-      box(c, -4, -15.5, 8, 4, 1.5, '#f6f0e4'); line(c, -4.5, -13.2, 4.5, -13.2, '#b5662b', 1.6);
-      ell(c, 0, -6.5, 2.2, 3.4, '#f4c542');
+    case 'flour': // a burlap sack of flour, tied at the top, with an ear of wheat printed on it
+      c.fillStyle = '#e8d3a8'; c.beginPath(); c.moveTo(-5, -12); c.quadraticCurveTo(-11, -6, -9.5, -1); c.quadraticCurveTo(0, 1.2, 9.5, -1); c.quadraticCurveTo(11, -6, 5, -12); c.closePath(); c.fill();
+      c.strokeStyle = '#b89a66'; c.lineWidth = 1; c.stroke();
+      c.fillStyle = '#e8d3a8'; c.beginPath(); c.moveTo(-4.5, -12.5); c.lineTo(-6.5, -16.5); c.lineTo(-1.5, -14.5); c.lineTo(0, -17); c.lineTo(1.5, -14.5); c.lineTo(6.5, -16.5); c.lineTo(4.5, -12.5); c.closePath(); c.fill(); c.stroke();
+      line(c, -5, -12.6, 5, -12.6, '#8a5a2b', 1.6);
+      ell(c, 0, -14.6, 4, 1.2, '#ffffff'); // a puff of flour on top
+      line(c, 0, -2.5, 0, -9.5, '#c9a13a', 0.9);
+      for (const k of [0, 1, 2]) { ell(c, -1.4, -4.5 - k * 2, 1, 1.7, '#e0a82e', 0.5); ell(c, 1.4, -4.5 - k * 2, 1, 1.7, '#e0a82e', -0.5); }
       break;
     case 'pie':
       ell(c, 0, -3.5, 11.5, 4.6, '#b9692e'); ell(c, 0, -4.8, 10.4, 3.9, '#f0b35a');
@@ -409,6 +413,20 @@ export function spot(c, s, t, affordable) {
   c.font = '900 17px Nunito, system-ui, sans-serif'; const tw = c.measureText(txt).width;
   const bw = tw + 34; box(c, -bw / 2, 20, bw, 24, 12, affordable ? '#2fb24a' : 'rgba(40,50,80,.75)');
   coin(c, -bw / 2 + 13, 32, 8, 0); c.fillStyle = '#fff'; c.textAlign = 'left'; c.textBaseline = 'middle'; c.fillText(txt, -bw / 2 + 25, 33);
+  c.restore();
+}
+
+// compost heap: a wooden crate with leaves, apple cores and a little shovel; it bounces when there is something for it
+export function compost(c, x, y, shake, call, t) {
+  const b = call ? Math.abs(Math.sin(t * 5)) * 4 : 0, wob = shake ? Math.sin(t * 40) * shake * 3 : 0;
+  c.save(); c.translate(x + wob, y);
+  shadow(c, 0, 2, 34, 9);
+  ell(c, -6, -30 - b, 22, 12, '#5fa83a'); ell(c, 10, -32 - b, 16, 10, '#7cc46a'); ell(c, -14, -34 - b, 9, 6, '#a3d977');
+  circ(c, 6, -40 - b, 3.2, '#f6e7b4'); circ(c, 6, -44 - b, 1.6, '#e63946'); circ(c, -10, -38 - b, 2.6, '#ffca3a');
+  box(c, -30, -30, 60, 30, 4, '#a8743f');
+  for (const yy of [-20, -10]) line(c, -29, yy, 29, yy, '#7a4f2a', 1.6);
+  for (const xx of [-28, 28]) line(c, xx, -30, xx, 0, '#7a4f2a', 3);
+  line(c, 24, -24, 34, -54, '#7a4f2a', 2.5); box(c, 30, -62, 9, 11, 3, '#9aa3b2');
   c.restore();
 }
 
