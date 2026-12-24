@@ -4,7 +4,7 @@
 // A game has 3 lives: when they are gone it is game over and you start again at level 1 with an empty piggy bank
 // and shop. The highscore is the furthest level you finished in one game (same score as before, so old records count).
 // Lives are stored under gh-lives, so closing the app halfway does not give you new lives.
-// Between levels there is a shop: the Megaknaller (dynamite sticks dressed up as heavy fireworks), a faster winch,
+// Between levels there is a shop: the BigBoom (a parody of a heavy firework: a fat black tube with a green fuse), a faster winch,
 // strength potions (30 s super strong whenever you like) and extra time.
 import { clamp, dialog, fitCanvas, injectCss, sfx, store, tone, wakeAudio, reportScore } from './common.js';
 
@@ -24,17 +24,20 @@ const KINDS = {
   bug: { r: 2.2, v: 120, w: 0.3 }, // a golden beetle that crawls through the tunnels
 };
 const TOP = 20, ORX = 50, ORY = 15, TAU = Math.PI * 2;
-// the Megaknaller: a joke on heavy fireworks, but really just a bundle of dynamite sticks. Its colours, in one place:
-const KNAL = { stick: '#d62828', band: '#ffd23f', cap: '#1b1b1b', fuse: '#5a3a10' };
-const knalSvg = (s) => `<svg viewBox="0 0 40 40" width="${s}" height="${s}" aria-hidden="true">
-  <path d="M22 9 Q27 2 33 5" stroke="${KNAL.fuse}" stroke-width="2.2" fill="none" stroke-linecap="round"/><circle cx="33" cy="5" r="3" fill="#ffd23f"/><circle cx="33" cy="5" r="1.5" fill="#fff"/>
-  ${[9, 17, 25].map((x) => `<rect x="${x}" y="10" width="8" height="26" rx="3" fill="${KNAL.stick}" stroke="${KNAL.cap}" stroke-width="1.6"/><rect x="${x}" y="10" width="8" height="4" rx="2" fill="${KNAL.cap}"/>`).join('')}
-  <rect x="7" y="19" width="28" height="7" rx="1.5" fill="${KNAL.band}" stroke="${KNAL.cap}" stroke-width="1.6"/>
-  <path d="M10 22.5 h22" stroke="${KNAL.cap}" stroke-width="1.4" stroke-dasharray="3 2.5"/></svg>`;
+// the BigBoom: a parody of a heavy firework: a fat black cardboard tube with red plastic caps, a red and yellow
+// label with a little snake on it, and a green fuse sticking out of the side. Its colours, in one place:
+const KNAL = { tube: '#1b1b1b', cap: '#d62828', label: '#ffd23f', text: '#d62828', snake: '#2f9e44', fuse: '#3cc24a' };
+const knalSvg = (s) => `<svg viewBox="0 0 40 40" width="${s}" height="${s}" aria-hidden="true"><g transform="translate(20 22) scale(.86) rotate(-28) translate(-20 -20)">
+  <path d="M20 13 Q23 4 31 4" stroke="${KNAL.fuse}" stroke-width="2.4" fill="none" stroke-linecap="round"/><circle cx="31" cy="4" r="2.6" fill="#ffd23f"/><circle cx="31" cy="4" r="1.2" fill="#fff"/>
+  <rect x="3" y="13" width="34" height="14" rx="2" fill="${KNAL.tube}"/>
+  <rect x="1.5" y="12" width="5" height="16" rx="1.6" fill="${KNAL.cap}" stroke="#7a0f0f" stroke-width=".8"/><rect x="33.5" y="12" width="5" height="16" rx="1.6" fill="${KNAL.cap}" stroke="#7a0f0f" stroke-width=".8"/>
+  <rect x="10" y="14.5" width="20" height="11" rx="1" fill="${KNAL.label}"/>
+  <path d="M12.5 23.6 q2.4-3.4 4.8 0 t4.8 0 t3.6-.6" stroke="${KNAL.snake}" stroke-width="1.6" fill="none" stroke-linecap="round"/><circle cx="26.2" cy="22.7" r="1.3" fill="${KNAL.snake}"/>
+  <text x="20" y="19.4" text-anchor="middle" font-family="Bungee,Impact,sans-serif" font-size="4" fill="${KNAL.text}">BIGBOOM</text></g></svg>`;
 const POTION_S = 30, POTION_MAX = 3, KNAL_MAX = 5;
-// shop: winch levels cost more each time; Megaknallers and potions are used up when you use them in the game
+// shop: winch levels cost more each time; BigBooms and potions are used up when you use them in the game
 const SHOP = [
-  { k: 'dyn', icon: knalSvg(44), name: 'Megaknaller', text: 'Lijkt zwaar vuurwerk, maar het is gewoon dynamiet! Blaas op wat aan je haak hangt.', price: () => 250 },
+  { k: 'dyn', icon: knalSvg(64), name: 'BigBoom', text: 'Blaas zware stenen op en bespaar tijd! Tik op de BigBoom als er iets zwaars aan je haak hangt.', price: () => 250 },
   { k: 'reel', icon: '⚡', name: 'Snelle lier', text: 'Haal alles sneller binnen. Blijft voor altijd.', price: (u) => [700, 1400, 2400][u.reel] },
   { k: 'potion', icon: '🧪', name: 'Krachtdrankje', text: `${POTION_S} seconden supersterk. Drink het wanneer jij wilt: tik op 🧪.`, price: () => 300 },
   { k: 'time', icon: '⏱️', name: 'Extra tijd', text: '15 seconden extra in het volgende niveau.', price: () => 300 },
@@ -77,6 +80,10 @@ const CSS = `
 
 .gh-pop{position:absolute;pointer-events:none;font:22px Bungee,system-ui,sans-serif;color:#ffd23f;text-shadow:0 2px 0 #5a3a10;transform:translate(-50%,-50%);animation:ghup 1s ease-out forwards}
 @keyframes ghup{to{transform:translate(-50%,-160%);opacity:0}}
+.gh-boom{position:absolute;z-index:5;width:220px;height:160px;pointer-events:none;transform:translate(-50%,-50%) rotate(-8deg);animation:ghboom 1.1s cubic-bezier(.2,1.6,.4,1) forwards}
+.gh-boom svg{position:absolute;inset:0;width:100%;height:100%}
+.gh-boom b{position:absolute;inset:0;display:grid;place-items:center;font:46px Bungee,Impact,system-ui,sans-serif;color:#fff;-webkit-text-stroke:3px #d62828;text-shadow:4px 4px 0 #1b1b1b;letter-spacing:1px}
+@keyframes ghboom{0%{transform:translate(-50%,-50%) rotate(-8deg) scale(.2)}25%{transform:translate(-50%,-50%) rotate(-8deg) scale(1.1)}80%{opacity:1}100%{transform:translate(-50%,-50%) rotate(-4deg) scale(1);opacity:0}}
 `;
 
 // No difficulty to pick (any more): it starts like the old Makkelijk and every level gets a little harder
@@ -90,7 +97,7 @@ export function mount(root) {
   injectCss(el, CSS);
   el.insertAdjacentHTML('beforeend', `<canvas></canvas>
     <div class="gh-hud"><div>Geld: <b class="money">0</b><br><span class="goal">🎯 Doel: <b class="gl"></b></span><br>🐷 Spaarpot: <span class="bank"></span></div><div class="r">Tijd: <b class="time"></b><br>Niveau <span class="lv"></span> <span class="pw"></span><br><span class="lives"></span></div></div>
-    <button class="gh-dyn" aria-label="Megaknaller" hidden><span>${knalSvg(38)}</span><i class="n"></i></button>
+    <button class="gh-dyn" aria-label="BigBoom" hidden><span>${knalSvg(48)}</span><i class="n"></i></button>
     <button class="gh-dyn pot" aria-label="Krachtdrankje drinken" hidden><span>🧪</span><i class="n"></i><b class="bar"></b></button>`);
   const cv = el.querySelector('canvas'), ctx = cv.getContext('2d');
   const $ = (s) => el.querySelector(s);
@@ -179,6 +186,15 @@ export function mount(root) {
     dynBtn.disabled = !(playing && hook && hook.state === 'back' && hook.item);
   }
 
+  // a comic-book burst with BOOMM! on it, where the bang was
+  function boomText(wx, wy) {
+    const d = document.createElement('div');
+    d.className = 'gh-boom';
+    const pts = Array.from({ length: 24 }, (_, k) => { const a = (k / 24) * TAU, r = k % 2 ? 30 : 50; return `${50 + Math.cos(a) * r * 1.3},${50 + Math.sin(a) * r}`; }).join(' ');
+    d.innerHTML = `<svg viewBox="-20 0 140 100"><polygon points="${pts}" fill="#ffd23f" stroke="#d62828" stroke-width="4" stroke-linejoin="round"/></svg><b>BOOMM!</b>`;
+    d.style.left = clamp(ox + wx * sc, 110, W - 110) + 'px'; d.style.top = clamp(oy + wy * sc, 90, H - 90) + 'px';
+    el.appendChild(d); setTimeout(() => d.remove(), 1100);
+  }
   function popText(text, wx, wy) {
     const d = document.createElement('div');
     d.className = 'gh-pop'; d.textContent = text;
@@ -192,12 +208,12 @@ export function mount(root) {
     if (!playing || hook.state !== 'back' || !hook.item || up.dyn <= 0) return;
     up.dyn--; saveShop();
     const it = hook.item; hook.item = null;
-    // a big bang in the Megaknaller's colours, with a flash and a shaking screen
-    const cols = [KNAL.stick, KNAL.band, '#ffffff', '#ff8c1a', '#5a5a5a'];
+    // a big bang in the BigBoom's colours, with a flash, a shaking screen and a cartoon BOOMM!
+    const cols = [KNAL.cap, KNAL.label, KNAL.fuse, '#ffffff', '#ff8c1a', '#5a5a5a'];
     for (let k = 0; k < 40; k++) { const a = Math.random() * TAU, v = 10 + Math.random() * 34; booms.push({ x: it.x, y: it.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 0.5 + Math.random() * 0.6, c: cols[k % cols.length] }); }
     flash = 1; el.classList.remove('gh-shake'); void el.offsetWidth; el.classList.add('gh-shake');
     tone(55, 0.5, 'sawtooth', 0.25, -30); tone(140, 0.25, 'square', 0.12, -120); setTimeout(() => tone(90, 0.3, 'sawtooth', 0.12, -40), 90);
-    popText('KNAL!', it.x, it.y); hud();
+    boomText(it.x, it.y); hud();
   });
   let flash = 0;
   // strength potion: drink it whenever you like, it works for 30 seconds
@@ -261,8 +277,14 @@ export function mount(root) {
       if (hook.L <= 6) {
         hook.L = 6;
         if (hook.item) {
-          const v = hook.item.v;
-          money += v; popText('+' + v, ORX, ORY - 2);
+          let v = hook.item.v;
+          if (hook.item.k === 'bag') { // a lucky bag: sometimes a BigBoom or a strength potion instead of gold
+            const r = Math.random();
+            if (r < 0.3 && up.dyn < KNAL_MAX) { v = 0; up.dyn++; saveShop(); popText('+1 BigBoom!', ORX, ORY + 4); }
+            else if (r < 0.42 && up.potion < POTION_MAX) { v = 0; up.potion++; saveShop(); popText('+1 Krachtdrankje!', ORX, ORY + 4); }
+          }
+          if (v) popText('+' + v, ORX, ORY - 2);
+          money += v;
           if (hook.item.k === 'bug') popText('Gouden kever!', ORX, ORY + 6);
           if (v >= 60) sfx.win(); else if (hook.item.k.startsWith('stone')) sfx.tap(); else sfx.good();
           if (money >= goal && money - v < goal) { popText('Doel gehaald!', ORX, ORY + 14); sfx.win(); }
