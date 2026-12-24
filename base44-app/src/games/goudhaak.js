@@ -278,7 +278,7 @@ export function mount(root) {
         hook.L = 6;
         if (hook.item) {
           let v = hook.item.v;
-          if (hook.item.k === 'bag') { // a lucky bag: sometimes a BigBoom or a strength potion instead of gold
+          if (hook.item.k === 'bag') { // a lucky bag: sometimes (30% / 12%) a BigBoom or a strength potion instead of gold
             const r = Math.random();
             if (r < 0.3 && up.dyn < KNAL_MAX) { v = 0; up.dyn++; saveShop(); popText('+1 BigBoom!', ORX, ORY + 4); }
             else if (r < 0.42 && up.potion < POTION_MAX) { v = 0; up.potion++; saveShop(); popText('+1 Krachtdrankje!', ORX, ORY + 4); }
