@@ -145,9 +145,9 @@ export function simulate(level, opts = {}) {
   function value(a) {
     const h = firstHit(items, a); if (!h) return -1;
     const it = h.it, sOut = h.s / outSpeed(reel);
-    let w = it.w, back = 0, tt = 0, Ls = h.s; // reel time, roughly (the jerky pull averages out)
-    const strain = clamp((w - 2.5) / 4.5, 0, 1);
-    back = h.s / ((75 * (1 + reel * 0.3) / (1 + w * 0.9)) * (1 - strain * 0.55 + strain * 0.9 * 0.637)); void tt; void Ls;
+    // reel time, roughly (the jerky pull averages out: |sin| is 0.637 on average)
+    const w = it.w, strain = clamp((w - 2.5) / 4.5, 0, 1);
+    const back = h.s / ((75 * (1 + reel * 0.3) / (1 + w * 0.9)) * (1 - strain * 0.55 + strain * 0.9 * 0.637));
     let v = it.v;
     if (it.k.startsWith('stone')) {
       const rest = items.filter((o) => o !== it);
@@ -158,7 +158,6 @@ export function simulate(level, opts = {}) {
   function choose() {
     let best = null;
     for (const it of items) {
-      if (it.k.startsWith('stone') && items.length > 1 && false) continue;
       const c = Math.atan2(it.x - ORX, it.y - ORY), dist = Math.hypot(it.x - ORX, it.y - ORY), da = Math.atan(it.r * 0.6 / dist);
       for (const aa of [c, c - da, c + da]) {
         if (Math.abs(aa) > SWING_MAX - 0.01) continue;
