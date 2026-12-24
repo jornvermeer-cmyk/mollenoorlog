@@ -2,6 +2,7 @@
 // losing: colouring pages (tap a part to fill it), a xylophone with a song to play along with,
 // counting (how many do you see?) and a maze (drag the ball with a finger to the little house at the exit).
 import { clamp, injectCss, sfx, store, tone, wakeAudio } from './common.js';
+import { EXTRA, THEMES, OLD_THEMES } from './kleurplaten.js';
 
 const TAU = Math.PI * 2;
 const CSS = `
@@ -19,6 +20,10 @@ const CSS = `
 .sh-big{position:absolute;left:50%;top:45%;width:170px;height:170px;margin:-85px 0 0 -85px;border-radius:50%;display:grid;place-items:center;font:900 120px Nunito,sans-serif;color:#fff;pointer-events:none;z-index:9}
 .sh-big.y{background:#2fb24a}.sh-big.n{background:#e63946}
 /* colouring */
+.sh-tabs{position:absolute;left:0;right:0;top:0;display:flex;gap:8px;padding:10px 14px;overflow-x:auto;-webkit-overflow-scrolling:touch}
+.sh-tabs button{flex:none;border:0;border-radius:999px;padding:10px 16px;background:#fff;color:#333;font:900 16px Nunito,system-ui,sans-serif;box-shadow:0 4px 0 rgba(0,0,0,.12);cursor:pointer;min-height:44px}
+.sh-tabs button.on{background:#ff5f86;color:#fff}
+.sh-pics.tabbed{top:64px}
 .sh-pics{position:absolute;inset:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:14px;padding:14px;overflow:auto;align-content:start}
 .sh-pics button{border:0;border-radius:22px;background:#fff;padding:8px;box-shadow:0 5px 0 rgba(0,0,0,.12);cursor:pointer;aspect-ratio:1}
 .sh-pics svg{width:100%;height:100%}
@@ -181,6 +186,9 @@ const PAGES = [
    <path d="M275 310 a30 30 0 0 1 40 -35 a35 35 0 0 1 60 10 a25 25 0 0 1 10 45 h-100 a20 20 0 0 1 -10 -20z"/>
    <circle cx="330" cy="60" r="32"/><path d="M60 50 l5 11 12 1 -9 8 3 12 -11 -7 -11 7 3 -12 -9 -8 12 -1z"/>`,
 ];
+// all pages: the first 18 above, then the extra ones (kleurplaten.js). Saved colours are stored by number.
+const ALL = PAGES.concat(EXTRA.map((e) => e[1]));
+const THEME_OF = OLD_THEMES.concat(EXTRA.map((e) => e[0]));
 const PALETTE = ['#e63946', '#ff8c1a', '#ffd400', '#7bd23f', '#2a9d4b', '#4cc9f0', '#3a86ff', '#7b2cbf', '#ff8fd0', '#8a5a2b', '#1b1b1b', '#ffffff'];
 
 // ---------- music: a xylophone ----------
@@ -264,17 +272,23 @@ export function mount(root) {
   const saved = (i) => store.get('sh-kleur-' + i, []);
   function pageSvg(i, fills) {
     let k = 0;
-    const body = PAGES[i].replace(/<(rect|circle|ellipse|path)([^>]*?)\/>/g, (m, tag, attrs) => {
+    const body = ALL[i].replace(/<(rect|circle|ellipse|path)([^>]*?)\/>/g, (m, tag, attrs) => {
       if (attrs.includes('fill="none"')) return `<${tag}${attrs} ${S}/>`;
       const idx = k++;
       return `<${tag}${attrs} data-i="${idx}" fill="${fills[idx] || '#ffffff'}" ${S}/>`;
     });
     return `<svg viewBox="-6 -6 412 412" xmlns="http://www.w3.org/2000/svg">${body}</svg>`;
   }
+  let theme = 'alles';
   function colorMenu() {
     const a = screen('Kleurplaten'), body = a.querySelector('.sh-body');
-    body.innerHTML = `<div class="sh-pics">${PAGES.map((_, i) => `<button data-i="${i}" aria-label="Kleurplaat ${i + 1}">${pageSvg(i, saved(i))}</button>`).join('')}</div>`;
+    // theme buttons on top, the pages of that theme below
+    const list = ALL.map((_, i) => i).filter((i) => theme === 'alles' || THEME_OF[i] === theme);
+    body.innerHTML = `<div class="sh-tabs">${THEMES.map(([id, n]) => `<button data-t="${id}" class="${id === theme ? 'on' : ''}">${n}</button>`).join('')}</div>
+      <div class="sh-pics tabbed">${list.map((i) => `<button data-i="${i}" aria-label="Kleurplaat ${i + 1}">${pageSvg(i, saved(i))}</button>`).join('')}</div>`;
     body.querySelectorAll('.sh-pics button').forEach((b) => b.addEventListener('click', () => { sfx.tap(); paint(+b.dataset.i); }));
+    body.querySelectorAll('.sh-tabs button').forEach((b) => b.addEventListener('click', () => { sfx.tap(); theme = b.dataset.t; colorMenu(); }));
+    const on = body.querySelector('.sh-tabs .on'); on && on.scrollIntoView({ inline: 'center', block: 'nearest' });
   }
   function paint(i) {
     const a = screen('Kleuren maar!', '<button class="sh-btn new">🗑️ Leeg</button><button class="sh-btn back">Andere plaat</button>');
