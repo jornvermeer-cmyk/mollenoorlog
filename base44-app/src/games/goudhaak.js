@@ -1,6 +1,7 @@
 // Goudgraai: a gold prospector with a cowboy hat cranks a winch over a mine shaft; the grabber swings below it. Tap to shoot it down, haul up gold and diamonds before time runs out.
 // Every level has a goal: only the gold caught in that level counts, so buying things never makes a level harder.
-// Goal reached early? Tap Klaar! and every second left gives bonus gold.
+// Empty the whole mine (all gold, diamonds, bags and the beetle) before time runs out and every second left
+// gives 100 bonus gold.
 // Miss the goal and you lose a life and try the same level again (what you caught still goes into the piggy bank).
 // A game has 3 lives: when they are gone it is game over and you start again at level 1 with an empty piggy bank
 // and shop. The highscore is the furthest level you finished in one game (same score as before, so old records count).
@@ -58,9 +59,6 @@ const CSS = `
 .gh-dyn[hidden]{display:none}
 .gh-dyn:not(.pot){background:#2b2b2b;box-shadow:0 6px 0 #000}
 .gh-dyn.pot.on:disabled{opacity:1}
-.gh-done{position:absolute;left:50%;bottom:calc(18px + env(safe-area-inset-bottom));transform:translateX(-50%);border:0;border-radius:20px;min-height:60px;padding:0 24px;background:#2fb24a;color:#fff;font:900 22px Nunito,sans-serif;box-shadow:0 6px 0 #1d7a30;cursor:pointer;animation:ghpulse 1.2s ease-in-out infinite}
-.gh-done small{display:block;font-size:14px;opacity:.95;margin-top:-2px}
-@keyframes ghpulse{50%{transform:translateX(-50%) scale(1.06)}}
 .gh-dyn.pot{left:auto;right:12px;background:#2fb24a;box-shadow:0 6px 0 #1d7a30;overflow:hidden}
 .gh-dyn.pot .bar{position:absolute;left:0;bottom:0;height:7px;background:#b8ff9e;width:0}
 .gh-dyn.pot.on{box-shadow:0 0 0 4px #b8ff9e,0 6px 0 #1d7a30}
@@ -102,7 +100,7 @@ export function mount(root) {
   };
   // the goal: a share of the gold and diamonds in the mine, from 45% in level 1 up to 75% from level 13 on
   const goalPart = (lv) => Math.min(0.75, 0.45 + 0.025 * (lv - 1));
-  const BONUS = 5; // gold per second left when you finish early (tap Klaar! once the goal is reached)
+  const BONUS = 100; // gold per second left when you empty the whole mine before the time is up
   const el = document.createElement('div');
   el.className = 'gh';
   root.appendChild(el);
@@ -110,7 +108,6 @@ export function mount(root) {
   el.insertAdjacentHTML('beforeend', `<canvas></canvas>
     <div class="gh-hud"><div>Geld: <b class="money">0</b><br><span class="goal">🎯 Doel: <b class="gl"></b></span><br>🐷 Spaarpot: <span class="bank"></span></div><div class="r">Tijd: <b class="time"></b><br>Niveau <span class="lv"></span> <span class="pw"></span><br><span class="lives"></span></div></div>
     <button class="gh-dyn" aria-label="BigBoom" hidden><span>${knalSvg(48)}</span><i class="n"></i></button>
-    <button class="gh-done" hidden>Klaar! <small></small></button>
     <button class="gh-dyn pot" aria-label="Krachtdrankje drinken" hidden><span>🧪</span><i class="n"></i><b class="bar"></b></button>`);
   const cv = el.querySelector('canvas'), ctx = cv.getContext('2d');
   const $ = (s) => el.querySelector(s);
@@ -191,7 +188,6 @@ export function mount(root) {
     $('.lives').textContent = '❤️'.repeat(lives) + '🤍'.repeat(MAX_LIVES - lives);
 
     $('.gl').textContent = goal; $('.goal').classList.toggle('ok', money >= goal);
-    doneBtn.hidden = !(playing && money >= goal && timeLeft >= 1); doneBtn.querySelector('small').textContent = `+${Math.floor(timeLeft) * BONUS} goud voor je tijd`;
     $('.pw').textContent = (power ? '🧪' : '') + '💪'.repeat(up.reel); // potion active, then one muscle per strong-arms level
     dynBtn.hidden = !up.dyn; dynBtn.querySelector('.n').textContent = '×' + up.dyn;
     potBtn.hidden = !up.potion && !power; potBtn.classList.toggle('on', power);
@@ -231,9 +227,6 @@ export function mount(root) {
   });
   let flash = 0;
   // strength potion: drink it whenever you like, it works for 30 seconds
-  // goal reached: stop now and get bonus gold for the time that is left
-  const doneBtn = $('.gh-done');
-  doneBtn.addEventListener('pointerdown', (e) => { e.stopPropagation(); wakeAudio(); if (playing && money >= goal) { sfx.tap(); endLevel(); } });
   potBtn.addEventListener('pointerdown', (e) => {
     e.stopPropagation(); wakeAudio();
     if (!playing || power || up.potion <= 0) return;
@@ -325,8 +318,9 @@ export function mount(root) {
     if (!playing) return;
     playing = false;
     power = false; powerT = 0;
-    // time left when you finish early (goal reached): bonus gold, which does not count towards the goal
-    const bonus = money >= goal ? Math.floor(timeLeft) * BONUS : 0;
+    // the whole mine emptied with time to spare: bonus gold for every second left (it does not count towards the goal)
+    const cleared = !items.some((o) => !o.k.startsWith('stone'));
+    const bonus = cleared && money >= goal ? Math.floor(timeLeft) * BONUS : 0;
     bank += money + bonus; saveShop();
     const part = total ? money / total : 0;
     if (money >= goal) {
@@ -334,7 +328,7 @@ export function mount(root) {
       if (level - 1 > best) { best = level - 1; store.set('gh-best', best); }
       reportScore('goudhaak', level - 1, { unit: 'niveaus' });
       hud();
-      closeDlg = dialog(el, { title: part >= 0.95 ? 'Alles binnen!' : 'Doel gehaald!', text: `Je hebt ${money} goud gevonden (doel: ${goal}).${bonus ? ` Tijdbonus: ${Math.floor(timeLeft)} seconden over = +${bonus} goud!` : ''} In je spaarpot zit nu ${bank}.`, stars: part >= 0.8 ? 3 : part >= 0.5 ? 2 : 1, color: '#c98a00', buttons: [{ label: 'Naar de winkel', onClick: shop }, { label: 'Volgend niveau', alt: true, onClick: buildLevel }] });
+      closeDlg = dialog(el, { title: part >= 0.95 ? 'Alles binnen!' : 'Doel gehaald!', text: `Je hebt ${money} goud gevonden (doel: ${goal}).${bonus ? ` Mijn helemaal leeg! Tijdbonus: ${Math.floor(timeLeft)} seconden over × ${BONUS} = +${bonus} goud!` : ` Tip: maak de mijn helemaal leeg, dan krijg je ${BONUS} goud voor elke seconde die over is!`} In je spaarpot zit nu ${bank}.`, stars: part >= 0.8 ? 3 : part >= 0.5 ? 2 : 1, color: '#c98a00', buttons: [{ label: 'Naar de winkel', onClick: shop }, { label: 'Volgend niveau', alt: true, onClick: buildLevel }] });
     } else if (lives > 1) {
       lives--; store.set('gh-lives', lives); sfx.lose();
       hud();
