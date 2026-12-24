@@ -1,6 +1,8 @@
 // Goudgraai: a gold prospector with a cowboy hat cranks a winch over a mine shaft; the grabber swings below it. Tap to shoot it down, haul up gold and diamonds before time runs out.
 // Every level has a goal: only the gold caught in that level counts, so buying things never makes a level harder.
-// Miss the goal and you try the same level again (what you caught still goes into the piggy bank).
+// Miss the goal and you lose a life and try the same level again (what you caught still goes into the piggy bank).
+// A game has 3 lives: when they are gone it is game over and you start again at level 1 with an empty piggy bank
+// and shop. The highscore is the furthest level you finished in one game (same score as before, so old records count).
 // Between levels there is a shop: the Megaknaller (dynamite sticks dressed up as heavy fireworks), a faster winch,
 // strength potions (30 s super strong whenever you like) and extra time.
 import { clamp, dialog, fitCanvas, injectCss, sfx, store, tone, wakeAudio, reportScore } from './common.js';
@@ -44,6 +46,7 @@ const CSS = `
 .gh-hud b{font:24px Bungee,system-ui,sans-serif}
 .gh-hud .r{text-align:right}
 .gh-hud .pw{font-size:20px}
+.gh-hud .lives{font-size:20px;letter-spacing:1px}
 .gh-dyn{position:absolute;left:12px;bottom:calc(14px + env(safe-area-inset-bottom));width:74px;height:74px;border:0;border-radius:22px;background:#e63946;color:#fff;font:900 14px Nunito,sans-serif;box-shadow:0 6px 0 #9b1c27;display:flex;flex-direction:column;align-items:center;justify-content:center;cursor:pointer}
 .gh-dyn span{font-size:30px;line-height:1}
 .gh-dyn:disabled{opacity:.35;box-shadow:none}
@@ -85,7 +88,7 @@ export function mount(root) {
   root.appendChild(el);
   injectCss(el, CSS);
   el.insertAdjacentHTML('beforeend', `<canvas></canvas>
-    <div class="gh-hud"><div>Geld: <b class="money">0</b><br><span class="goal">🎯 Doel: <b class="gl"></b></span><br>🐷 Spaarpot: <span class="bank"></span></div><div class="r">Tijd: <b class="time"></b><br>Niveau <span class="lv"></span> <span class="pw"></span></div></div>
+    <div class="gh-hud"><div>Geld: <b class="money">0</b><br><span class="goal">🎯 Doel: <b class="gl"></b></span><br>🐷 Spaarpot: <span class="bank"></span></div><div class="r">Tijd: <b class="time"></b><br>Niveau <span class="lv"></span> <span class="pw"></span><br><span class="lives"></span></div></div>
     <button class="gh-dyn" aria-label="Megaknaller" hidden><span>${knalSvg(38)}</span><i class="n"></i></button>
     <button class="gh-dyn pot" aria-label="Krachtdrankje drinken" hidden><span>🧪</span><i class="n"></i><b class="bar"></b></button>`);
   const cv = el.querySelector('canvas'), ctx = cv.getContext('2d');
@@ -118,6 +121,9 @@ export function mount(root) {
   let bank = store.get(bankKey, 0), up = { reel: 0, dyn: 0, potion: 0, time: 0, ...store.get(upKey, {}) }, power = false, powerT = 0, booms = [];
   const saveShop = () => { store.set(bankKey, bank); store.set(upKey, up); };
   const dynBtn = $('.gh-dyn:not(.pot)'), potBtn = $('.gh-dyn.pot');
+  const MAX_LIVES = 3;
+  let best = Math.max(store.get('gh-best', 0), store.get('hs:goudhaak:', 0) || 0, store.get(lvKey, 1) - 1);
+  let lives = clamp(store.get('gh-lives', MAX_LIVES), 1, MAX_LIVES);
   let grunt = 0, level = store.get(lvKey, 1), goal = 0, money, total = 0, timeLeft, items, hook, t = 0, raf = 0, last = 0, playing = false, closeDlg = null;
 
   function lump(r, n = 9) { return Array.from({ length: n }, () => r * (0.8 + Math.random() * 0.3)); }
@@ -160,6 +166,7 @@ export function mount(root) {
     $('.bank').textContent = bank;
     $('.time').textContent = Math.ceil(timeLeft);
     $('.lv').textContent = level;
+    $('.lives').textContent = '❤️'.repeat(lives) + '🤍'.repeat(MAX_LIVES - lives);
 
     $('.gl').textContent = goal; $('.goal').classList.toggle('ok', money >= goal);
     $('.pw').textContent = (power ? '💪' : '') + '⚡'.repeat(up.reel);
@@ -281,13 +288,23 @@ export function mount(root) {
     const part = total ? money / total : 0;
     if (money >= goal) {
       level++; store.set(lvKey, level); sfx.win();
+      if (level - 1 > best) { best = level - 1; store.set('gh-best', best); }
       reportScore('goudhaak', level - 1, { unit: 'niveaus' });
       hud();
       closeDlg = dialog(el, { title: part >= 0.95 ? 'Alles binnen!' : 'Doel gehaald!', text: `Je hebt ${money} goud gevonden (doel: ${goal}). In je spaarpot zit nu ${bank}.`, stars: part >= 0.8 ? 3 : part >= 0.5 ? 2 : 1, color: '#c98a00', buttons: [{ label: 'Naar de winkel', onClick: shop }, { label: 'Volgend niveau', alt: true, onClick: buildLevel }] });
-    } else {
-      sfx.lose();
+    } else if (lives > 1) {
+      lives--; store.set('gh-lives', lives); sfx.lose();
       hud();
-      closeDlg = dialog(el, { title: 'Net niet!', text: `Je had ${money} goud, het doel was ${goal}. Je goud gaat wel in je spaarpot (${bank}). Probeer niveau ${level} nog eens!`, color: '#c98a00', buttons: [{ label: 'Naar de winkel', onClick: shop }, { label: 'Opnieuw', alt: true, onClick: buildLevel }] });
+      closeDlg = dialog(el, { title: 'Net niet!', text: `Je had ${money} goud, het doel was ${goal}. Je verliest een leven: je hebt er nog ${lives} ${'❤️'.repeat(lives)}. Je goud gaat wel in je spaarpot (${bank}). Probeer niveau ${level} nog eens!`, color: '#c98a00', buttons: [{ label: 'Naar de winkel', onClick: shop }, { label: 'Opnieuw', alt: true, onClick: buildLevel }] });
+    } else {
+      // game over: everything back to the start
+      const reached = level - 1, isBest = reached > best;
+      if (isBest) { best = reached; store.set('gh-best', best); }
+      sfx.lose();
+      level = 1; bank = 0; up = { reel: 0, dyn: 0, potion: 0, time: 0 }; lives = MAX_LIVES;
+      store.set(lvKey, level); store.set('gh-lives', lives); saveShop();
+      hud();
+      closeDlg = dialog(el, { title: 'Game over!', text: `Je levens zijn op. Je hebt ${reached} ${reached === 1 ? 'niveau' : 'niveaus'} gehaald${isBest && reached ? ', dat is je nieuwe record!' : `. Je record is ${best}.`} Je begint weer bij niveau 1 met een lege spaarpot.`, color: '#c98a00', buttons: [{ label: 'Opnieuw beginnen', onClick: buildLevel }] });
     }
   }
 
@@ -495,7 +512,7 @@ export function mount(root) {
     draw();
   }
 
-  el._dbg = () => ({ up, bank, hook, power, powerT, items, goal, money, level, endNow() { timeLeft = 0.01; } }); // for tests
+  el._dbg = () => ({ up, bank, hook, power, powerT, items, goal, money, level, lives, best, endNow() { timeLeft = 0.01; } }); // for tests
   buildLevel();
   raf = requestAnimationFrame(frame);
   return { destroy() { cancelAnimationFrame(raf); stopFit(); closeDlg && closeDlg(); el.remove(); } };
