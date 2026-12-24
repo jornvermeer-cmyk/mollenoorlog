@@ -1,4 +1,4 @@
-// Stapeldorp worlds. Every world uses the same engine; a world is only this data.
+// Stapeldorp (Boer zoekt Taart) worlds. Every world uses the same engine; a world is only this data.
 //
 // stations:
 //   counter  { x, y, spots }                        the shop; customers wait south of it
