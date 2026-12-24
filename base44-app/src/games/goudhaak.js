@@ -33,10 +33,10 @@ const megaSvg = (s) => `<svg viewBox="0 0 40 40" width="${s}" height="${s}" aria
 const POTION_S = 30, POTION_MAX = 1, KNAL_MAX = 5, MEGA_MAX = 3, MEGA_R = 14; // MEGA_R: how far the BigBoom reaches
 // shop: winch levels cost more each time; SmallBooms, BigBooms and the potion are used up when you use them
 const SHOP = [
-  { k: 'dyn', icon: knalSvg(64), name: 'SmallBoom', text: 'Blaas zware stenen op en bespaar tijd! Tik op de SmallBoom als er iets zwaars aan je haak hangt.', price: () => 250 },
-  { k: 'mega', icon: megaSvg(64), name: 'BigBoom', text: 'Blaast ook alles eromheen op, goud ook! De rode gloed laat zien hoe ver. Handig bij een muur van stenen voor een diamant.', price: () => 600 },
-  { k: 'reel', icon: '💪', name: 'Sterke armen', text: 'Je goudzoeker wordt sterker en haalt alles sneller binnen. Blijft voor altijd.', price: (u) => [700, 1400, 2400][u.reel] },
-  { k: 'potion', icon: '🧪', name: 'Krachtdrankje', text: `${POTION_S} seconden supersterk. Drink het wanneer jij wilt: tik op 🧪.`, price: () => 300 },
+  { k: 'dyn', icon: knalSvg(44), name: 'SmallBoom', text: 'Blaas op wat aan je haak hangt: scheelt tijd bij zware stenen.', price: () => 250 },
+  { k: 'mega', icon: megaSvg(44), name: 'BigBoom', text: 'Blaast ook alles in de rode gloed op, goud ook! Handig bij een muur van stenen.', price: () => 600 },
+  { k: 'reel', icon: '💪', name: 'Sterke armen', text: 'Haal alles sneller binnen. Blijft voor altijd.', price: (u) => [700, 1400, 2400][u.reel] },
+  { k: 'potion', icon: '🧪', name: 'Krachtdrankje', text: `${POTION_S} seconden supersterk, wanneer jij wilt.`, price: () => 300 },
   { k: 'time', icon: '⏱️', name: 'Extra tijd', text: '15 seconden extra in het volgende niveau.', price: () => 300 },
 ];
 
@@ -62,18 +62,18 @@ const CSS = `
 .gh-hud .goal.ok{background:#2fb24a;color:#fff}
 .gh-shake{animation:ghshake .45s linear}
 @keyframes ghshake{0%,100%{transform:none}20%{transform:translate(-7px,4px)}40%{transform:translate(6px,-5px)}60%{transform:translate(-4px,-3px)}80%{transform:translate(3px,4px)}}
-.gh-shop{position:absolute;inset:0;z-index:20;background:rgba(40,22,8,.82);display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:12px;padding:16px;overflow:auto}
+.gh-shop{position:absolute;inset:0;z-index:20;background:rgba(40,22,8,.82);display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:10px;padding:12px;overflow:auto}
 .gh-shop>:first-child{margin-top:auto}.gh-shop>:last-child{margin-bottom:auto}
 .gh-shop h2{margin:0;color:#ffd23f;font:30px Bungee,system-ui,sans-serif;text-shadow:0 3px 0 #5a3a10}
 .gh-shop .bank{color:#fff;font:900 18px Nunito,sans-serif}
-.gh-shop .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;width:min(860px,100%)}
-.gh-shop .it{background:#fff6e0;border-radius:20px;padding:12px;text-align:center;color:#3b2414;display:flex;flex-direction:column;gap:4px;align-items:center}
-.gh-shop .it .ic{font-size:40px;line-height:1}
-.gh-shop .it b{font:900 17px Nunito,sans-serif}
-.gh-shop .it small{font:700 13px/1.3 Nunito,sans-serif;opacity:.75;min-height:34px}
-.gh-shop .it .own{font:800 12px Nunito,sans-serif;color:#1d7a30;min-height:16px}
+.gh-shop .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:8px;width:min(780px,100%)}
+.gh-shop .it{background:#fff6e0;border-radius:16px;padding:8px 10px;color:#3b2414;display:grid;grid-template-columns:46px 1fr 108px;align-items:center;gap:10px;text-align:left}
+.gh-shop .it .ic{font-size:34px;line-height:1;display:grid;place-items:center}
+.gh-shop .it b{display:block;font:900 16px/1.15 Nunito,sans-serif}
+.gh-shop .it .own{font:800 12px Nunito,sans-serif;color:#1d7a30;margin-left:4px}
+.gh-shop .it small{display:block;font:700 12px/1.25 Nunito,sans-serif;opacity:.75;margin-top:2px}
 .gh-shop button{border:0;border-radius:14px;padding:10px 14px;font:900 16px Nunito,sans-serif;cursor:pointer;min-height:44px}
-.gh-shop .buy{background:#ffbe0b;color:#3b2414;box-shadow:0 4px 0 #b37800;width:100%}
+.gh-shop .buy{background:#ffbe0b;color:#3b2414;box-shadow:0 4px 0 #b37800;width:100%;padding:8px 6px;font-size:15px;white-space:nowrap}
 .gh-shop .buy:disabled{background:#ddd;color:#888;box-shadow:none}
 .gh-shop .go{background:#2fb24a;color:#fff;box-shadow:0 5px 0 #1d7a30;font-size:20px;padding:12px 28px}
 
@@ -344,8 +344,8 @@ export function mount(root) {
     const render = () => {
       ov.innerHTML = `<h2>Winkel</h2><div class="bank">🐷 Spaarpot: ${bank} goud</div><div class="grid">${SHOP.map((s) => {
         const pr = s.price(up), max = s.k === 'reel' ? up.reel >= 3 : s.k === 'dyn' ? up.dyn >= KNAL_MAX : s.k === 'mega' ? up.mega >= MEGA_MAX : s.k === 'potion' ? up.potion >= POTION_MAX : s.k === 'time' ? up.time >= 1 : false;
-        const own = s.k === 'reel' ? (up.reel ? '💪'.repeat(up.reel) + ` (${up.reel}/3)` : '') : up[s.k] ? (s.k === 'dyn' || s.k === 'mega' ? `Je hebt er ${up[s.k]} (max ${s.k === 'dyn' ? KNAL_MAX : MEGA_MAX})` : s.k === 'potion' ? 'Je hebt er 1 (max 1)' : 'Gekocht!') : '';
-        return `<div class="it"><div class="ic">${s.icon}</div><b>${s.name}</b><small>${s.text}</small><div class="own">${own}</div><button class="buy" data-k="${s.k}" ${max || pr > bank ? 'disabled' : ''}>${max ? 'Vol' : pr + ' goud'}</button></div>`;
+        const cnt = s.k === 'reel' ? `${up.reel}/3` : s.k === 'dyn' ? `${up.dyn}/${KNAL_MAX}` : s.k === 'mega' ? `${up.mega}/${MEGA_MAX}` : s.k === 'potion' ? `${up.potion}/${POTION_MAX}` : up.time ? 'gekocht' : '';
+        return `<div class="it"><div class="ic">${s.icon}</div><div><b>${s.name}<span class="own">${cnt}</span></b><small>${s.text}</small></div><button class="buy" data-k="${s.k}" ${max || pr > bank ? 'disabled' : ''}>${max ? 'Vol' : pr + ' goud'}</button></div>`;
       }).join('')}</div><button class="go">Start niveau ${level} ▶</button>`;
     };
     render();
