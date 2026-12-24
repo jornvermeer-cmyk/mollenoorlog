@@ -1,5 +1,6 @@
-// RolBal (route: rolbal): steer a rolling ball down an endless track. Dodge the blocks, don't roll into a hole,
-// grab the gems and ride over the arrows for a turbo. The track gets faster and busier the further you get.
+// RolBal (route: rolbal): steer a rolling ball down an endless track that runs downhill. Dodge the blocks, don't roll
+// into a hole, fly off ramps over gaps and drops, grab the gems and ride over the arrows for a super turbo
+// (a few seconds unbreakable: smash through blocks and glide over holes). Faster and busier the further you get.
 // Three worlds (Neon, Dino-land, Regenboogland) only look different: the course is the same for everyone
 // (built from a fixed seed), so all players share one highscore list whatever world they pick.
 import { clamp, dialog, fitCanvas, injectCss, reportScore, sfx, store, tone, wakeAudio } from './common.js';
@@ -8,6 +9,7 @@ const COLS = 5, TW = 3, CW = TW / COLS, HALF = TW / 2; // the track: 5 columns a
 const BR = 0.32;                                          // ball radius
 const CAM_H = 2.1, CAM_BACK = 3.9, VIEW = 70;             // camera height, distance behind the ball, rows drawn ahead
 const TAU = Math.PI * 2;
+const GRAV = 16, JUMP = 5.6, BOOST_S = 3;                 // gravity, launch speed off a ramp, super turbo seconds
 
 // ---------- the three worlds: only colours and decoration differ ----------
 const WORLDS = [
@@ -69,27 +71,28 @@ function rng(seed) { let a = seed >>> 0; return () => { a = (a + 0x6d2b79f5) >>>
 function makeTrack() {
   const rows = [], rnd = rng(20261223);
   const ri = (a, b) => a + Math.floor(rnd() * (b - a + 1));
-  const row = (i) => { while (rows.length <= i) rows.push({ hole: [0, 0, 0, 0, 0], blocks: [], boost: false, gems: [] }); return rows[i]; };
+  const row = (i) => { while (rows.length <= i) rows.push({ hole: [0, 0, 0, 0, 0], blocks: [], boost: false, gems: [], ramp: false, steep: false, g0: 0, g1: 0 }); return rows[i]; };
   const colX = (c) => -HALF + (c + 0.5) * CW;
   const block = (i, c0, c1, h = 0.75, amp = 0, ph = 0) => row(i).blocks.push({ x0: -HALF + c0 * CW, x1: -HALF + (c1 + 1) * CW, h, amp, ph, z: i + 0.1, d: 0.8 });
-  const gems = (i, c, n, step = 2) => { for (let k = 0; k < n; k++) row(i + k * step).gems.push({ x: colX(c), got: false }); };
+  const gems = (i, c, n, step = 2) => { for (let k = 0; k < n; k++) row(i + k * step).gems.push({ x: colX(c), got: false, y: 0.3 }); };
+  const speedAt = (zz) => Math.min(20, 7 + zz / 160); // the base speed the ball has here (see step)
   let z = 30; // a quiet start
   row(z);
   function more(until) {
     while (z < until) {
       const d = clamp(z / 1800, 0, 1); // 0 at the start, 1 from 1800 m on: busier, narrower
       const p = rnd();
-      if (p < 0.22) {
+      if (p < 0.18) {
         // a wall with a gap; a gem in the gap
         const gw = d < 0.35 ? 3 : 2, g = ri(0, COLS - gw);
         if (g > 0) block(z, 0, g - 1); if (g + gw < COLS) block(z, g + gw, COLS - 1);
-        row(z).gems.push({ x: colX(g) + (gw - 1) * CW / 2, got: false });
+        row(z).gems.push({ x: colX(g) + (gw - 1) * CW / 2, got: false, y: 0.3 });
         z += 1;
-      } else if (p < 0.4) {
+      } else if (p < 0.32) {
         // pillars, one column wide, here and there
         const n = 2 + Math.round(d * 3);
         for (let k = 0; k < n; k++) { block(z, ...[ri(0, 4)].flatMap((c) => [c, c]), 0.6 + rnd() * 0.5); z += ri(2, 4); }
-      } else if (p < 0.56) {
+      } else if (p < 0.45) {
         // holes: a patch, or (later) only a narrow bridge left
         const len = 3 + Math.round(d * 4) + ri(0, 2);
         if (d > 0.3 && rnd() < 0.5) {
@@ -101,16 +104,27 @@ function makeTrack() {
           for (let k = 0; k < len; k++) for (let c = s; c < s + w; c++) row(z + k).hole[c] = 1;
         }
         z += len;
-      } else if (p < 0.68 && z > 120) {
+      } else if (p < 0.55 && z > 120) {
         // a block that slides from side to side: wait for your moment
         block(z, 2, 3, 0.8, 0.9, rnd() * TAU);
         if (d > 0.5) { z += ri(4, 6); block(z, 1, 2, 0.8, 0.9, rnd() * TAU); }
         z += 1;
-      } else if (p < 0.8 && z > 200) {
+      } else if (p < 0.65 && z > 200) {
         // a zigzag: gaps left, right, left
         let left = rnd() < 0.5; const n = 3 + Math.round(d);
-        for (let k = 0; k < n; k++) { if (left) block(z, 2, 4); else block(z, 0, 2); row(z).gems.push({ x: colX(left ? 0 : 4), got: false }); left = !left; z += Math.round(7 - d * 2); }
-      } else if (p < 0.9) {
+        for (let k = 0; k < n; k++) { if (left) block(z, 2, 4); else block(z, 0, 2); row(z).gems.push({ x: colX(left ? 0 : 4), got: false, y: 0.3 }); left = !left; z += Math.round(7 - d * 2); }
+      } else if (p < 0.78 && z > 60) {
+        // a ramp: the ball flies off it over a gap across the whole track, with gems in the air
+        row(z).ramp = true;
+        const L = Math.max(3, Math.floor(speedAt(z) * 0.4));
+        for (let k = 1; k <= L; k++) for (let c = 0; c < COLS; c++) row(z + k).hole[c] = 1;
+        const gc = ri(0, 4); for (let k = 1; k <= L; k += 2) row(z + k).gems.push({ x: colX(gc), got: false, y: 0.4 + Math.sin((k / (L + 1)) * Math.PI) * 1.1 });
+        z += L + Math.ceil(speedAt(z) * 0.5);
+      } else if (p < 0.86 && z > 90) {
+        // a drop: the track falls away steeply and the ball sails down through the air
+        for (let k = 0; k < 4; k++) row(z + k).steep = true;
+        z += 4 + Math.ceil(speedAt(z) * 0.45);
+      } else if (p < 0.93) {
         // a turbo pad with a line of gems behind it
         row(z).boost = true; row(z + 1).boost = true;
         gems(z + 4, ri(0, 4), 5, 2);
@@ -118,17 +132,26 @@ function makeTrack() {
       } else {
         // a snake of gems
         let c = ri(0, 4);
-        for (let k = 0; k < 8; k++) { row(z + k * 2).gems.push({ x: colX(c), got: false }); c = clamp(c + ri(-1, 1), 0, 4); }
+        for (let k = 0; k < 8; k++) { row(z + k * 2).gems.push({ x: colX(c), got: false, y: 0.3 }); c = clamp(c + ri(-1, 1), 0, 4); }
         z += 16;
       }
       z += Math.round(15 - d * 8) + ri(0, 3); // a quiet bit between two patterns
       row(z);
     }
+    // the height of the finished rows: always downhill, sometimes steeper, and very steep at a drop
+    for (; hi < z; hi++) {
+      const r = row(hi), slope = r.steep ? 1.1 : 0.16 + 0.08 * (1 + Math.sin(hi / 41)) + 0.05 * Math.sin(hi / 13);
+      r.g0 = hi ? rows[hi - 1].g1 : 0; r.g1 = r.g0 - (hi < 25 ? 0.12 : slope);
+    }
   }
-  return { rows, row, more };
+  let hi = 0;
+  // ground height at z (rows not built yet count as flat)
+  const G = (zz) => { const i = Math.floor(zz), r = rows[i]; return r && i < hi ? r.g0 + (r.g1 - r.g0) * (zz - i) : (hi ? rows[hi - 1].g1 : 0); };
+  return { rows, row, more, G };
 }
 
 // ---------- colours ----------
+const A_SHADE = (h) => '#' + rgbOf(h).map((v) => Math.max(0, Math.round(v * 0.93)).toString(16).padStart(2, '0')).join('');
 const rgbOf = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
 const cache = new Map();
 // mix a colour into the fog the further away it is (t 0 = near, 1 = fully fog), in 24 steps
@@ -161,7 +184,7 @@ export function mount(root) {
   let wi = clamp(store.get('rb-world', 0), 0, WORLDS.length - 1), T = WORLDS[wi];
 
   // game state
-  let track, state = 'menu', z = 0, x = 0, tx = 0, y = BR, vy = 0, t = 0, speed = 7, boostT = 0, gemsGot = 0, score = 0;
+  let track, state = 'menu', z = 0, x = 0, tx = 0, y = BR, vy = 0, air = false, smashed = 0, camY = CAM_H, t = 0, speed = 7, boostT = 0, gemsGot = 0, score = 0;
   let over = null, overT = 0, shake = 0, parts = [], nextFast = 250, msgTimer = 0, closeDlg = null, raf = 0, last = 0, roll = 0;
   const keys = { l: 0, r: 0 };
 
@@ -175,14 +198,14 @@ export function mount(root) {
     menuEl.innerHTML = `<h2>Kies je wereld</h2>
       <div class="rb-w">${WORLDS.map((w, i) => `<button data-i="${i}" class="${i === wi ? 'sel' : ''}" style="background:${w.menu}"><span class="i">${w.icon}</span><span class="n">${w.name}</span><span class="d">${w.text}</span></button>`).join('')}</div>
       <div class="rb-rec">Record: ${best} · Vandaag: ${td.v}</div>
-      <div class="rb-help">Sleep met je vinger naar links en rechts (of gebruik ← →). Ontwijk de blokken, rol niet in een gat, pak de edelstenen (+10) en rij over de pijlen voor turbo. Elke wereld heeft dezelfde baan, dus iedereen strijdt om dezelfde highscore!</div>`;
+      <div class="rb-help">Sleep met je vinger naar links en rechts (of gebruik ← →). Ontwijk de blokken, rol niet in een gat, pak de edelstenen (+10) en spring van de schansen over de gaten. Rij over de pijlen voor superturbo: dan ben je even onbreekbaar en ram je blokken kapot (+5). Elke wereld heeft dezelfde baan, dus iedereen strijdt om dezelfde highscore!</div>`;
     menuEl.querySelectorAll('button[data-i]').forEach((b) => b.addEventListener('click', () => { wakeAudio(); sfx.tap(); wi = +b.dataset.i; T = WORLDS[wi]; store.set('rb-world', wi); start(); }));
   }
 
   function start() {
     menuEl.hidden = true; closeDlg && closeDlg(); closeDlg = null;
     track = makeTrack(); track.more(VIEW + 60);
-    z = 0; x = 0; tx = 0; y = BR; vy = 0; t = 0; speed = 7; boostT = 0; gemsGot = 0; score = 0; over = null; overT = 0; shake = 0; parts = []; nextFast = 250; roll = 0;
+    z = 0; x = 0; tx = 0; y = BR; vy = 0; air = false; smashed = 0; camY = CAM_H; t = 0; speed = 7; boostT = 0; gemsGot = 0; score = 0; over = null; overT = 0; shake = 0; parts = []; nextFast = 250; roll = 0;
     state = 'ready'; hud(); say('Sleep om te sturen!', 1600);
   }
 
@@ -230,36 +253,56 @@ export function mount(root) {
   const blockX = (b) => b.amp ? Math.sin(t * 1.7 + b.ph) * b.amp : 0;
   function step(dt) {
     if (state === 'over') { overT += dt; if (over === 'fall') { vy -= 14 * dt; y += vy * dt; z += speed * 0.4 * dt; } updateParts(dt); return; }
+    const G = track.G;
     if (state !== 'run') { updateParts(dt); return; }
     t += dt;
     // faster and faster, plus a turbo on the arrows
     const base = Math.min(20, 7 + z / 160);
     boostT = Math.max(0, boostT - dt);
-    speed += ((boostT > 0 ? base * 1.45 : base) - speed) * Math.min(1, dt * 3);
+    speed += ((boostT > 0 ? base * 1.35 : base) - speed) * Math.min(1, dt * 3);
     z += speed * dt; roll += speed * dt / BR;
+    // rolling downhill, flying off ramps and drops, landing again
+    const gNow = G(z) + BR;
+    if (air) {
+      vy -= GRAV * dt; y += vy * dt;
+      if (y <= gNow) {
+        y = gNow; air = false; vy = 0; shake = 0.08; tone(150, 0.12, 'triangle', 0.1, -60); burst(x, 0.05, z, T.gem, 6);
+      }
+    } else {
+      const nextY = y + vy * dt - GRAV * dt * dt; // where gravity alone would bring it
+      if (gNow < nextY - 0.02) { air = true; y = nextY; vy -= GRAV * dt; } // the ground falls away faster: fly
+      else { vy = (gNow - y) / Math.max(dt, 1e-3); y = gNow; }
+    }
     if (keys.l || keys.r) tx = clamp(tx + (keys.r - keys.l) * 6.5 * dt, -HALF + BR, HALF - BR);
     x += (tx - x) * Math.min(1, dt * 16);
     track.more(Math.ceil(z) + VIEW + 40);
-    score = Math.floor(z) + gemsGot * 10;
+    score = Math.floor(z) + gemsGot * 10 + smashed * 5;
     if (z >= nextFast) { say('Sneller!', 1000); tone(520, 0.1, 'triangle', 0.1, 300); nextFast += 250; }
     const ri = Math.floor(z), r = track.rows[ri];
-    // turbo pad
-    if (r.boost && boostT < 1.2) { if (boostT <= 0) { say('Turbo!', 800); tone(300, 0.3, 'sawtooth', 0.08, 600); } boostT = 1.6; }
+    const rel = y - G(z) - BR; // how high the ball flies above the track
+    // a ramp launches the ball
+    if (r.ramp && !air && z - ri > 0.5) { air = true; vy = JUMP; y += 0.05; tone(330, 0.25, 'triangle', 0.12, 500); say('Spring!', 600); }
+    // super turbo pad
+    if (r.boost && !air && boostT < BOOST_S - 0.4) { if (boostT <= 0) { say('Superturbo!', 900); tone(300, 0.3, 'sawtooth', 0.08, 600); } boostT = BOOST_S; }
     // gems
     for (let k = ri - 1; k <= ri + 1; k++) for (const g of track.rows[k]?.gems || []) {
-      if (!g.got && Math.abs(k + 0.5 - z) < 0.55 && Math.abs(g.x - x) < 0.45) {
+      if (!g.got && Math.abs(k + 0.5 - z) < 0.55 && Math.abs(g.x - x) < 0.45 && Math.abs(rel + 0.3 - (g.y ?? 0.3)) < 0.6) {
         g.got = true; gemsGot++; tone(880 + (gemsGot % 5) * 90, 0.09, 'triangle', 0.12);
         burst(g.x, 0.4, k + 0.5, T.gem, 8);
       }
     }
-    // blocks
+    // blocks: fly over them, smash them in super turbo, or bump into them
     for (let k = ri - 1; k <= ri + 1; k++) for (const b of track.rows[k]?.blocks || []) {
+      if (b.gone) continue;
       const o = blockX(b);
-      if (z + BR * 0.7 > b.z && z - BR * 0.7 < b.z + b.d && x + BR * 0.75 > b.x0 + o && x - BR * 0.75 < b.x1 + o) return end('hit');
+      if (rel < b.h && z + BR * 0.7 > b.z && z - BR * 0.7 < b.z + b.d && x + BR * 0.75 > b.x0 + o && x - BR * 0.75 < b.x1 + o) {
+        if (boostT > 0) { b.gone = true; smashed++; shake = 0.15; burst((b.x0 + b.x1) / 2 + o, 0.4, b.z, T.block.top, 18); tone(110, 0.2, 'square', 0.1, -60); say('+5', 500); }
+        else return end('hit');
+      }
     }
-    // holes (under the middle of the ball)
+    // holes (under the middle of the ball, only when it is on the track; in super turbo it glides over them)
     const col = clamp(Math.floor((x + HALF) / CW), 0, COLS - 1);
-    if (r.hole[col]) { vy = 0; return end('fall'); }
+    if (r.hole[col] && !air && boostT <= 0) { vy = 0; return end('fall'); }
     if (Math.random() < dt * 30) parts.push({ x: x + (Math.random() - 0.5) * 0.5, y: 0.05 + Math.random() * 0.4, z: z - 0.2, vx: (Math.random() - 0.5) * 0.6, vy: 0.4 + Math.random(), vz: -1 - Math.random() * 2, life: 0.8, c: T.gem, r: 0.03 });
     updateParts(dt);
     hud();
@@ -294,9 +337,10 @@ export function mount(root) {
   }
 
   // ---------- drawing ----------
-  let camX = 0, camZ = 0, U = 600, HY = 300;
+  let camX = 0, camZ = 0, U = 600, HY = 300, HZ = 300; // HZ: where the far end of the track meets the sky
   // project a world point (x sideways, y up, z forward) to the screen
-  function P(px, py, pz) { const dz = pz - camZ; if (dz < 0.25) return null; const s = U / dz; return [W / 2 + (px - camX) * s, HY + (CAM_H - py) * s, s]; }
+  // py is the height above the track at pz; the track itself runs downhill (track.G)
+  function P(px, py, pz) { const dz = pz - camZ; if (dz < 0.25) return null; const s = U / dz; return [W / 2 + (px - camX) * s, HY + (camY - py - track.G(pz)) * s, s]; }
   function quad(a, b, c, d, fill) {
     if (!a || !b || !c || !d) return;
     ctx.fillStyle = fill; ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.lineTo(c[0], c[1]); ctx.lineTo(d[0], d[1]); ctx.closePath(); ctx.fill();
@@ -306,8 +350,13 @@ export function mount(root) {
   function draw() {
     const sx = shake > 0 ? (Math.random() - 0.5) * shake * 30 : 0, sy = shake > 0 ? (Math.random() - 0.5) * shake * 30 : 0;
     ctx.setTransform(dpr, 0, 0, dpr, dpr * sx, dpr * sy);
-    U = Math.min(H * 0.8, W * 0.78); HY = H * 0.34;
+    U = Math.min(H * 0.8, W * 0.78);
     camZ = z - CAM_BACK; camX += (x * 0.55 - camX) * 0.2;
+    // the camera follows the track down (and a little of a jump), and never dips into the slope behind the ball
+    const cy = Math.max(track.G(z) + CAM_H + Math.max(0, y - track.G(z) - BR) * 0.35, track.G(camZ + 0.4) + 0.7);
+    camY += (cy - camY) * (state === 'over' ? 0.05 : 0.25);
+    // the far end of the downhill track lies below the horizon: you look down into the valley
+    HY = H * 0.3; HZ = HY + (camY - track.G(camZ + VIEW)) * U / VIEW;
     drawSky();
     const z0 = Math.max(0, Math.floor(camZ + 0.3)), z1 = Math.floor(z) + VIEW;
     let ballDrawn = false;
@@ -316,8 +365,9 @@ export function mount(root) {
       const f = fogT(i);
       if (T.tunnel) drawTunnel(i, f); else drawSide(i, f);
       drawFloor(i, r, f);
-      for (const b of r.blocks) drawBlock(b, f);
-      for (const g of r.gems) if (!g.got) drawGem(g.x, i + 0.5, f);
+      if (r.ramp) drawRamp(i, f);
+      for (const b of r.blocks) if (!b.gone) drawBlock(b, f);
+      for (const g of r.gems) if (!g.got) drawGem(g.x, i + 0.5, f, g.y);
       if (!ballDrawn && i <= z) { drawBall(); ballDrawn = true; }
     }
     if (!ballDrawn) drawBall();
@@ -330,30 +380,30 @@ export function mount(root) {
   }
 
   function drawSky() {
-    const g = ctx.createLinearGradient(0, 0, 0, HY + 10);
+    const g = ctx.createLinearGradient(0, 0, 0, HZ + 10);
     g.addColorStop(0, T.sky[0]); g.addColorStop(1, T.sky[1]);
-    ctx.fillStyle = g; ctx.fillRect(-40, -40, W + 80, HY + 50);
+    ctx.fillStyle = g; ctx.fillRect(-40, -40, W + 80, HZ + 50);
     const px = -camX * 40;
     if (T.id === 'dino') {
       // a smoking volcano and green hills on the horizon
-      ctx.fillStyle = '#8c5a3c'; ctx.beginPath(); ctx.moveTo(W * 0.55 + px, HY); ctx.lineTo(W * 0.68 + px, HY - H * 0.16); ctx.lineTo(W * 0.74 + px, HY - H * 0.16); ctx.lineTo(W * 0.9 + px, HY); ctx.fill();
-      ctx.fillStyle = '#ff5a1f'; ctx.beginPath(); ctx.moveTo(W * 0.68 + px, HY - H * 0.16); ctx.lineTo(W * 0.74 + px, HY - H * 0.16); ctx.lineTo(W * 0.72 + px, HY - H * 0.12); ctx.lineTo(W * 0.7 + px, HY - H * 0.13); ctx.fill();
-      ctx.fillStyle = 'rgba(90,80,80,.35)'; for (let k = 0; k < 4; k++) { ctx.beginPath(); ctx.arc(W * 0.71 + px + Math.sin(t + k) * 8 + k * 6, HY - H * 0.19 - k * 18, 12 + k * 6, 0, TAU); ctx.fill(); }
-      ctx.fillStyle = '#7fbf5a'; for (let k = -1; k < 5; k++) { ctx.beginPath(); ctx.ellipse(W * (k * 0.28) + px * 0.6, HY + 4, W * 0.2, H * 0.05, 0, Math.PI, TAU); ctx.fill(); }
+      ctx.fillStyle = '#8c5a3c'; ctx.beginPath(); ctx.moveTo(W * 0.55 + px, HZ); ctx.lineTo(W * 0.68 + px, HZ - H * 0.16); ctx.lineTo(W * 0.74 + px, HZ - H * 0.16); ctx.lineTo(W * 0.9 + px, HZ); ctx.fill();
+      ctx.fillStyle = '#ff5a1f'; ctx.beginPath(); ctx.moveTo(W * 0.68 + px, HZ - H * 0.16); ctx.lineTo(W * 0.74 + px, HZ - H * 0.16); ctx.lineTo(W * 0.72 + px, HZ - H * 0.12); ctx.lineTo(W * 0.7 + px, HZ - H * 0.13); ctx.fill();
+      ctx.fillStyle = 'rgba(90,80,80,.35)'; for (let k = 0; k < 4; k++) { ctx.beginPath(); ctx.arc(W * 0.71 + px + Math.sin(t + k) * 8 + k * 6, HZ - H * 0.19 - k * 18, 12 + k * 6, 0, TAU); ctx.fill(); }
+      ctx.fillStyle = '#7fbf5a'; for (let k = -1; k < 5; k++) { ctx.beginPath(); ctx.ellipse(W * (k * 0.28) + px * 0.6, HZ + 4, W * 0.2, H * 0.05, 0, Math.PI, TAU); ctx.fill(); }
     } else if (T.id === 'eenhoorn') {
       // a big rainbow and sparkling stars
       const cx = W / 2 + px * 0.5, r0 = Math.min(W, H) * 0.42;
-      ['#ff6b8a', '#ffb347', '#fff275', '#7be495', '#78c6ff', '#b39bff'].forEach((c, k) => { ctx.strokeStyle = c; ctx.globalAlpha = 0.7; ctx.lineWidth = r0 * 0.055; ctx.beginPath(); ctx.arc(cx, HY + 6, r0 - k * r0 * 0.055, Math.PI, TAU); ctx.stroke(); });
+      ['#ff6b8a', '#ffb347', '#fff275', '#7be495', '#78c6ff', '#b39bff'].forEach((c, k) => { ctx.strokeStyle = c; ctx.globalAlpha = 0.7; ctx.lineWidth = r0 * 0.055; ctx.beginPath(); ctx.arc(cx, HZ + 6, r0 - k * r0 * 0.055, Math.PI, TAU); ctx.stroke(); });
       ctx.globalAlpha = 1; ctx.fillStyle = '#fff';
-      for (let k = 0; k < 14; k++) { const sx2 = ((k * 137) % 100) / 100 * W, sy2 = ((k * 61) % 100) / 100 * HY * 0.8; ctx.globalAlpha = 0.5 + 0.5 * Math.sin(t * 3 + k); star(sx2, sy2, 3 + (k % 3), 4); }
+      for (let k = 0; k < 14; k++) { const sx2 = ((k * 137) % 100) / 100 * W, sy2 = ((k * 61) % 100) / 100 * HZ * 0.8; ctx.globalAlpha = 0.5 + 0.5 * Math.sin(t * 3 + k); star(sx2, sy2, 3 + (k % 3), 4); }
       ctx.globalAlpha = 1;
-      ctx.fillStyle = '#ffffff'; for (let k = -1; k < 5; k++) { ctx.beginPath(); ctx.ellipse(W * (k * 0.3) + px * 0.6, HY + 6, W * 0.18, H * 0.04, 0, Math.PI, TAU); ctx.fill(); }
+      ctx.fillStyle = '#ffffff'; for (let k = -1; k < 5; k++) { ctx.beginPath(); ctx.ellipse(W * (k * 0.3) + px * 0.6, HZ + 6, W * 0.18, H * 0.04, 0, Math.PI, TAU); ctx.fill(); }
     } else {
-      ctx.fillStyle = '#2a0b55'; ctx.fillRect(-40, HY - 2, W + 80, 4);
+      ctx.fillStyle = '#2a0b55'; ctx.fillRect(-40, HZ - 2, W + 80, 4);
     }
     // the ground left and right of the track
-    if (T.ground) { ctx.fillStyle = T.ground; ctx.fillRect(-40, HY, W + 80, H - HY + 40); }
-    else { ctx.fillStyle = T.ceil; ctx.fillRect(-40, HY, W + 80, H - HY + 40); }
+    if (T.ground) { ctx.fillStyle = T.fog; ctx.fillRect(-40, HZ, W + 80, H - HZ + 40); } // haze far down the valley
+    else { ctx.fillStyle = T.ceil; ctx.fillRect(-40, HZ, W + 80, H - HZ + 40); }
   }
   function star(cx, cy, r, inner) {
     ctx.beginPath();
@@ -381,6 +431,8 @@ export function mount(root) {
   // dino and rainbow worlds: a low edge along the track and things standing beside it
   function drawSide(i, f) {
     const zA = Math.max(i, camZ + 0.3), zB = i + 1;
+    // the land beside the track goes downhill with it
+    if (zB > zA) for (const s of [-1, 1]) quad(P(s * 60, 0, zA), P(s * HALF, 0, zA), P(s * HALF, 0, zB), P(s * 60, 0, zB), fogged((i >> 1) % 2 ? T.ground : A_SHADE(T.ground), T.fog, f));
     if (zB > zA) for (const s of [-1, 1]) {
       quad(P(s * HALF, 0, zA), P(s * (HALF + 0.12), 0.12, zA), P(s * (HALF + 0.12), 0.12, zB), P(s * HALF, 0, zB), fogged(T.curb, T.fog, f));
     }
@@ -485,6 +537,21 @@ export function mount(root) {
     }
   }
 
+  // a ramp: a wedge across the whole track with arrows on it
+  function drawRamp(i, f) {
+    const zA = Math.max(i, camZ + 0.3), zB = i + 1, RH = 0.5;
+    if (zB <= zA) return;
+    const ha = RH * (zA - i);
+    for (const s of [-1, 1]) { const a = P(s * HALF, 0, zA), b = P(s * HALF, RH, zB), c = P(s * HALF, 0, zB); if (a && b && c) { ctx.fillStyle = fogged('#5a5a6a', T.fog, f); ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.lineTo(c[0], c[1]); ctx.closePath(); ctx.fill(); } }
+    quad(P(-HALF, ha, zA), P(HALF, ha, zA), P(HALF, RH, zB), P(-HALF, RH, zB), fogged(T.boost, T.fog, f));
+    ctx.fillStyle = fogged('#ffffff', T.fog, f); ctx.globalAlpha = 0.9;
+    for (const ax of [-1, 0, 1]) {
+      const a = P(ax - 0.25, RH * 0.3, i + 0.3), b = P(ax, RH * 0.85, i + 0.85), c = P(ax + 0.25, RH * 0.3, i + 0.3), d = P(ax, RH * 0.55, i + 0.55);
+      if (a && b && c && d) { ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.lineTo(c[0], c[1]); ctx.lineTo(d[0], d[1]); ctx.closePath(); ctx.fill(); }
+    }
+    ctx.globalAlpha = 1;
+  }
+
   function drawBlock(b, f) {
     const o = blockX(b), x0 = b.x0 + o + 0.03, x1 = b.x1 + o - 0.03, za = b.z, zb = b.z + b.d, h = b.h;
     if (zb < camZ + 0.3) return;
@@ -517,8 +584,8 @@ export function mount(root) {
     }
   }
 
-  function drawGem(gx, gz, f) {
-    const bob = Math.sin(t * 4 + gz) * 0.06, p = P(gx, 0.3 + bob, gz); if (!p) return;
+  function drawGem(gx, gz, f, gy = 0.3) {
+    const bob = Math.sin(t * 4 + gz) * 0.06, p = P(gx, gy + bob, gz); if (!p) return;
     const r = 0.17 * p[2];
     ctx.save(); ctx.translate(p[0], p[1]); ctx.globalAlpha = 1 - f * 0.7;
     ctx.fillStyle = T.gem;
@@ -531,10 +598,17 @@ export function mount(root) {
 
   function drawBall() {
     if (over === 'hit' && overT > 0.05) return; // shattered
-    const p = P(x, y, z); if (!p) return;
-    const r = BR * p[2];
-    // shadow on the floor
-    if (y > -0.1) { const s = P(x, 0, z); if (s) { ctx.fillStyle = 'rgba(0,0,0,.28)'; ctx.beginPath(); ctx.ellipse(s[0], s[1], r * 1.0, r * 0.3, 0, 0, TAU); ctx.fill(); } }
+    const p = P(x, y - track.G(z), z); if (!p) return;
+    const r = BR * p[2], up = y - track.G(z) - BR;
+    // shadow on the floor (smaller the higher the ball flies)
+    if (up > -0.1) { const s = P(x, 0, z); if (s) { const k = 1 / (1 + up * 0.8); ctx.fillStyle = `rgba(0,0,0,${0.28 * k})`; ctx.beginPath(); ctx.ellipse(s[0], s[1], r * k, r * 0.3 * k, 0, 0, TAU); ctx.fill(); } }
+    // super turbo: a glowing, flickering shield around the ball
+    if (boostT > 0 && state === 'run') {
+      const a = Math.min(1, boostT) * (0.55 + 0.25 * Math.sin(t * 30));
+      const gg = ctx.createRadialGradient(p[0], p[1], r * 0.8, p[0], p[1], r * 1.9);
+      gg.addColorStop(0, `rgba(255,255,255,${a})`); gg.addColorStop(0.5, T.boost); gg.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.globalAlpha = a; ctx.fillStyle = gg; ctx.beginPath(); ctx.arc(p[0], p[1], r * 1.9, 0, TAU); ctx.fill(); ctx.globalAlpha = 1;
+    }
     const [c0, c1, c2] = T.ball;
     const g = ctx.createRadialGradient(p[0] - r * 0.35, p[1] - r * 0.4, r * 0.1, p[0], p[1], r);
     g.addColorStop(0, c0); g.addColorStop(0.55, c1); g.addColorStop(1, c2);
@@ -567,6 +641,7 @@ export function mount(root) {
       draw();
     }
   }
+  el._dbg = () => ({ z, x, y, air, boostT, state, over, track, set(o) { if ('z' in o) { z = o.z; y = track.G(z) + BR; } if ('x' in o) { x = tx = o.x; } if ('boostT' in o) boostT = o.boostT; } }); // for tests
   showMenu();
   hud();
   raf = requestAnimationFrame(frame);
