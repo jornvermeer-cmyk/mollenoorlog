@@ -103,13 +103,14 @@ export function mount(root) {
   }
   const lvKey = 'gh-level';
 
-  let W = 300, H = 500, dpr = 1, sc = 3, WH = 140; // world is 100 wide, WH high
+  // The mine has the same size on every screen (100 wide, WH high, like an old wide PC screen), so a phone,
+  // an iPad upright or sideways and a computer all get the same chances. It is scaled to fit and centred;
+  // the space around it is filled with more desert sky and solid rock.
+  const WH = 90;
+  let W = 300, H = 500, dpr = 1, sc = 3, ox = 0, oy = 0;
   const stopFit = fitCanvas(cv, (w, h, d) => {
-    const oldWH = WH;
-    W = w; H = h; dpr = d; sc = W / 100; WH = H / sc;
-    // the screen size is only known after the first level is laid out, and it changes when the
-    // iPad turns: squeeze or stretch the mine so every item stays on screen and within reach
-    if (items && Math.abs(WH - oldWH) > 0.01) for (const it of items) { it.y = TOP + (it.y - TOP) * (WH - TOP) / (oldWH - TOP); keepInMine(it); }
+    W = w; H = h; dpr = d; sc = Math.min(W / 100, H / WH);
+    ox = (W - 100 * sc) / 2; oy = Math.max(0, (H - WH * sc) / 2);
   });
   // the claw swings at most 1.25 rad to each side: keep items inside that fan and above the bottom
   function keepInMine(it) {
@@ -181,7 +182,7 @@ export function mount(root) {
   function popText(text, wx, wy) {
     const d = document.createElement('div');
     d.className = 'gh-pop'; d.textContent = text;
-    d.style.left = wx * sc + 'px'; d.style.top = wy * sc + 'px';
+    d.style.left = ox + wx * sc + 'px'; d.style.top = oy + wy * sc + 'px';
     el.appendChild(d); setTimeout(() => d.remove(), 1000);
   }
 
@@ -459,7 +460,16 @@ export function mount(root) {
   }
 
   function draw() {
-    ctx.setTransform(dpr * sc, 0, 0, dpr * sc, 0, 0);
+    // around the mine: sky above the ground line, solid dark rock beside and below the mine
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const gy = oy + TOP * sc;
+    const sk = ctx.createLinearGradient(0, oy, 0, gy); sk.addColorStop(0, '#ffe7a8'); sk.addColorStop(1, '#ffcf7a');
+    ctx.fillStyle = sk; ctx.fillRect(0, 0, W, gy);
+    ctx.fillStyle = '#4a2a14'; ctx.fillRect(0, gy, W, H - gy);
+    ctx.fillStyle = 'rgba(0,0,0,.12)';
+    for (let i = 0; i < 90; i++) { const x = (i * 97.3) % W, y = gy + ((i * 53.7 * 7) % Math.max(1, H - gy)); ctx.beginPath(); ctx.arc(x, y, (1 + (i % 3)) * sc * 0.5, 0, TAU); ctx.fill(); }
+    ctx.fillStyle = '#7ec848'; ctx.fillRect(0, gy - sc, W, 1.4 * sc);
+    ctx.setTransform(dpr * sc, 0, 0, dpr * sc, dpr * ox, dpr * oy);
     // sky band
     const sg = ctx.createLinearGradient(0, 0, 0, TOP);
     sg.addColorStop(0, '#ffe7a8'); sg.addColorStop(1, '#ffcf7a');
@@ -488,6 +498,10 @@ export function mount(root) {
     ctx.fillRect(-6, -0.9, 12, 1.8);
     for (const sx of [-6, 6]) { ctx.beginPath(); ctx.arc(sx, -1.2, 1.4, 0, TAU); ctx.arc(sx, 1.2, 1.4, 0, TAU); ctx.fill(); }
     ctx.restore();
+    if (ox > 1 || oy > 1) { // the mine's edge: wooden beams
+      ctx.strokeStyle = '#7a4a22'; ctx.lineWidth = 1.2;
+      ctx.beginPath(); ctx.moveTo(0, TOP); ctx.lineTo(0, WH); ctx.lineTo(100, WH); ctx.lineTo(100, TOP); ctx.stroke();
+    }
     items.forEach(drawItem);
     for (const b of booms) { ctx.globalAlpha = Math.min(1, b.life * 2); ctx.fillStyle = b.c; ctx.beginPath(); ctx.arc(b.x, b.y, 0.6 + b.life * 1.4, 0, TAU); ctx.fill(); }
     if (flash > 0) { ctx.globalAlpha = flash * 0.55; ctx.fillStyle = '#fff6c2'; ctx.fillRect(0, 0, 100, WH); flash = Math.max(0, flash - 0.06); }
