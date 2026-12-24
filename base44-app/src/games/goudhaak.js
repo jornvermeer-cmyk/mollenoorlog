@@ -1,5 +1,8 @@
 // Goudgraai: a gold prospector with a cowboy hat cranks a winch over a mine shaft; the grabber swings below it. Tap to shoot it down, haul up gold and diamonds before time runs out.
-// Between levels there is a shop: dynamite, a faster winch, a strength potion (the prospector grows big and strong) and extra time.
+// Every level has a goal: only the gold caught in that level counts, so buying things never makes a level harder.
+// Miss the goal and you try the same level again (what you caught still goes into the piggy bank).
+// Between levels there is a shop: the Megaknaller (dynamite sticks dressed up as heavy fireworks), a faster winch,
+// strength potions (30 s super strong whenever you like) and extra time.
 import { clamp, dialog, fitCanvas, injectCss, sfx, store, tone, wakeAudio, reportScore } from './common.js';
 
 const MODES = [
@@ -18,11 +21,19 @@ const KINDS = {
   bug: { r: 2.2, v: 120, w: 0.3 }, // a golden beetle that crawls through the tunnels
 };
 const TOP = 20, ORX = 50, ORY = 15, TAU = Math.PI * 2;
-// shop: winch levels cost more each time; dynamite and potion are used up
+// the Megaknaller: a joke on heavy fireworks, but really just a bundle of dynamite sticks. Its colours, in one place:
+const KNAL = { stick: '#d62828', band: '#ffd23f', cap: '#1b1b1b', fuse: '#5a3a10' };
+const knalSvg = (s) => `<svg viewBox="0 0 40 40" width="${s}" height="${s}" aria-hidden="true">
+  <path d="M22 9 Q27 2 33 5" stroke="${KNAL.fuse}" stroke-width="2.2" fill="none" stroke-linecap="round"/><circle cx="33" cy="5" r="3" fill="#ffd23f"/><circle cx="33" cy="5" r="1.5" fill="#fff"/>
+  ${[9, 17, 25].map((x) => `<rect x="${x}" y="10" width="8" height="26" rx="3" fill="${KNAL.stick}" stroke="${KNAL.cap}" stroke-width="1.6"/><rect x="${x}" y="10" width="8" height="4" rx="2" fill="${KNAL.cap}"/>`).join('')}
+  <rect x="7" y="19" width="28" height="7" rx="1.5" fill="${KNAL.band}" stroke="${KNAL.cap}" stroke-width="1.6"/>
+  <path d="M10 22.5 h22" stroke="${KNAL.cap}" stroke-width="1.4" stroke-dasharray="3 2.5"/></svg>`;
+const POTION_S = 30, POTION_MAX = 3, KNAL_MAX = 5;
+// shop: winch levels cost more each time; Megaknallers and potions are used up when you use them in the game
 const SHOP = [
-  { k: 'dyn', icon: '🧨', name: 'Dynamiet', text: 'Blaas op wat aan je haak hangt. Handig bij zware stenen!', price: () => 250 },
+  { k: 'dyn', icon: knalSvg(44), name: 'Megaknaller', text: 'Lijkt zwaar vuurwerk, maar het is gewoon dynamiet! Blaas op wat aan je haak hangt.', price: () => 250 },
   { k: 'reel', icon: '⚡', name: 'Snelle lier', text: 'Haal alles sneller binnen. Blijft voor altijd.', price: (u) => [700, 1400, 2400][u.reel] },
-  { k: 'potion', icon: '🧪', name: 'Krachtdrankje', text: 'Eén niveau supersterk: zware dingen zijn licht.', price: () => 500 },
+  { k: 'potion', icon: '🧪', name: 'Krachtdrankje', text: `${POTION_S} seconden supersterk. Drink het wanneer jij wilt: tik op 🧪.`, price: () => 300 },
   { k: 'time', icon: '⏱️', name: 'Extra tijd', text: '15 seconden extra in het volgende niveau.', price: () => 300 },
 ];
 
@@ -37,6 +48,15 @@ const CSS = `
 .gh-dyn span{font-size:30px;line-height:1}
 .gh-dyn:disabled{opacity:.35;box-shadow:none}
 .gh-dyn[hidden]{display:none}
+.gh-dyn:not(.pot){background:#2b2b2b;box-shadow:0 6px 0 #000}
+.gh-dyn.pot.on:disabled{opacity:1}
+.gh-dyn.pot{left:auto;right:12px;background:#2fb24a;box-shadow:0 6px 0 #1d7a30;overflow:hidden}
+.gh-dyn.pot .bar{position:absolute;left:0;bottom:0;height:7px;background:#b8ff9e;width:0}
+.gh-dyn.pot.on{box-shadow:0 0 0 4px #b8ff9e,0 6px 0 #1d7a30}
+.gh-hud .goal{display:inline-block;margin-top:2px;padding:1px 8px;border-radius:10px;background:rgba(255,255,255,.55)}
+.gh-hud .goal.ok{background:#2fb24a;color:#fff}
+.gh-shake{animation:ghshake .45s linear}
+@keyframes ghshake{0%,100%{transform:none}20%{transform:translate(-7px,4px)}40%{transform:translate(6px,-5px)}60%{transform:translate(-4px,-3px)}80%{transform:translate(3px,4px)}}
 .gh-shop{position:absolute;inset:0;z-index:20;background:rgba(40,22,8,.82);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:16px;overflow:auto}
 .gh-shop h2{margin:0;color:#ffd23f;font:30px Bungee,system-ui,sans-serif;text-shadow:0 3px 0 #5a3a10}
 .gh-shop .bank{color:#fff;font:900 18px Nunito,sans-serif}
@@ -65,8 +85,9 @@ export function mount(root) {
   root.appendChild(el);
   injectCss(el, CSS);
   el.insertAdjacentHTML('beforeend', `<canvas></canvas>
-    <div class="gh-hud"><div>Geld: <b class="money">0</b><br>🐷 Spaarpot: <span class="bank"></span></div><div class="r">Tijd: <b class="time"></b><br>Niveau <span class="lv"></span> <span class="pw"></span></div></div>
-    <button class="gh-dyn" aria-label="Dynamiet gooien" hidden><span>🧨</span><i class="n"></i></button>`);
+    <div class="gh-hud"><div>Geld: <b class="money">0</b><br><span class="goal">🎯 Doel: <b class="gl"></b></span><br>🐷 Spaarpot: <span class="bank"></span></div><div class="r">Tijd: <b class="time"></b><br>Niveau <span class="lv"></span> <span class="pw"></span></div></div>
+    <button class="gh-dyn" aria-label="Megaknaller" hidden><span>${knalSvg(38)}</span><i class="n"></i></button>
+    <button class="gh-dyn pot" aria-label="Krachtdrankje drinken" hidden><span>🧪</span><i class="n"></i><b class="bar"></b></button>`);
   const cv = el.querySelector('canvas'), ctx = cv.getContext('2d');
   const $ = (s) => el.querySelector(s);
   // progress used to be kept per difficulty: carry over the furthest one (level, piggy bank and shop) once,
@@ -94,19 +115,19 @@ export function mount(root) {
 
   // the piggy bank and what you bought
   const bankKey = 'gh-bank2', upKey = 'gh-up';
-  let bank = store.get(bankKey, 0), up = { reel: 0, dyn: 0, potion: 0, time: 0, ...store.get(upKey, {}) }, power = false, booms = [];
+  let bank = store.get(bankKey, 0), up = { reel: 0, dyn: 0, potion: 0, time: 0, ...store.get(upKey, {}) }, power = false, powerT = 0, booms = [];
   const saveShop = () => { store.set(bankKey, bank); store.set(upKey, up); };
-  const dynBtn = $('.gh-dyn');
-  let grunt = 0, level = store.get(lvKey, 1), money, total = 0, timeLeft, items, hook, t = 0, raf = 0, last = 0, playing = false, closeDlg = null;
+  const dynBtn = $('.gh-dyn:not(.pot)'), potBtn = $('.gh-dyn.pot');
+  let grunt = 0, level = store.get(lvKey, 1), goal = 0, money, total = 0, timeLeft, items, hook, t = 0, raf = 0, last = 0, playing = false, closeDlg = null;
 
   function lump(r, n = 9) { return Array.from({ length: n }, () => r * (0.8 + Math.random() * 0.3)); }
 
   function buildLevel() {
     closeDlg && closeDlg(); closeDlg = null;
     mode = modeFor(level); money = 0; timeLeft = mode.time;
-    // bought for this level: extra time and the potion are used up now
+    // bought for this level: extra time is used up now (potions wait until you drink one)
     if (up.time) { timeLeft += 15; up.time = 0; }
-    power = !!up.potion; up.potion = 0; booms = []; saveShop();
+    power = false; powerT = 0; booms = []; saveShop();
     items = [];
     const list = [];
     const add = (k, n) => { for (let i = 0; i < n; i++) list.push(k); };
@@ -127,6 +148,9 @@ export function mount(root) {
       }
     }
     total = items.filter((o) => !o.k.startsWith('stone')).reduce((n, o) => n + o.v, 0);
+    // the goal: half of the gold and diamonds in this mine (lucky bags and the beetle are a bonus).
+    // Only what you catch in this level counts, so spending your piggy bank never changes it.
+    goal = Math.max(50, Math.round((items.filter((o) => o.k.startsWith('gold') || o.k === 'diamond').reduce((n, o) => n + o.v, 0) * 0.5) / 10) * 10);
     hook = { a: 0, L: 6, state: 'swing', item: null }; grunt = 0;
     t = 0; playing = true; hud();
   }
@@ -137,8 +161,12 @@ export function mount(root) {
     $('.time').textContent = Math.ceil(timeLeft);
     $('.lv').textContent = level;
 
+    $('.gl').textContent = goal; $('.goal').classList.toggle('ok', money >= goal);
     $('.pw').textContent = (power ? '💪' : '') + '⚡'.repeat(up.reel);
     dynBtn.hidden = !up.dyn; dynBtn.querySelector('.n').textContent = '×' + up.dyn;
+    potBtn.hidden = !up.potion && !power; potBtn.classList.toggle('on', power);
+    potBtn.querySelector('.n').textContent = power ? Math.ceil(powerT) + 's' : '×' + up.potion;
+    potBtn.disabled = !playing || power || !up.potion;
     dynBtn.disabled = !(playing && hook && hook.state === 'back' && hook.item);
   }
 
@@ -155,9 +183,21 @@ export function mount(root) {
     if (!playing || hook.state !== 'back' || !hook.item || up.dyn <= 0) return;
     up.dyn--; saveShop();
     const it = hook.item; hook.item = null;
-    for (let k = 0; k < 18; k++) { const a = Math.random() * TAU, v = 8 + Math.random() * 22; booms.push({ x: it.x, y: it.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 0.5 + Math.random() * 0.4, c: k % 3 ? '#ffb000' : '#5a5a5a' }); }
-    tone(70, 0.35, 'sawtooth', 0.2, -40); tone(160, 0.2, 'square', 0.1, -120);
-    popText('BOEM!', it.x, it.y); hud();
+    // a big bang in the Megaknaller's colours, with a flash and a shaking screen
+    const cols = [KNAL.stick, KNAL.band, '#ffffff', '#ff8c1a', '#5a5a5a'];
+    for (let k = 0; k < 40; k++) { const a = Math.random() * TAU, v = 10 + Math.random() * 34; booms.push({ x: it.x, y: it.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 0.5 + Math.random() * 0.6, c: cols[k % cols.length] }); }
+    flash = 1; el.classList.remove('gh-shake'); void el.offsetWidth; el.classList.add('gh-shake');
+    tone(55, 0.5, 'sawtooth', 0.25, -30); tone(140, 0.25, 'square', 0.12, -120); setTimeout(() => tone(90, 0.3, 'sawtooth', 0.12, -40), 90);
+    popText('KNAL!', it.x, it.y); hud();
+  });
+  let flash = 0;
+  // strength potion: drink it whenever you like, it works for 30 seconds
+  potBtn.addEventListener('pointerdown', (e) => {
+    e.stopPropagation(); wakeAudio();
+    if (!playing || power || up.potion <= 0) return;
+    up.potion--; saveShop(); power = true; powerT = POTION_S;
+    tone(400, 0.12, 'sine', 0.12, 300); setTimeout(() => tone(700, 0.18, 'sine', 0.12, 300), 110);
+    popText('Supersterk!', ORX - 11, ORY + 4); hud();
   });
 
   el.addEventListener('pointerdown', () => {
@@ -172,6 +212,11 @@ export function mount(root) {
     if (!playing) return;
     t += dt;
     timeLeft -= dt;
+    if (power) {
+      powerT -= dt; potBtn.querySelector('.bar').style.width = (100 * Math.max(0, powerT) / POTION_S) + '%';
+      if (powerT <= 0) { power = false; powerT = 0; potBtn.querySelector('.bar').style.width = '0'; tone(300, 0.2, 'sine', 0.08, -150); hud(); }
+      else if (Math.ceil(powerT) !== Math.ceil(powerT + dt)) hud();
+    }
     if (timeLeft <= 0) { timeLeft = 0; hud(); return endLevel(); }
     for (const it of items) {
       if (it.k !== 'bug') continue;
@@ -211,6 +256,7 @@ export function mount(root) {
           money += v; popText('+' + v, ORX, ORY - 2);
           if (hook.item.k === 'bug') popText('Gouden kever!', ORX, ORY + 6);
           if (v >= 60) sfx.win(); else if (hook.item.k.startsWith('stone')) sfx.tap(); else sfx.good();
+          if (money >= goal && money - v < goal) { popText('Doel gehaald!', ORX, ORY + 14); sfx.win(); }
           hook.item = null;
         }
         hook.state = 'swing';
@@ -225,17 +271,24 @@ export function mount(root) {
     if (Math.ceil(timeLeft) !== +$('.time').textContent || dynBtn.disabled === canDyn) hud();
   }
 
-  // no goal: the level ends when time is up or all treasure is in, and you always go on.
-  // Stars tell how much of the treasure you caught.
+  // The level ends when time is up or all treasure is in. Goal reached: on to the next level.
+  // Missed: the same level again. Either way what you caught goes into the piggy bank. Stars tell how much you caught.
   function endLevel() {
     if (!playing) return;
     playing = false;
-    power = false;
-    level++; store.set(lvKey, level); sfx.win();
-    reportScore('goudhaak', level - 1, { unit: 'niveaus' });
-    bank += money; saveShop(); hud();
+    power = false; powerT = 0;
+    bank += money; saveShop();
     const part = total ? money / total : 0;
-    closeDlg = dialog(el, { title: part >= 0.95 ? 'Alles binnen!' : 'Tijd om!', text: `Je hebt ${money} goud gevonden. In je spaarpot zit nu ${bank}.`, stars: part >= 0.8 ? 3 : part >= 0.5 ? 2 : 1, color: '#c98a00', buttons: [{ label: 'Naar de winkel', onClick: shop }, { label: 'Volgend niveau', alt: true, onClick: buildLevel }] });
+    if (money >= goal) {
+      level++; store.set(lvKey, level); sfx.win();
+      reportScore('goudhaak', level - 1, { unit: 'niveaus' });
+      hud();
+      closeDlg = dialog(el, { title: part >= 0.95 ? 'Alles binnen!' : 'Doel gehaald!', text: `Je hebt ${money} goud gevonden (doel: ${goal}). In je spaarpot zit nu ${bank}.`, stars: part >= 0.8 ? 3 : part >= 0.5 ? 2 : 1, color: '#c98a00', buttons: [{ label: 'Naar de winkel', onClick: shop }, { label: 'Volgend niveau', alt: true, onClick: buildLevel }] });
+    } else {
+      sfx.lose();
+      hud();
+      closeDlg = dialog(el, { title: 'Net niet!', text: `Je had ${money} goud, het doel was ${goal}. Je goud gaat wel in je spaarpot (${bank}). Probeer niveau ${level} nog eens!`, color: '#c98a00', buttons: [{ label: 'Naar de winkel', onClick: shop }, { label: 'Opnieuw', alt: true, onClick: buildLevel }] });
+    }
   }
 
   function shop() {
@@ -243,8 +296,8 @@ export function mount(root) {
     ov.className = 'gh-shop';
     const render = () => {
       ov.innerHTML = `<h2>Winkel</h2><div class="bank">🐷 Spaarpot: ${bank} goud</div><div class="grid">${SHOP.map((s) => {
-        const pr = s.price(up), max = s.k === 'reel' ? up.reel >= 3 : s.k === 'dyn' ? up.dyn >= 5 : s.k === 'potion' || s.k === 'time' ? up[s.k] >= 1 : false;
-        const own = s.k === 'reel' ? (up.reel ? '⚡'.repeat(up.reel) + ` (${up.reel}/3)` : '') : up[s.k] ? (s.k === 'dyn' ? `Je hebt er ${up.dyn}` : 'Gekocht!') : '';
+        const pr = s.price(up), max = s.k === 'reel' ? up.reel >= 3 : s.k === 'dyn' ? up.dyn >= KNAL_MAX : s.k === 'potion' ? up.potion >= POTION_MAX : s.k === 'time' ? up.time >= 1 : false;
+        const own = s.k === 'reel' ? (up.reel ? '⚡'.repeat(up.reel) + ` (${up.reel}/3)` : '') : up[s.k] ? (s.k === 'dyn' || s.k === 'potion' ? `Je hebt er ${up[s.k]}` : 'Gekocht!') : '';
         return `<div class="it"><div class="ic">${s.icon}</div><b>${s.name}</b><small>${s.text}</small><div class="own">${own}</div><button class="buy" data-k="${s.k}" ${max || pr > bank ? 'disabled' : ''}>${max ? 'Vol' : pr + ' goud'}</button></div>`;
       }).join('')}</div><button class="go">Start niveau ${level} ▶</button>`;
     };
@@ -418,7 +471,8 @@ export function mount(root) {
     for (const sx of [-6, 6]) { ctx.beginPath(); ctx.arc(sx, -1.2, 1.4, 0, TAU); ctx.arc(sx, 1.2, 1.4, 0, TAU); ctx.fill(); }
     ctx.restore();
     items.forEach(drawItem);
-    for (const b of booms) { ctx.globalAlpha = Math.min(1, b.life * 2); ctx.fillStyle = b.c; ctx.beginPath(); ctx.arc(b.x, b.y, 0.6 + b.life, 0, TAU); ctx.fill(); }
+    for (const b of booms) { ctx.globalAlpha = Math.min(1, b.life * 2); ctx.fillStyle = b.c; ctx.beginPath(); ctx.arc(b.x, b.y, 0.6 + b.life * 1.4, 0, TAU); ctx.fill(); }
+    if (flash > 0) { ctx.globalAlpha = flash * 0.55; ctx.fillStyle = '#fff6c2'; ctx.fillRect(0, 0, 100, WH); flash = Math.max(0, flash - 0.06); }
     ctx.globalAlpha = 1;
     const w = drawMiner();
     // rope from the winch drum over the pulley down to the claw
@@ -441,7 +495,7 @@ export function mount(root) {
     draw();
   }
 
-  el._dbg = () => ({ up, bank, hook, power, items, endNow() { timeLeft = 0.01; } }); // for tests
+  el._dbg = () => ({ up, bank, hook, power, powerT, items, goal, money, level, endNow() { timeLeft = 0.01; } }); // for tests
   buildLevel();
   raf = requestAnimationFrame(frame);
   return { destroy() { cancelAnimationFrame(raf); stopFit(); closeDlg && closeDlg(); el.remove(); } };
