@@ -66,7 +66,7 @@ const CSS = `
 .gh-shop>:first-child{margin-top:auto}.gh-shop>:last-child{margin-bottom:auto}
 .gh-shop h2{margin:0;color:#ffd23f;font:30px Bungee,system-ui,sans-serif;text-shadow:0 3px 0 #5a3a10}
 .gh-shop .bank{color:#fff;font:900 18px Nunito,sans-serif}
-.gh-shop .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:8px;width:min(780px,100%)}
+.gh-shop .grid{display:grid;/* compact rows: icon | text | button */grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:8px;width:min(780px,100%)}
 .gh-shop .it{background:#fff6e0;border-radius:16px;padding:8px 10px;color:#3b2414;display:grid;grid-template-columns:46px 1fr 108px;align-items:center;gap:10px;text-align:left}
 .gh-shop .it .ic{font-size:34px;line-height:1;display:grid;place-items:center}
 .gh-shop .it b{display:block;font:900 16px/1.15 Nunito,sans-serif}
