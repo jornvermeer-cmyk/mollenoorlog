@@ -105,7 +105,7 @@ export function mount(root) {
 
   // The mine has the same size on every screen (100 wide, WH high, like an old wide PC screen), so a phone,
   // an iPad upright or sideways and a computer all get the same chances. It is scaled to fit and centred;
-  // the space around it is filled with more desert sky and solid rock.
+  // the space around it is filled with more desert sky and solid rock (wooden beams mark the mine's edge).
   const WH = 90;
   let W = 300, H = 500, dpr = 1, sc = 3, ox = 0, oy = 0;
   const stopFit = fitCanvas(cv, (w, h, d) => {
