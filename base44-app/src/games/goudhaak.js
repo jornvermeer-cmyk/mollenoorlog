@@ -1,7 +1,7 @@
 // Goudgraai: a gold prospector with a cowboy hat cranks a winch over a mine shaft; the grabber swings below it. Tap to shoot it down, haul up gold and diamonds before time runs out.
 // Every level has a goal: only the gold caught in that level counts, so buying things never makes a level harder.
 // Empty the whole mine (all gold, diamonds, bags and the beetle) before time runs out and every second left
-// gives 100 bonus gold.
+// gives 100 bonus gold (stones may stay behind).
 // Miss the goal and you lose a life and try the same level again (what you caught still goes into the piggy bank).
 // A game has 3 lives: when they are gone it is game over and you start again at level 1 with an empty piggy bank
 // and shop. The highscore is the furthest level you finished in one game (same score as before, so old records count).
