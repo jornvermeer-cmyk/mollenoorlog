@@ -393,6 +393,7 @@ export function mount(root) {
 
   function render() {
     if (!svg) return;
+    const cd = el.querySelector('.ws-cdlg'); if (cd && +cd.dataset.pi !== g.cur) cd.remove(); // a cards window never stays open into someone else's turn
     const can = new Set(), cur = g.cur;
     if (!P().ai && !busy) {
       if (g.phase === 'attack' && g.sel && !g.pending) enemyN(g, g.sel).forEach((n) => can.add(n));
@@ -542,14 +543,14 @@ export function mount(root) {
     if (P().ai) { aiTurn(); return; }
     const humans = g.players.filter((p) => !p.ai && !p.out).length;
     if (humans > 1) banner(`${P().name} is aan de beurt`);
-    if (P().cards.length >= 5) later(cardsDialog, 300);
+    if (P().cards.length >= 5) cardsDialog(); // straight away, before any army is placed
   }
 
   // ---------- cards ----------
   function cardsDialog() {
-    if (el.querySelector('.ws-cards')) return; // already open
-    const p = P(); let pick = [];
-    const ov = document.createElement('div'); ov.className = 'ws-ov';
+    if (el.querySelector('.ws-cards') || P().ai || g.phase === 'over') return; // already open, or not a person's turn
+    const pi = g.cur, p = P(); let pick = [];
+    const ov = document.createElement('div'); ov.className = 'ws-ov ws-cdlg'; ov.dataset.pi = pi;
     const must = p.cards.length >= 5;
     const draw = () => {
       const v = setValue(pick.map((i) => p.cards[i]));
@@ -560,7 +561,8 @@ export function mount(root) {
         <div class="ws-row"><button class="ws-btn go" data-t ${v ? '' : 'disabled'}>Inwisselen${v ? ` voor ${v}` : ''}</button>${must ? '' : '<button class="ws-btn" data-x>Later</button>'}</div></div>`;
       ov.querySelectorAll('[data-i]').forEach((c) => c.addEventListener('click', () => { const i = +c.dataset.i; pick = pick.includes(i) ? pick.filter((x) => x !== i) : pick.length < 3 ? [...pick, i] : pick; sfx.tap?.(); draw(); }));
       ov.querySelector('[data-t]').addEventListener('click', () => {
-        const got = trade(g, g.cur, pick); if (!got) return;
+        if (g.cur !== pi) { ov.remove(); return; }
+        const got = trade(g, pi, pick); if (!got) return;
         sfx.win?.(); ov.remove(); save();
         if (P().cards.length >= 5) cardsDialog();
         render();
