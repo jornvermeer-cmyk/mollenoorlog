@@ -3,7 +3,7 @@
 // Our own twist: our own map of 44 areas, fixed card values (3 soldiers 4, 3 riders 6, 3 cannons 8, one of each 10)
 // and a short game: the first to hold 30 areas wins.
 import { injectCss, players as profiles, sfx, store, tone, wakeAudio, esc } from './common.js';
-import { W, H, CONT, SEA, AREAS } from './wereldstrijd-kaart.js';
+import { W, H, CONT, SEA, AREAS, OUTLINE } from './wereldstrijd-kaart.js';
 
 const COLORS = [['rood', '#e63946'], ['blauw', '#2f6fe0'], ['groen', '#2a9d4a'], ['geel', '#e9b800'], ['paars', '#8e44ad'], ['oranje', '#f77f00'], ['roze', '#ff5fa2'], ['zwart', '#3a3d45']];
 const BY = Object.fromEntries(AREAS.map((a) => [a.id, a]));
@@ -13,6 +13,7 @@ const SETVAL = { soldaat: 4, ruiter: 6, kanon: 8, mix: 10 };
 const SNEL = 30, SNEL2 = 36; // a short game: this many areas (with 2 players, who start with 22 each: more)
 const snel = (g) => (g.players.length === 2 ? SNEL2 : SNEL);
 const SAVE = 'ws-save';
+const CC = Object.fromEntries(CONT.map((c) => [c.id, c.color]));
 
 // ---------- the card pictures (our own drawings) ----------
 const ICON = {
@@ -44,7 +45,7 @@ const CSS = `
 .ws-map .ar.can{stroke:#fff;stroke-width:1.8;animation:wsglow .7s infinite alternate}
 @keyframes wsglow{from{stroke-opacity:1}to{stroke-opacity:.2}}
 .ws-map .sea{stroke:#cfe7ff;stroke-width:1;stroke-dasharray:3 3;fill:none;opacity:.7}
-.ws-map .bd circle{stroke:#fff;stroke-width:1.4}
+.ws-map .bd circle{stroke:#fff;stroke-width:1.6;filter:drop-shadow(0 0 1.2px rgba(0,0,0,.7))}
 .ws-map .bd.pop{animation:wsPop .45s ease-out;transform-box:fill-box;transform-origin:center}@keyframes wsPop{0%{transform:scale(2.2);opacity:0}60%{transform:scale(.9);opacity:1}100%{transform:scale(1)}}
 .ws-map .bd text{font:900 9px Nunito,sans-serif;fill:#fff;text-anchor:middle;dominant-baseline:central;pointer-events:none}
 .ws-map .bd.sel circle{stroke:#ffd23f;stroke-width:2.6}
@@ -52,9 +53,15 @@ const CSS = `
 .ws-map:not(.zoomed) .lbl.sm{display:none}
 .ws-zoom{position:absolute;right:8px;top:8px;display:flex;flex-direction:column;gap:6px}
 .ws-zoom button{width:44px;height:44px;border-radius:12px;border:0;background:rgba(255,255,255,.9);font:900 22px Nunito,sans-serif;color:#14263d}
-.ws-leg{position:absolute;left:8px;bottom:8px;background:rgba(0,0,0,.35);border-radius:12px;padding:6px 10px;font:800 12px/1.5 Nunito,sans-serif}
-.ws-leg{cursor:pointer}.ws-leg b{display:block}.ws-leg.shut div{display:none}
-.ws-leg span{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+.ws-map .outl path{fill:none;stroke:#0d2238;stroke-width:2.2;stroke-linejoin:round;pointer-events:none;opacity:.9}
+.ws-conts{flex:0 0 auto;display:flex;gap:5px;padding:5px 8px 0;background:#0b2238;overflow-x:auto;scrollbar-width:none}
+.ws-ct{flex:1 0 auto;display:flex;align-items:center;gap:5px;background:rgba(255,255,255,.08);border-radius:10px;padding:4px 8px;font:800 13px Nunito,sans-serif;white-space:nowrap;border:2px solid transparent}
+.ws-ct .sw{width:14px;height:14px;border-radius:4px;background:var(--c);flex:0 0 auto;box-shadow:inset 0 0 0 1.5px rgba(0,0,0,.3)}
+.ws-ct em{font-style:normal;color:#ffd23f;font-weight:900}.ws-ct small{font-weight:800;color:#a9bfd6;font-size:11.5px}
+.ws-ct.whole{border-color:var(--o)}.ws-ct.whole small{color:#fff}
+.ws-tb .ws-btn{white-space:nowrap}
+@media (max-width:900px){.ws-vl{display:none}}
+@media (max-height:450px){.ws-ct{font-size:11.5px;padding:2px 6px}.ws-ct small{font-size:10.5px}.ws-conts{padding-top:3px}}
 .ws-bar{flex:0 0 auto;display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 10px calc(8px + env(safe-area-inset-bottom));background:#0b2238;min-height:64px}
 .ws-msg{flex:1 1 200px;font:800 16px/1.25 Nunito,sans-serif}
 .ws-msg b{color:#ffd23f}
@@ -336,18 +343,21 @@ export function mount(root) {
 
   // ---------- the board ----------
   let vb = { x: 0, y: 0, w: W, h: H };
-  let svg, mapw, bar, top, diceEl;
+  let svg, mapw, bar, top, diceEl, conts;
+  // colour the board by continent (like a real board, armies show who owns what) or by player
+  let view = store.get('ws-view', 'cont') === 'pl' ? 'pl' : 'cont';
   function play() {
     el.innerHTML = `<div class="ws-top"></div><div class="ws-mapw"><svg class="ws-map" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet">
       <g class="seas">${SEA.map(([a, b]) => { const A = BY[a], B = BY[b]; if (a === 'ala' && b === 'vro') return `<path class="sea" d="M${A.x} ${A.y} L-4 ${A.y - 6}"/><path class="sea" d="M${B.x} ${B.y} L${W + 4} ${B.y - 10}"/>`; return `<path class="sea" d="M${A.x} ${A.y} L${B.x} ${B.y}"/>`; }).join('')}</g>
       <g class="ars">${AREAS.map((a) => `<path class="ar" data-id="${a.id}" d="${a.d}"/>`).join('')}</g>
+      <g class="outl">${CONT.map((c) => `<path d="${OUTLINE[c.id]}"/>`).join('')}</g>
       <g class="lbls">${AREAS.map((a) => `<text class="lbl ${a.c === 'eu' || ['jko', 'mam'].includes(a.id) ? 'sm' : ''}" x="${a.x}" y="${a.y + 15}">${esc(a.name)}</text>`).join('')}</g>
-      <g class="bds">${AREAS.map((a) => `<g class="bd" data-id="${a.id}"><circle cx="${a.x}" cy="${a.y}" r="8"/><text x="${a.x}" y="${a.y + 0.5}"></text></g>`).join('')}</g>
+      <g class="bds">${AREAS.map((a) => `<g class="bd" data-id="${a.id}"><circle cx="${a.x}" cy="${a.y}" r="9"/><text x="${a.x}" y="${a.y + 0.5}"></text></g>`).join('')}</g>
     </svg><div class="ws-zoom"><button data-z="in">+</button><button data-z="out">−</button></div>
-    <div class="ws-leg ${mapSmall() ? 'shut' : ''}"><b>🌍 Bonus per werelddeel</b>${CONT.map((c) => `<div><span style="background:${c.color}"></span>${c.name} +${c.bonus}</div>`).join('')}</div></div><div class="ws-bar"></div>`;
+    </div><div class="ws-conts"></div><div class="ws-bar"></div>`;
     svg = el.querySelector('svg'); mapw = el.querySelector('.ws-mapw'); bar = el.querySelector('.ws-bar'); top = el.querySelector('.ws-top');
     el.querySelectorAll('[data-z]').forEach((b) => b.addEventListener('click', () => zoomBy(b.dataset.z === 'in' ? 0.6 : 1 / 0.6)));
-    const leg = el.querySelector('.ws-leg'); leg.addEventListener('click', () => leg.classList.toggle('shut'));
+    conts = el.querySelector('.ws-conts');
     setupGestures();
     render();
     turn();
@@ -405,14 +415,22 @@ export function mount(root) {
       const hidden = g.phase === 'deal' && g.dealOrder.indexOf(a.id) >= (g.dealt || 0);
       const c = hidden ? '#c9d3de' : col(g.owner[a.id]);
       bd.style.display = hidden ? 'none' : '';
-      p.style.fill = c; p.classList.toggle('sel', g.sel === a.id || g.target === a.id); p.classList.toggle('can', can.has(a.id));
+      p.style.fill = hidden ? c : view === 'cont' ? CC[a.c] : c; p.classList.toggle('sel', g.sel === a.id || g.target === a.id); p.classList.toggle('can', can.has(a.id));
       bd.querySelector('circle').style.fill = c; bd.querySelector('text').textContent = g.armies[a.id]; bd.classList.toggle('sel', g.sel === a.id || g.target === a.id);
     }
     top.innerHTML = g.players.map((p, i) => `<div class="ws-pl ${i === cur ? 'now' : ''} ${p.out ? 'out' : ''}"><i style="background:${p.color}"></i>${esc(p.name)} <small>${areasOf(g, i).length}🗺️ ${p.cards.length ? p.cards.length + '🃏' : ''}</small></div>`).join('')
-      + `<div class="ws-tb">${g.goal === 'missie' && me() >= 0 ? '<button class="ws-btn ws-sm" data-mis>🎯 Missie</button>' : ''}<button class="ws-btn ws-sm" data-fast>${fast ? '⏩ Snel' : '▶ Rustig'}</button><button class="ws-btn ws-sm" data-new>Nieuw</button></div>`;
+      + `<div class="ws-tb">${g.goal === 'missie' && me() >= 0 ? '<button class="ws-btn ws-sm" data-mis>🎯 Missie</button>' : ''}<button class="ws-btn ws-sm" data-view>🎨<span class="ws-vl"> ${view === 'cont' ? 'Werelddelen' : 'Spelers'}</span></button><button class="ws-btn ws-sm" data-fast>${fast ? '⏩ Snel' : '▶ Rustig'}</button><button class="ws-btn ws-sm" data-new>Nieuw</button></div>`;
     top.querySelector('[data-mis]')?.addEventListener('click', showMission);
+    top.querySelector('[data-view]').addEventListener('click', () => { view = view === 'cont' ? 'pl' : 'cont'; store.set('ws-view', view); render(); });
     top.querySelector('[data-fast]').addEventListener('click', () => { fast = !fast; store.set('ws-fast', fast); render(); });
     top.querySelector('[data-new]').addEventListener('click', () => { if (confirm('Dit spel stoppen en een nieuw spel beginnen?')) { stopAll(); store.set(SAVE, null); g = null; setup(); } });
+    // the continents along the bottom: colour, bonus, how many of its areas you hold, and who owns it whole
+    const meI = me();
+    conts.innerHTML = CONT.map((c) => {
+      const as = AREAS.filter((a) => a.c === c.id), o = g.owner[as[0].id], whole = as.every((a) => g.owner[a.id] === o) && g.phase !== 'deal';
+      const mine = meI >= 0 ? as.filter((a) => g.owner[a.id] === meI).length : 0;
+      return `<div class="ws-ct ${whole ? 'whole' : ''}" style="--c:${c.color}${whole ? `;--o:${col(o)}` : ''}"><span class="sw"></span><b>${c.name}</b> <em>+${c.bonus}</em> <small>${whole ? `👑 ${esc(g.players[o].name)}` : `jij ${mine}/${as.length}`}</small></div>`;
+    }).join('');
     renderBar();
   }
   const btn = (label, cls, fn, dis = false) => { const b = document.createElement('button'); b.className = 'ws-btn ' + cls; b.innerHTML = label; b.disabled = dis; b.addEventListener('click', () => { if (!busy) { sfx.tap?.(); fn(); } }); return b; };
