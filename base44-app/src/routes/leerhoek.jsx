@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { GameShell } from "@/components/GameShell";
 import { mount } from "@/games/leerhoek";
-// Learning games that follow each child's level (writing, counting and sums, the clock); the game has its own menu and finds each child's level itself, so no level picker. It covers language, maths, the world and logical thinking.
+// Learning games that follow each child's level (writing, counting and sums, the clock); the game has its own menu and finds each child's level itself, so no level picker. It covers language, maths, the world and logical thinking, all answered by tapping.
 
 export const Route = createFileRoute("/leerhoek")({
   ssr: false,
