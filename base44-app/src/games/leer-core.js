@@ -33,7 +33,7 @@ export const STRANDS = [...SCHRIFT, ...REKEN, ...TAAL, ...WERELD];
 export const SECTIONS = [['taal', 'Taal'], ['rekenen', 'Rekenen'], ['wereld', 'Wereld'], ['slim', 'Slim']];
 export const DOMAINS = [
   { id: 'schrijven', sec: 'taal', name: 'Letters schrijven', emoji: '✏️', color: '#ff7a59', strands: ['lijnen', 'klein', 'groot'] },
-  { id: 'klanken', sec: 'taal', name: 'Klanken', emoji: '🔤', color: '#f15bb5', strands: ['klank1', 'klank2', 'klank3'], place: true },
+  { id: 'klanken', sec: 'taal', name: 'Klanken', emoji: '🔤', color: '#f15bb5', strands: ['klank1', 'klank2', 'klank3', 'klank4'], place: true },
   { id: 'woorden', sec: 'taal', name: 'Woorden schrijven', emoji: '📝', color: '#ff9f1c', strands: ['woord1', 'woord2'] },
   { id: 'lezen', sec: 'taal', name: 'Lezen', emoji: '📖', color: '#9b5de5', strands: ['lezen'], place: true },
   { id: 'spelling', sec: 'taal', name: 'Spelling', emoji: '✍️', color: '#e76f51', strands: ['spel1', 'spel2'], place: true },

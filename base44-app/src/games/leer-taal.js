@@ -20,8 +20,8 @@ function gap(items, opts, hint) {
     return { prompt: 'Welke klank mist er?', say: `${w}. Welke letters missen er in ${w}?`, view: { kind: 'pic', emoji: e, word: shown, gapWord: w }, answers: opts, right: part, hint, sayAnswer: null };
   });
 }
-const A = [['kat', '🐱', 'a'], ['bal', '⚽', 'a'], ['jas', '🧥', 'a'], ['lamp', '💡', 'a'], ['tak', '🌿', 'a'], ['kaas', '🧀', 'aa'], ['maan', '🌙', 'aa'], ['taart', '🎂', 'aa'], ['raam', '🪟', 'aa'], ['schaap', '🐑', 'aa'], ['paard', '🐴', 'aa'], ['haan', '🐓', 'aa']];
-const O = [['pop', '🪆', 'o'], ['sok', '🧦', 'o'], ['vos', '🦊', 'o'], ['rok', '👗', 'o'], ['zon', '☀️', 'o'], ['boot', '⛵', 'oo'], ['boom', '🌳', 'oo'], ['roos', '🌹', 'oo'], ['oor', '👂', 'oo'], ['kool', '🥬', 'oo'], ['brood', '🍞', 'oo']];
+const A = [['kat', '🐱', 'a'], ['bal', '⚽', 'a'], ['jas', '🧥', 'a'], ['lamp', '💡', 'a'], ['tak', '🌿', 'a'], ['kaas', '🧀', 'aa'], ['maan', '🌙', 'aa'], ['taart', '🎂', 'aa'], ['raam', '🪟', 'aa'], ['schaap', '🐑', 'aa'], ['paard', '🐴', 'aa'], ['haan', '🐓', 'aa'], ['pan', '🍳', 'a'], ['zak', '🛍️', 'a'], ['taak', '📋', 'aa'], ['haas', '🐇', 'aa']];
+const O = [['pop', '🪆', 'o'], ['sok', '🧦', 'o'], ['vos', '🦊', 'o'], ['rok', '👗', 'o'], ['zon', '☀️', 'o'], ['boot', '⛵', 'oo'], ['boom', '🌳', 'oo'], ['roos', '🌹', 'oo'], ['oor', '👂', 'oo'], ['kool', '🥬', 'oo'], ['brood', '🍞', 'oo'], ['bos', '🌲', 'o'], ['kop', '☕', 'o'], ['rook', '💨', 'oo'], ['hoorn', '📯', 'oo']];
 const E = [['bed', '🛏️', 'e'], ['pet', '🧢', 'e'], ['mes', '🔪', 'e'], ['tent', '⛺', 'e'], ['pen', '🖊️', 'e'], ['web', '🕸️', 'e'], ['been', '🦵', 'ee'], ['zee', '🌊', 'ee'], ['peer', '🍐', 'ee'], ['beer', '🐻', 'ee'], ['veer', '🪶', 'ee'], ['steen', '🪨', 'ee']];
 const U = [['bus', '🚌', 'u'], ['mug', '🦟', 'u'], ['hut', '🛖', 'u'], ['kus', '💋', 'u'], ['vuur', '🔥', 'uu'], ['muur', '🧱', 'uu'], ['uur', '⏰', 'uu'], ['stuur', '🛞', 'uu'], ['duur', '💰', 'uu']];
 const I = [['vis', '🐟', 'i'], ['kip', '🐔', 'i'], ['ring', '💍', 'i'], ['lift', '🛗', 'i'], ['pil', '💊', 'i'], ['fiets', '🚲', 'ie'], ['brief', '✉️', 'ie'], ['vlieg', '🪰', 'ie'], ['tien', '🔟', 'ie'], ['ziek', '🤒', 'ie']];
@@ -90,7 +90,14 @@ function english(set) {
     : { prompt: `Hoe zeg je "${nlw}" in het Engels?`, say: `Hoe zeg je ${nlw} in het Engels?`, view: { kind: 'text', text: e, big: true }, answers: choices(en, list.map((x) => x[0]), 3), right: en, sayAnswerLang: 'en' }));
 }
 
-export const WORD_PIC = Object.fromEntries([...WORDS, ...A, ...O, ...E, ...U, ...I, ...TWEE, ...EIIJ, ...AUOU, ['pan', '🍳'], ['fles', '🍾'], ['kast', '🗄️'], ['bloem', '🌸'], ['ster', '⭐'], ['slang', '🐍'], ['lamp', '💡'], ['tent', '⛺'], ['trein', '🚂']].map((x) => [x[0], x[1]]));
+// hear a word, tap how it is written: short or long sound. The picture is there too, for devices without a voice.
+const HOOR = [['man', '👨', 'maan'], ['maan', '🌙', 'man'], ['bom', '💣', 'boom'], ['boom', '🌳', 'bom'], ['pen', '🖊️', 'peen'], ['peen', '🥕', 'pen'], ['vis', '🐟', 'vies'], ['vies', '🤢', 'vis'], ['zon', '☀️', 'zoon'], ['zoon', '👦', 'zon'], ['kop', '☕', 'koop'], ['tak', '🌿', 'taak'], ['bus', '🚌', 'buis'], ['rok', '👗', 'rook'], ['rook', '💨', 'rok']];
+const SCH = [['schaap', '🐑', 'sch'], ['school', '🏫', 'sch'], ['schoen', '👟', 'sch'], ['schip', '🚢', 'sch'], ['schaar', '✂️', 'sch'], ['schelp', '🐚', 'sch'], ['schommel', '🛝', 'sch'], ['slak', '🐌', 's'], ['sok', '🧦', 's'], ['soep', '🍲', 's']];
+const CHG = [['lachen', '😂', 'ch'], ['nacht', '🌃', 'ch'], ['licht', '💡', 'ch'], ['acht', '8️⃣', 'ch'], ['dochter', '👧', 'ch'], ['geit', '🐐', 'g'], ['goud', '🥇', 'g'], ['berg', '⛰️', 'g'], ['vlag', '🚩', 'g'], ['oog', '👁️', 'g'], ['vogel', '🐦', 'g']];
+const EEUW = [['leeuw', '🦁', 'eeuw'], ['sneeuw', '❄️', 'eeuw'], ['meeuw', '🕊️', 'eeuw'], ['nieuw', '🆕', 'ieuw'], ['kieuw', '🐟', 'ieuw'], ['duwen', '🫸', 'uw'], ['ruw', '🪵', 'uw']];
+const AAI = [['haai', '🦈', 'aai'], ['kraai', '🐦‍⬛', 'aai'], ['draaien', '🌀', 'aai'], ['hooi', '🌾', 'ooi'], ['mooi', '✨', 'ooi'], ['kooi', '🐹', 'ooi'], ['koeien', '🐄', 'oei'], ['groeien', '🌱', 'oei'], ['boei', '🛟', 'oei']];
+
+export const WORD_PIC = Object.fromEntries([...HOOR, ...SCH, ...CHG, ...EEUW, ...AAI, ...WORDS, ...A, ...O, ...E, ...U, ...I, ...TWEE, ...EIIJ, ...AUOU, ['pan', '🍳'], ['fles', '🍾'], ['kast', '🗄️'], ['bloem', '🌸'], ['ster', '⭐'], ['slang', '🐍'], ['lamp', '💡'], ['tent', '⛺'], ['trein', '🚂']].map((x) => [x[0], x[1]]));
 
 const vowelGap = (set, opts) => gap(set, opts, opts.length === 2 ? `Korte klank: één letter (${opts[0]}). Lange klank: twee letters (${opts[1]}).` : 'Zeg het woord langzaam. Welke klank hoor je in het midden?');
 
@@ -110,6 +117,7 @@ export const STRANDS = [
       { id: 'kk-e', label: 'e of ee', ask: vowelGap(E, ['e', 'ee']) },
       { id: 'kk-u', label: 'u of uu', ask: vowelGap(U, ['u', 'uu']) },
       { id: 'kk-i', label: 'i of ie', ask: vowelGap(I, ['i', 'ie']) },
+      { id: 'kk-hoor', label: 'luisteren: kort of lang', ask: fromList(HOOR, ([w, e, other]) => ({ prompt: 'Welk woord hoor je?', say: w, view: { kind: 'text', text: e, big: true }, answers: shuffle([w, other]), right: w, hint: 'Luister goed: hoor je een korte klank (man) of een lange klank (maan)? Tik op 🔊 om het nog eens te horen.' })) },
       { id: 'kk-e3', label: 'drie e-klanken: è, ee, uh', ask: fromList(E3.map((x) => [x.join('|'), ...x]), ([, w, e, i, k]) => ({ prompt: 'Hoe klinkt de gekleurde e?', say: `${w}. Hoe klinkt de gekleurde e in ${w}?`, view: { kind: 'pic', emoji: e, word: w, mark: [i, 1] }, answers: E3A, right: k, hint: 'è zoals in bed, ee zoals in lezen, uh zoals in de. Hak het woord in stukjes: le-zen.' })) },
       { id: 'kk-open', label: 'één of twee letters (bo-men)', ask: fromList(OPEN, ([ok, bad, e]) => ({ prompt: 'Hoe schrijf je het?', say: `Hoe schrijf je ${ok}?`, view: { kind: 'text', text: e, big: true }, answers: shuffle([ok, bad]), right: ok, hint: 'Hak het woord: bo-men. Eindigt het stukje met de klank (bo-), dan is één letter genoeg.' })) },
     ],
@@ -119,6 +127,14 @@ export const STRANDS = [
       { id: 'kk-twee', label: 'ui, oe, eu, ie', ask: gap(TWEE, ['ui', 'oe', 'eu', 'ie'], 'ui zoals in huis, oe zoals in koe, eu zoals in neus, ie zoals in fiets.') },
       { id: 'kk-eiij', label: 'ei of ij', ask: gap(EIIJ, ['ei', 'ij'], 'ei en ij klinken hetzelfde. Je moet onthouden hoe je het woord schrijft: ei (korte ei), ijs (lange ij).') },
       { id: 'kk-auou', label: 'au of ou', ask: gap(AUOU, ['au', 'ou'], 'au en ou klinken hetzelfde. Je moet onthouden hoe je het woord schrijft.') },
+    ],
+  },
+  {
+    id: 'klank4', domain: 'klanken', name: 'Lastige klanken', jump: true, skills: [
+      { id: 'kk-sch', label: 'sch of s', ask: gap(SCH, ['sch', 's', 'sg'], 'Aan het begin van een woord schrijf je sch, ook al hoor je s-g: schaap, school.') },
+      { id: 'kk-chg', label: 'ch of g', ask: gap(CHG, ['ch', 'g'], 'ch en g klinken bijna hetzelfde. Na een korte klank staat vaak ch (lachen, nacht). Je moet het woord onthouden.') },
+      { id: 'kk-eeuw', label: 'eeuw, ieuw of uw', ask: gap(EEUW, ['eeuw', 'ieuw', 'uw'], 'eeuw zoals in leeuw, ieuw zoals in nieuw, uw zoals in duwen.') },
+      { id: 'kk-aai', label: 'aai, ooi of oei', ask: gap(AAI, ['aai', 'ooi', 'oei'], 'aai zoals in haai, ooi zoals in mooi, oei zoals in koeien.') },
     ],
   },
   { id: 'woord1', domain: 'woorden', name: 'Korte woorden', skills: [{ id: 'wo-kort', label: 'korte woorden (vis, kat)', write: { kind: 'woord', words: ['vis', 'kat', 'bus', 'pop', 'zon', 'mes', 'pet', 'sok', 'kip', 'pan', 'bed', 'web'] } }, { id: 'wo-lang', label: 'woorden met aa, oo, ee, uu', write: { kind: 'woord', words: ['maan', 'boom', 'vuur', 'roos', 'been', 'peer', 'kaas', 'zee'] } }] },
