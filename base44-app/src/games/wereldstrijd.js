@@ -2,7 +2,7 @@
 // A turn: get new armies (more for whole continents and for traded cards), attack with dice, then move once.
 // Our own twist: our own map of 44 areas, fixed card values (3 soldiers 4, 3 riders 6, 3 cannons 8, one of each 10)
 // and a short game: the first to hold 30 areas wins.
-import { injectCss, sfx, store, tone, wakeAudio, esc } from './common.js';
+import { injectCss, players as profiles, sfx, store, tone, wakeAudio, esc } from './common.js';
 import { W, H, CONT, SEA, AREAS } from './wereldstrijd-kaart.js';
 
 const COLORS = [['rood', '#e63946'], ['blauw', '#2f6fe0'], ['groen', '#2a9d4a'], ['geel', '#e9b800'], ['paars', '#8e44ad'], ['oranje', '#f77f00'], ['roze', '#ff5fa2'], ['zwart', '#3a3d45']];
@@ -60,6 +60,9 @@ const CSS = `
 .ws-dice{position:absolute;left:50%;top:10px;transform:translateX(-50%);background:rgba(10,25,45,.92);border-radius:16px;padding:8px 14px;display:flex;gap:14px;align-items:center;font:900 15px Nunito,sans-serif;pointer-events:none;box-shadow:0 6px 20px rgba(0,0,0,.4)}
 .ws-dice .d{font-size:40px;line-height:1}.ws-dice .a{color:#ff8a8a}.ws-dice .v{color:#fff}
 .ws-ov{position:absolute;inset:0;background:rgba(5,15,30,.72);display:flex;align-items:center;justify-content:center;z-index:5;padding:12px}
+.ws-setup{position:absolute;inset:0;overflow-y:auto;-webkit-overflow-scrolling:touch;touch-action:pan-y;display:flex;justify-content:center;align-items:flex-start;padding:14px;background:radial-gradient(circle at 50% 30%,#2a6d9e,#0f2f4f)}
+.ws-setup .ws-card{margin:auto 0}
+.ws-col{width:52px;height:52px;border-radius:50%;border:4px solid #fff;box-shadow:0 0 0 2px #14263d;cursor:pointer}.ws-col.on{box-shadow:0 0 0 4px #14263d,0 0 0 7px #ffd23f;transform:scale(1.08)}
 .ws-card{background:#fff8e6;color:#14263d;border-radius:22px;padding:18px;max-width:640px;width:100%;max-height:100%;overflow:auto;box-shadow:0 10px 40px rgba(0,0,0,.5)}
 .ws-card h2{margin:0 0 10px;font:900 26px Nunito,sans-serif;text-align:center}
 .ws-card p{font:700 16px/1.4 Nunito,sans-serif;margin:6px 0}
@@ -82,12 +85,12 @@ function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.fl
 const roll = (n) => Array.from({ length: n }, () => 1 + Math.floor(Math.random() * 6)).sort((a, b) => b - a);
 
 // ---------- rules (no DOM) ----------
-function newGame(seats, goal) {
-  const players = seats.map((s, i) => ({ name: s.ai ? `Computer ${i + 1}` : s.name || `Speler ${i + 1}`, color: s.color, ai: s.ai, cards: [], out: false }));
+function newGame(seats, goal, level = 1) {
+  const players = seats.map((s, i) => ({ name: s.ai ? `Computer ${i}` : s.name || `Speler ${i + 1}`, color: s.color, ai: s.ai, cards: [], out: false }));
   const owner = {}, armies = {};
   const ids = shuffle(AREAS.map((a) => a.id));
   ids.forEach((id, i) => { owner[id] = i % players.length; armies[id] = 1; });
-  const g = { players, owner, armies, cur: 0, round: 1, phase: 'place', reinf: 0, conquered: false, goal, deck: [], discard: [], sets: 0, log: [] };
+  const g = { players, owner, armies, level, cur: 0, round: 1, phase: 'place', reinf: 0, conquered: false, goal, deck: [], discard: [], sets: 0, log: [] };
   // the rest of the starting armies: spread over each player's own areas, a little more on the borders
   players.forEach((p, pi) => {
     const mine = ids.filter((id) => owner[id] === pi);
@@ -110,7 +113,7 @@ function reinforcements(g, pi) {
   return Math.max(3, Math.floor(n / 3)) + contsOf(g, pi).reduce((s, c) => s + c.bonus, 0);
 }
 function startTurn(g) {
-  g.phase = 'place'; g.reinf = reinforcements(g, g.cur); g.conquered = false; g.sel = null; g.target = null; g.pending = null;
+  g.phase = 'place'; g.reinf = reinforcements(g, g.cur) + (g.level === 2 && g.players[g.cur].ai ? 3 : 0); // hard: 3 extra g.conquered = false; g.sel = null; g.target = null; g.pending = null;
 }
 // the value of three cards, or 0 if they are no set
 function setValue(cs) {
@@ -200,12 +203,18 @@ function aiFocus(g, pi) {
   }
   return best?.c;
 }
+// a person's turn (only in tests, where a robot plays for them) counts as normal
+const lvl = (g, pi = g.cur) => (!g.players[pi]?.ai ? 1 : g.level == null ? 1 : g.level);
+// on easy, the computers would rather fight each other than you
+const spare = (g, pi, n) => (lvl(g, pi) === 0 && !g.players[g.owner[n]].ai ? 4 : 0);
+// does someone else own this whole continent? Then breaking it is worth a lot
+const enemyCont = (g, id, pi) => { const c = BY[id].c, o = g.owner[id]; return o !== pi && AREAS.every((a) => a.c !== c || g.owner[a.id] === o); };
 function aiPlaceTarget(g, pi) {
-  const focus = aiFocus(g, pi);
+  const focus = aiFocus(g, pi), L = lvl(g, pi);
   let best = null;
   for (const id of areasOf(g, pi)) {
     for (const n of enemyN(g, id)) {
-      const s = g.armies[id] - g.armies[n] + (BY[n].c === focus ? 4 : 0) + Math.random();
+      const s = L === 0 ? Math.random() * 10 - spare(g, pi, n) : g.armies[id] - g.armies[n] + (BY[n].c === focus ? 4 : 0) + (L === 2 && enemyCont(g, n, pi) ? 5 : 0) + Math.random();
       if (!best || s > best.s) best = { s, id };
     }
   }
@@ -216,10 +225,11 @@ function aiAttackPair(g, pi) {
   let best = null;
   for (const id of areasOf(g, pi)) {
     if (g.armies[id] < 3) continue;
+    const L = lvl(g, pi), need = [3, 2, 2][L];
     for (const n of enemyN(g, id)) {
       const diff = g.armies[id] - g.armies[n];
-      if (diff < 2) continue;
-      const s = diff + (BY[n].c === focus ? 3 : 0) + (g.armies[n] === 1 ? 2 : 0);
+      if (diff < need + spare(g, pi, n)) continue;
+      const s = diff + (L ? (BY[n].c === focus ? 3 : 0) : 0) + (g.armies[n] === 1 ? 2 : 0) + (L === 2 && enemyCont(g, n, pi) ? 4 : 0) + (L === 0 ? Math.random() * 3 : 0);
       if (!best || s > best.s) best = { s, from: id, to: n };
     }
   }
@@ -246,42 +256,45 @@ export function mount(root) {
   root.appendChild(el);
   let alive = true, g = null, fast = store.get('ws-fast', false), timers = [];
   const later = (fn, ms) => { const t = setTimeout(() => { if (alive) fn(); }, ms); timers.push(t); return t; };
-  const wait = (ms) => new Promise((r) => later(r, fast ? ms / 4 : ms));
+  const wait = (ms) => new Promise((r) => later(r, window.__wsTest ? 0 : fast ? ms / 4 : ms));
   const save = () => { try { if (g && g.phase !== 'over') store.set(SAVE, g); else store.set(SAVE, null); } catch { /* full */ } };
   const P = () => g.players[g.cur];
   const col = (pi) => g.players[pi].color;
 
   // ---------- setup ----------
-  let seats = [{ ai: false, color: COLORS[0][1] }, { ai: true, color: COLORS[1][1] }, { ai: true, color: COLORS[2][1] }];
-  let goal = 'all';
+  // you always play against the computer: pick your colour, how many computers and how well they play
+  const LEVELS = [['Makkelijk', '🙂'], ['Normaal', '😐'], ['Moeilijk', '😈']];
+  let opt = { color: COLORS[0][1], cpus: 2, level: 1, goal: 'all', ...store.get('ws-opt', {}) };
+  if (!COLORS.some(([, c]) => c === opt.color)) opt.color = COLORS[0][1];
   function setup() {
     const old = store.get(SAVE, null);
-    el.innerHTML = `<div class="ws-ov" style="position:relative;flex:1;background:radial-gradient(circle at 50% 30%,#2a6d9e,#0f2f4f)"><div class="ws-card">
+    el.innerHTML = `<div class="ws-setup"><div class="ws-card">
       <h2>🌍 World Domination</h2>
       <p style="text-align:center">Verover de wereld! Pak hele werelddelen voor extra legers en wissel kaartjes in.</p>
       ${old ? '<div class="ws-row"><button class="ws-btn go" data-cont>▶ Verder met het vorige spel</button></div>' : ''}
-      <p><b>Hoeveel spelers?</b></p>
-      <div class="ws-row">${[2, 3, 4, 5, 6].map((n) => `<button class="ws-btn ws-sm ${seats.length === n ? 'on' : ''}" data-n="${n}">${n}</button>`).join('')}</div>
-      ${seats.map((s, i) => `<div class="ws-seat"><button class="sw" data-col="${i}" style="background:${s.color}" aria-label="kleur kiezen"></button><div class="nm">${s.ai ? `Computer ${i + 1}` : `Speler ${i + 1}`}<br><small style="font-weight:700;color:#7a6a52">tik op het rondje voor een andere kleur</small></div>
-        <div class="ws-tog"><button data-ai="${i}:0" class="${s.ai ? '' : 'on'}">🧒 Mens</button><button data-ai="${i}:1" class="${s.ai ? 'on' : ''}">🤖 Computer</button></div></div>`).join('')}
+      <p><b>Jouw kleur</b></p>
+      <div class="ws-row">${COLORS.map(([n, c]) => `<button class="ws-col ${opt.color === c ? 'on' : ''}" data-col="${c}" style="background:${c}" aria-label="${n}"></button>`).join('')}</div>
+      <p><b>Tegen hoeveel computers?</b></p>
+      <div class="ws-row">${[1, 2, 3, 4, 5].map((n) => `<button class="ws-btn ws-sm ${opt.cpus === n ? 'on' : ''}" data-n="${n}">${n} 🤖</button>`).join('')}</div>
+      <p><b>Hoe goed spelen de computers?</b></p>
+      <div class="ws-row">${LEVELS.map(([n, e], i) => `<button class="ws-btn ws-sm ${opt.level === i ? 'on' : ''}" data-lv="${i}">${e} ${n}</button>`).join('')}</div>
       <p><b>Wanneer win je?</b></p>
-      <div class="ws-row"><button class="ws-btn ws-sm ${goal === 'all' ? 'on' : ''}" data-goal="all">🌍 Hele wereld</button><button class="ws-btn ws-sm ${goal === 'snel' ? 'on' : ''}" data-goal="snel">⚡ Snel: ${seats.length === 2 ? SNEL2 : SNEL} gebieden</button></div>
-      <div class="ws-row"><button class="ws-btn go" data-start style="font-size:20px;padding:12px 30px">Start!</button></div>
+      <div class="ws-row"><button class="ws-btn ws-sm ${opt.goal === 'all' ? 'on' : ''}" data-goal="all">🌍 Hele wereld</button><button class="ws-btn ws-sm ${opt.goal === 'snel' ? 'on' : ''}" data-goal="snel">⚡ Snel: ${opt.cpus === 1 ? SNEL2 : SNEL} gebieden</button></div>
+      <div class="ws-row"><button class="ws-btn go" data-start style="font-size:22px;padding:14px 40px">Start!</button></div>
       <p style="font-size:13px;color:#7a6a52;text-align:center">Kaart: Natural Earth (publiek domein).</p>
     </div></div>`;
-    el.querySelectorAll('[data-n]').forEach((b) => b.addEventListener('click', () => {
-      const n = +b.dataset.n;
-      while (seats.length < n) { const free = COLORS.find(([, c]) => !seats.some((s) => s.color === c)); seats.push({ ai: true, color: free[1] }); }
-      seats = seats.slice(0, n); sfx.tap?.(); setup();
-    }));
-    el.querySelectorAll('[data-col]').forEach((b) => b.addEventListener('click', () => {
-      const i = +b.dataset.col, cur = COLORS.findIndex(([, c]) => c === seats[i].color);
-      for (let k = 1; k <= COLORS.length; k++) { const c = COLORS[(cur + k) % COLORS.length][1]; if (!seats.some((s, j) => j !== i && s.color === c)) { seats[i].color = c; break; } }
-      sfx.tap?.(); setup();
-    }));
-    el.querySelectorAll('[data-ai]').forEach((b) => b.addEventListener('click', () => { const [i, v] = b.dataset.ai.split(':'); seats[+i].ai = v === '1'; setup(); }));
-    el.querySelectorAll('[data-goal]').forEach((b) => b.addEventListener('click', () => { goal = b.dataset.goal; setup(); }));
-    el.querySelector('[data-start]').addEventListener('click', () => { wakeAudio(); g = newGame(seats, goal); play(); });
+    const set = (k, v) => { opt[k] = v; store.set('ws-opt', opt); sfx.tap?.(); setup(); };
+    el.querySelectorAll('[data-col]').forEach((b) => b.addEventListener('click', () => set('color', b.dataset.col)));
+    el.querySelectorAll('[data-n]').forEach((b) => b.addEventListener('click', () => set('cpus', +b.dataset.n)));
+    el.querySelectorAll('[data-lv]').forEach((b) => b.addEventListener('click', () => set('level', +b.dataset.lv)));
+    el.querySelectorAll('[data-goal]').forEach((b) => b.addEventListener('click', () => set('goal', b.dataset.goal)));
+    el.querySelector('[data-start]').addEventListener('click', () => {
+      wakeAudio();
+      const me = profiles.active?.();
+      const others = COLORS.map(([, c]) => c).filter((c) => c !== opt.color);
+      const seats = [{ ai: false, color: opt.color, name: me?.name || 'Jij' }, ...Array.from({ length: opt.cpus }, (_, i) => ({ ai: true, color: others[i] }))];
+      g = newGame(seats, opt.goal, opt.level); store.set(SAVE, null); play();
+    });
     el.querySelector('[data-cont]')?.addEventListener('click', () => { wakeAudio(); g = old; play(); });
   }
 
@@ -489,6 +502,7 @@ export function mount(root) {
 
   // ---------- cards ----------
   function cardsDialog() {
+    if (el.querySelector('.ws-cards')) return; // already open
     const p = P(); let pick = [];
     const ov = document.createElement('div'); ov.className = 'ws-ov';
     const must = p.cards.length >= 5;
@@ -517,7 +531,7 @@ export function mount(root) {
     busy = true; render();
     const pi = g.cur, p = P();
     await wait(500);
-    while (p.cards.length >= 3) { const b = bestSet(p.cards); if (!b || (p.cards.length < 4 && Math.random() < 0.5)) break; trade(g, pi, b.idx); banner(`${p.name} wisselt kaartjes in`); }
+    while (p.cards.length >= 3) { const b = bestSet(p.cards); if (!b || (p.cards.length < 5 && lvl(g) < 2 && Math.random() < 0.5)) break; trade(g, pi, b.idx); banner(`${p.name} wisselt kaartjes in`); }
     // place, a few at a time so you can see it
     while (alive && g.reinf > 0) {
       const id = aiPlaceTarget(g, pi), n = Math.min(g.reinf, Math.max(1, Math.ceil(g.reinf / 2)));
@@ -525,7 +539,8 @@ export function mount(root) {
     }
     g.phase = 'attack'; g.sel = null; render();
     // attack
-    for (let step = 0; step < 40 && alive; step++) {
+    const maxSteps = [1 + Math.floor(Math.random() * 3), 40, 60][lvl(g)];
+    for (let step = 0; step < maxSteps && alive; step++) {
       const pr = aiAttackPair(g, pi); if (!pr) break;
       g.sel = pr.from; g.target = pr.to; render(); await wait(350);
       while (alive && g.armies[pr.from] >= 2 && g.owner[pr.to] !== pi && g.armies[pr.from] > g.armies[pr.to] - 1) {
@@ -533,6 +548,7 @@ export function mount(root) {
         if (r.won) {
           if (r.out != null) banner(`${g.players[r.out].name} is uitgeschakeld!`);
           const w = winner(g); if (w != null) { moveIn(g, g.pending.max); busy = false; gameOver(w); return; }
+          if (!g.players.some((q) => !q.ai && !q.out)) { moveIn(g, g.pending.max); busy = false; gameOver(pi, true); return; }
           const keep = enemyN(g, pr.from).length ? Math.floor((g.armies[pr.from] - 1) / 3) : 0;
           moveIn(g, g.pending.max - keep); render(); await wait(300);
           break;
@@ -543,16 +559,23 @@ export function mount(root) {
       while (p.cards.length >= 6) { const b = bestSet(p.cards); if (!b) break; trade(g, pi, b.idx); for (; g.reinf > 0; g.reinf--) g.armies[aiPlaceTarget(g, pi)]++; }
     }
     g.phase = 'move'; render();
-    const mv = aiMove(g, pi);
+    const mv = lvl(g) === 0 && Math.random() < 0.5 ? null : aiMove(g, pi);
     if (mv) { g.sel = mv.from; g.target = mv.to; render(); await wait(400); const n = g.armies[mv.from] - 1; g.armies[mv.from] -= n; g.armies[mv.to] += n; render(); await wait(300); }
     busy = false;
     if (!alive) return;
     endTurn(g); save(); turn();
   }
 
-  function gameOver(w) {
+  function gameOver(w, lost = false) {
     g.phase = 'over'; save(); render();
     const p = g.players[w];
+    if (lost) {
+      const ov = document.createElement('div'); ov.className = 'ws-ov';
+      ov.innerHTML = `<div class="ws-card" style="text-align:center"><h2>😵 Je bent veroverd!</h2><p>${esc(p.name)} heeft je laatste gebied ingenomen, in ronde ${g.round}. Volgende keer beter!</p><div class="ws-row"><button class="ws-btn go" data-again>Nog een keer</button></div></div>`;
+      el.appendChild(ov); sfx.lose?.();
+      ov.querySelector('[data-again]').addEventListener('click', () => { g = null; setup(); });
+      return;
+    }
     const ov = document.createElement('div'); ov.className = 'ws-ov';
     ov.innerHTML = `<div class="ws-card" style="text-align:center"><h2>🏆 ${esc(p.name)} wint!</h2><p>${g.goal === 'snel' ? `Als eerste ${snel(g)} gebieden` : 'De hele wereld veroverd'}, in ${g.round} rondes.</p><div class="ws-row"><button class="ws-btn go" data-again>Nog een keer</button></div></div>`;
     el.appendChild(ov);
