@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { GameShell } from "@/components/GameShell";
 import { mount } from "@/games/wereldstrijd";
-// Wereldstrijd: conquer the world with armies, dice and cards; the game has its own setup screen, so no level picker. Games are saved, so you can go on later.
+// World Domination (route keeps the old name wereldstrijd): conquer the world with armies, dice and cards; the game has its own setup screen, so no level picker. Games are saved, so you can go on later.
 export const Route = createFileRoute("/wereldstrijd")({
   ssr: false,
   head: () => ({ meta: [{ title: "World Domination · Goeie Games" }] }),
