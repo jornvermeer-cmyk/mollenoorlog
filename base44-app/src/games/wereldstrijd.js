@@ -84,6 +84,33 @@ const CSS = `
 function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
 const roll = (n) => Array.from({ length: n }, () => 1 + Math.floor(Math.random() * 6)).sort((a, b) => b - a);
 
+// ---------- secret missions (our own set, made for this map) ----------
+const CONT_MISSIONS = [['na', 'af'], ['as', 'sa'], ['eu', 'sa', 'oc'], ['na', 'oc'], ['as', 'af'], ['eu', 'af']];
+// how many areas, by number of players (with fewer players everyone starts with more)
+const many = (g) => ({ 2: 36, 3: 28 })[g.players.length] || 26, many2 = (g) => ({ 2: 30, 3: 22 })[g.players.length] || 18;
+function dealMissions(g) {
+  const pool = shuffle([...CONT_MISSIONS.map((c) => ({ t: 'cont', c })), { t: 'n', n: many(g) }, { t: 'n2', n: many2(g) }]);
+  g.players.forEach((p, i) => {
+    // a third of the time: knock out one other player
+    if (g.players.length > 2 && Math.random() < 0.3) { const others = g.players.map((_, j) => j).filter((j) => j !== i); p.mission = { t: 'kill', who: others[Math.floor(Math.random() * others.length)] }; }
+    else p.mission = pool.pop() || { t: 'n', n: many(g) };
+  });
+}
+export function missionText(g, m) {
+  if (!m) return '';
+  if (m.t === 'cont') return `Verover ${m.c.map((c) => CONT.find((x) => x.id === c).name).join(m.c.length > 2 ? ', ' : ' en ').replace(/, ([^,]*)$/, ' en $1')}.`;
+  if (m.t === 'n') return `Verover ${m.n} gebieden.`;
+  if (m.t === 'n2') return `Verover ${m.n} gebieden met op elk minstens 2 legers.`;
+  return `Schakel ${g.players[m.who].name} uit.`;
+}
+function missionDone(g, pi) {
+  const m = g.players[pi].mission; if (!m) return false;
+  if (m.t === 'cont') return m.c.every((c) => AREAS.every((a) => a.c !== c || g.owner[a.id] === pi));
+  if (m.t === 'n') return areasOf(g, pi).length >= m.n;
+  if (m.t === 'n2') return areasOf(g, pi).filter((id) => g.armies[id] >= 2).length >= m.n;
+  return !!m.done;
+}
+
 // ---------- rules (no DOM) ----------
 function newGame(seats, goal, level = 1) {
   const players = seats.map((s, i) => ({ name: s.ai ? `Computer ${i}` : s.name || `Speler ${i + 1}`, color: s.color, ai: s.ai, cards: [], out: false }));
@@ -102,6 +129,7 @@ function newGame(seats, goal, level = 1) {
     }
   });
   g.deck = shuffle([...AREAS.map((a, i) => ({ a: a.id, k: KINDS[i % 3] })), { a: null, k: 'joker' }, { a: null, k: 'joker' }]);
+  if (goal === 'missie') dealMissions(g);
   g.cur = Math.floor(Math.random() * players.length);
   startTurn(g);
   return g;
@@ -158,6 +186,8 @@ function battle(g, from, to) {
       const lp = g.players[loser]; lp.out = true;
       g.players[g.owner[from]].cards.push(...lp.cards); lp.cards = [];
       res.out = loser;
+      // whoever had to knock this player out: done if it was them, otherwise they now need many areas
+      g.players.forEach((q, i) => { if (q.mission?.t === 'kill' && q.mission.who === loser) { if (i === g.owner[from]) q.mission.done = true; else q.mission = { t: 'n', n: many(g) }; } });
     }
   }
   return res;
@@ -171,6 +201,7 @@ function winner(g) {
   const alive = g.players.map((p, i) => i).filter((i) => !g.players[i].out && areasOf(g, i).length);
   if (alive.length === 1) return alive[0];
   if (g.goal === 'snel') { const w = alive.find((i) => areasOf(g, i).length >= snel(g)); if (w != null) return w; }
+  if (g.goal === 'missie') { const order = [g.cur, ...alive.filter((i) => i !== g.cur)]; const w = order.find((i) => alive.includes(i) && missionDone(g, i)); if (w != null) return w; }
   return null;
 }
 function reachable(g, from) {
@@ -193,9 +224,11 @@ function endTurn(g) {
 // ---------- the computer ----------
 const enemyN = (g, id) => BY[id].n.filter((n) => g.owner[n] !== g.owner[id]);
 function aiFocus(g, pi) {
-  // the continent we hold most of, but not all of yet
+  // the continent we hold most of, but not all of yet (with a mission: one the mission asks for)
   let best = null;
+  const m = g.players[pi].mission, want = m?.t === 'cont' ? m.c : null;
   for (const c of CONT) {
+    if (want && !want.includes(c.id) && want.some((w) => AREAS.some((a) => a.c === w && g.owner[a.id] !== pi))) continue;
     const as = AREAS.filter((a) => a.c === c.id), mine = as.filter((a) => g.owner[a.id] === pi).length;
     if (mine === as.length) continue;
     const s = mine / as.length + c.bonus / 40 - as.length / 120;
@@ -229,7 +262,8 @@ function aiAttackPair(g, pi) {
     for (const n of enemyN(g, id)) {
       const diff = g.armies[id] - g.armies[n];
       if (diff < need + spare(g, pi, n)) continue;
-      const s = diff + (L ? (BY[n].c === focus ? 3 : 0) : 0) + (g.armies[n] === 1 ? 2 : 0) + (L === 2 && enemyCont(g, n, pi) ? 4 : 0) + (L === 0 ? Math.random() * 3 : 0);
+      const m = g.players[pi].mission;
+      const s = diff + (m?.t === 'kill' && g.owner[n] === m.who ? 4 : 0) + (L ? (BY[n].c === focus ? 3 : 0) : 0) + (g.armies[n] === 1 ? 2 : 0) + (L === 2 && enemyCont(g, n, pi) ? 4 : 0) + (L === 0 ? Math.random() * 3 : 0);
       if (!best || s > best.s) best = { s, from: id, to: n };
     }
   }
@@ -279,7 +313,7 @@ export function mount(root) {
       <p><b>Hoe goed spelen de computers?</b></p>
       <div class="ws-row">${LEVELS.map(([n, e], i) => `<button class="ws-btn ws-sm ${opt.level === i ? 'on' : ''}" data-lv="${i}">${e} ${n}</button>`).join('')}</div>
       <p><b>Wanneer win je?</b></p>
-      <div class="ws-row"><button class="ws-btn ws-sm ${opt.goal === 'all' ? 'on' : ''}" data-goal="all">🌍 Hele wereld</button><button class="ws-btn ws-sm ${opt.goal === 'snel' ? 'on' : ''}" data-goal="snel">⚡ Snel: ${opt.cpus === 1 ? SNEL2 : SNEL} gebieden</button></div>
+      <div class="ws-row"><button class="ws-btn ws-sm ${opt.goal === 'all' ? 'on' : ''}" data-goal="all">🌍 Hele wereld</button><button class="ws-btn ws-sm ${opt.goal === 'snel' ? 'on' : ''}" data-goal="snel">⚡ Snel: ${opt.cpus === 1 ? SNEL2 : SNEL} gebieden</button><button class="ws-btn ws-sm ${opt.goal === 'missie' ? 'on' : ''}" data-goal="missie">🎯 Geheime missie</button></div>
       <div class="ws-row"><button class="ws-btn go" data-start style="font-size:22px;padding:14px 40px">Start!</button></div>
       <p style="font-size:13px;color:#7a6a52;text-align:center">Kaart: Natural Earth (publiek domein).</p>
     </div></div>`;
@@ -294,6 +328,7 @@ export function mount(root) {
       const others = COLORS.map(([, c]) => c).filter((c) => c !== opt.color);
       const seats = [{ ai: false, color: opt.color, name: me?.name || 'Jij' }, ...Array.from({ length: opt.cpus }, (_, i) => ({ ai: true, color: others[i] }))];
       g = newGame(seats, opt.goal, opt.level); store.set(SAVE, null); play();
+      if (g.goal === 'missie') showMission();
     });
     el.querySelector('[data-cont]')?.addEventListener('click', () => { wakeAudio(); g = old; play(); });
   }
@@ -370,7 +405,8 @@ export function mount(root) {
       bd.querySelector('circle').style.fill = c; bd.querySelector('text').textContent = g.armies[a.id]; bd.classList.toggle('sel', g.sel === a.id || g.target === a.id);
     }
     top.innerHTML = g.players.map((p, i) => `<div class="ws-pl ${i === cur ? 'now' : ''} ${p.out ? 'out' : ''}"><i style="background:${p.color}"></i>${esc(p.name)} <small>${areasOf(g, i).length}🗺️ ${p.cards.length ? p.cards.length + '🃏' : ''}</small></div>`).join('')
-      + `<div class="ws-tb"><button class="ws-btn ws-sm" data-fast>${fast ? '⏩ Snel' : '▶ Rustig'}</button><button class="ws-btn ws-sm" data-new>Nieuw</button></div>`;
+      + `<div class="ws-tb">${g.goal === 'missie' && me() >= 0 ? '<button class="ws-btn ws-sm" data-mis>🎯 Missie</button>' : ''}<button class="ws-btn ws-sm" data-fast>${fast ? '⏩ Snel' : '▶ Rustig'}</button><button class="ws-btn ws-sm" data-new>Nieuw</button></div>`;
+    top.querySelector('[data-mis]')?.addEventListener('click', showMission);
     top.querySelector('[data-fast]').addEventListener('click', () => { fast = !fast; store.set('ws-fast', fast); render(); });
     top.querySelector('[data-new]').addEventListener('click', () => { if (confirm('Dit spel stoppen en een nieuw spel beginnen?')) { stopAll(); store.set(SAVE, null); g = null; setup(); } });
     renderBar();
@@ -447,7 +483,16 @@ export function mount(root) {
     }
   }
   function flash(t) { const m = bar.querySelector('.ws-msg'); if (m) m.innerHTML = `⚠️ ${esc(t)}`; tone(200, 0.12, 'square', 0.05); }
-  function placed() { g.phase = 'attack'; g.sel = null; save(); render(); }
+  function placed() { g.phase = 'attack'; g.sel = null; save(); render(); checkWin(); }
+  // missions can also be finished by placing or moving armies
+  function checkWin() { const w = winner(g); if (w != null && g.phase !== 'over') { gameOver(w); return true; } return false; }
+  const me = () => g.players.findIndex((q) => !q.ai);
+  function showMission() {
+    const m = g.players[me()].mission;
+    const ov = document.createElement('div'); ov.className = 'ws-ov';
+    ov.innerHTML = `<div class="ws-card" style="text-align:center"><h2>🎯 Jouw geheime missie</h2><p style="font-size:22px"><b>${esc(missionText(g, m))}</b></p><p>Wie als eerste zijn missie haalt, wint. De computers hebben ook een missie, maar die is geheim!</p><div class="ws-row"><button class="ws-btn go" data-ok>Begrepen!</button></div></div>`;
+    el.appendChild(ov); ov.querySelector('[data-ok]').addEventListener('click', () => ov.remove());
+  }
 
   function showDice(r) {
     diceEl?.remove();
@@ -487,7 +532,7 @@ export function mount(root) {
     if (P().cards.length >= 6 && !P().ai) { g.phase = 'place'; g.reinf = 0; cardsDialog(); }
     render();
   }
-  function finishTurn() { endTurn(g); save(); render(); turn(); }
+  function finishTurn() { if (checkWin()) return; endTurn(g); save(); render(); turn(); }
   function banner(t) {
     const b = document.createElement('div'); b.className = 'ws-dice'; b.style.top = '70px'; b.innerHTML = esc(t); mapw.appendChild(b); later(() => b.remove(), 2400);
   }
@@ -538,6 +583,7 @@ export function mount(root) {
       g.armies[id] += n; g.reinf -= n; g.sel = id; render(); await wait(450);
     }
     g.phase = 'attack'; g.sel = null; render();
+    if (checkWin()) { busy = false; return; }
     // attack
     const maxSteps = [1 + Math.floor(Math.random() * 3), 40, 60][lvl(g)];
     for (let step = 0; step < maxSteps && alive; step++) {
@@ -562,7 +608,7 @@ export function mount(root) {
     const mv = lvl(g) === 0 && Math.random() < 0.5 ? null : aiMove(g, pi);
     if (mv) { g.sel = mv.from; g.target = mv.to; render(); await wait(400); const n = g.armies[mv.from] - 1; g.armies[mv.from] -= n; g.armies[mv.to] += n; render(); await wait(300); }
     busy = false;
-    if (!alive) return;
+    if (!alive || checkWin()) return;
     endTurn(g); save(); turn();
   }
 
@@ -577,7 +623,8 @@ export function mount(root) {
       return;
     }
     const ov = document.createElement('div'); ov.className = 'ws-ov';
-    ov.innerHTML = `<div class="ws-card" style="text-align:center"><h2>🏆 ${esc(p.name)} wint!</h2><p>${g.goal === 'snel' ? `Als eerste ${snel(g)} gebieden` : 'De hele wereld veroverd'}, in ${g.round} rondes.</p><div class="ws-row"><button class="ws-btn go" data-again>Nog een keer</button></div></div>`;
+    ov.innerHTML = `<div class="ws-card" style="text-align:center"><h2>🏆 ${esc(p.name)} wint!</h2><p>${g.goal === 'missie' && p.mission ? `Missie gehaald: <b>${esc(missionText(g, p.mission))}</b><br>` : ''}${g.goal === 'snel' ? `Als eerste ${snel(g)} gebieden, in` : g.goal === 'missie' ? 'In' : 'De hele wereld veroverd, in'} ${g.round} rondes.</p>
+      ${g.goal === 'missie' ? `<p style="font-size:14px">${g.players.map((q) => `${esc(q.name)}: ${esc(missionText(g, q.mission))}`).join('<br>')}</p>` : ''}<div class="ws-row"><button class="ws-btn go" data-again>Nog een keer</button></div></div>`;
     el.appendChild(ov);
     if (!p.ai) sfx.win?.(); else sfx.lose?.();
     ov.querySelector('[data-again]').addEventListener('click', () => { g = null; setup(); });
@@ -590,4 +637,4 @@ export function mount(root) {
   return game;
 }
 // for tests: the rules and the computer's choices without the screen
-export const _rules = { newGame, battle, moveIn, winner, endTurn, trade, bestSet, areasOf, enemyN, aiPlaceTarget, aiAttackPair, aiMove, reinforcements, setValue };
+export const _rules = { missionDone, newGame, battle, moveIn, winner, endTurn, trade, bestSet, areasOf, enemyN, aiPlaceTarget, aiAttackPair, aiMove, reinforcements, setValue };
