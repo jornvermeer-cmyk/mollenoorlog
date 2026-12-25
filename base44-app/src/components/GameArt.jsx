@@ -542,6 +542,24 @@ export function HeadsArt() {
 }
 
 // RolBal: a glowing ball rolling into a tunnel, with a rainbow track
+export function LearnArt() {
+  return (
+    <Svg>
+      <rect x="0" y="0" width="160" height="120" fill="#fff8ea" />
+      <line x1="8" y1="30" x2="100" y2="30" stroke="#cdd5e8" strokeWidth="2" />
+      <line x1="8" y1="56" x2="100" y2="56" stroke="#cdd5e8" strokeWidth="2" strokeDasharray="5 5" />
+      <line x1="8" y1="88" x2="100" y2="88" stroke="#9aa7c7" strokeWidth="2.5" />
+      <path d="M20 88 V30 M20 66 Q20 56 34 56 Q48 56 48 70 V88" fill="none" stroke="#ff7a59" strokeWidth="9" strokeLinecap="round" />
+      <path d="M62 56 V88 M62 66 Q62 56 76 56 Q90 56 90 70 V88" fill="none" stroke="#e9e1cf" strokeWidth="9" strokeLinecap="round" />
+      <circle cx="62" cy="56" r="6" fill="#2fb24a" />
+      <circle cx="128" cy="40" r="25" fill="#fff" stroke="#1f8fe0" strokeWidth="5" />
+      <line x1="128" y1="40" x2="128" y2="22" stroke={O} strokeWidth="3.5" strokeLinecap="round" />
+      <line x1="128" y1="40" x2="140" y2="47" stroke="#e63946" strokeWidth="4.5" strokeLinecap="round" />
+      <text x="106" y="104" fontSize="20" fontWeight="900" fontFamily="Nunito,sans-serif" fill="#2fb24a">2+3=5</text>
+    </Svg>
+  );
+}
+
 export function PlayArt() {
   return (
     <Svg>

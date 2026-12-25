@@ -1,7 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { Mole } from "@/components/Brand";
 import {
-  TowerArt, CardsArt, FruitArt, DokuArt, TubesArt, PenguinArt, MinerArt, MarbleArt, BowArt, SledArt, TossArt, WallArt, HeadsArt, MotoArt, BallArt, PlayArt, PinballArt, BoomerArt, StapelArt, MergeArt, SnakeArt, BeeArt, SwitchArt, BlocksArt, TileArt, MemoryArt, CardsSolArt, DominoArt, LudoArt, DroneArt, GuessArt, ArenaArt, SweetsArt,
+  TowerArt, CardsArt, FruitArt, DokuArt, TubesArt, PenguinArt, MinerArt, MarbleArt, BowArt, SledArt, TossArt, WallArt, HeadsArt, MotoArt, BallArt, PlayArt, LearnArt, PinballArt, BoomerArt, StapelArt, MergeArt, SnakeArt, BeeArt, SwitchArt, BlocksArt, TileArt, MemoryArt, CardsSolArt, DominoArt, LudoArt, DroneArt, GuessArt, ArenaArt, SweetsArt,
 } from "@/components/GameArt";
 import { useEffect, useState } from "react";
 import { parental } from "@/games/common";
@@ -22,6 +22,7 @@ const CATS = [
   { id: "sport", name: "Sport & racen", emoji: "🏁" },
   { id: "bouw", name: "Strategie & bouwen", emoji: "🏰" },
   { id: "klein", name: "Voor de kleintjes", emoji: "🧸" },
+  { id: "leren", name: "Leren", emoji: "🎓" },
 ];
 
 const GAMES = [
@@ -54,6 +55,7 @@ const GAMES = [
   { to: "/sleelijn", cat: "puzzel", name: "Sleeridder", text: "Teken een baan met je vinger en kijk hoe de ridder op zijn slee naar beneden racet.", bg: "from-[#c2c9ff] to-[#3b4a8f]", Art: SledArt },
   { to: "/propgooien", cat: "sport", name: "Kantoorkampioen", text: "Gooi het propje in de prullenbak. Pas op voor de wind van de ventilator!", bg: "from-[#f6d9a8] to-[#b07a45]", Art: TossArt },
   { to: "/koppenvoetbal", cat: "sport", name: "KopBal", text: "Voetbal met grote hoofden: koppen, schoppen en power-ups. Tegen de computer of met z'n tweeën.", bg: "from-[#8fe08a] to-[#2b8a3e]", Art: HeadsArt },
+  { to: "/leerhoek", cat: "leren", name: "Leerhoek", text: "Letters en cijfers schrijven met je vinger, tellen, plus en min, en klokkijken. Het spel kijkt wat je al kunt en past zich aan.", bg: "from-[#c7b8ff] to-[#7c5cff]", Art: LearnArt },
   { to: "/speelhoek", cat: "klein", name: "Speelhoek", text: "Voor de kleintjes: kleurplaten inkleuren, muziek maken op een xylofoon, tellen en een doolhof waarin je de bal met je vinger naar het huisje sleept.", bg: "from-[#ffd6e0] to-[#ff8fa3]", Art: PlayArt },
   { to: "/rolbal", cat: "actie", name: "RolBal", text: "Stuur een rollende bal door de baan: ontwijk blokken en gaten en pak edelstenen. Kies Neon, Dino-land of Regenboogland!", bg: "from-[#ff8fd0] to-[#3a0ca3]", Art: BallArt },
   { to: "/crossmotor", cat: "sport", name: "WitteCross", text: "Een echte crossbaan: leun achterover om over banden, boomstammen en treden te komen. Maak salto's voor tijdbonus!", bg: "from-[#ffd08a] to-[#b5834c]", Art: MotoArt },

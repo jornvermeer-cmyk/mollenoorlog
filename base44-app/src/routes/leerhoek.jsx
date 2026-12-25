@@ -1,0 +1,10 @@
+import { createFileRoute } from "@tanstack/react-router";
+import { GameShell } from "@/components/GameShell";
+import { mount } from "@/games/leerhoek";
+// Learning games that follow each child's level (writing, counting and sums, the clock); the game has its own menu, so no level picker.
+
+export const Route = createFileRoute("/leerhoek")({
+  ssr: false,
+  head: () => ({ meta: [{ title: "Leerhoek · Goeie Games" }] }),
+  component: () => <GameShell id="leerhoek" title="Leerhoek" color="#7c5cff" mount={mount} levels={null} />,
+});
