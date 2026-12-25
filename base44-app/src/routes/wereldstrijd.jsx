@@ -4,6 +4,6 @@ import { mount } from "@/games/wereldstrijd";
 // Wereldstrijd: conquer the world with armies, dice and cards; the game has its own setup screen, so no level picker. Games are saved, so you can go on later.
 export const Route = createFileRoute("/wereldstrijd")({
   ssr: false,
-  head: () => ({ meta: [{ title: "Wereldstrijd · Goeie Games" }] }),
-  component: () => <GameShell id="wereldstrijd" title="Wereldstrijd" color="#2f6fe0" levels={null} mount={mount} />,
+  head: () => ({ meta: [{ title: "World Domination · Goeie Games" }] }),
+  component: () => <GameShell id="wereldstrijd" title="World Domination" color="#2f6fe0" levels={null} mount={mount} />,
 });

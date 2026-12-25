@@ -1,4 +1,4 @@
-// Wereldstrijd: conquer the world. 2 to 6 players on one device, each a child or the computer.
+// World Domination (file name and saves keep the old name Wereldstrijd): conquer the world. 2 to 6 players on one device, each a child or the computer.
 // A turn: get new armies (more for whole continents and for traded cards), attack with dice, then move once.
 // Our own twist: our own map of 44 areas, fixed card values (3 soldiers 4, 3 riders 6, 3 cannons 8, one of each 10)
 // and a short game: the first to hold 30 areas wins.
@@ -257,7 +257,7 @@ export function mount(root) {
   function setup() {
     const old = store.get(SAVE, null);
     el.innerHTML = `<div class="ws-ov" style="position:relative;flex:1;background:radial-gradient(circle at 50% 30%,#2a6d9e,#0f2f4f)"><div class="ws-card">
-      <h2>🌍 Wereldstrijd</h2>
+      <h2>🌍 World Domination</h2>
       <p style="text-align:center">Verover de wereld! Pak hele werelddelen voor extra legers en wissel kaartjes in.</p>
       ${old ? '<div class="ws-row"><button class="ws-btn go" data-cont>▶ Verder met het vorige spel</button></div>' : ''}
       <p><b>Hoeveel spelers?</b></p>
