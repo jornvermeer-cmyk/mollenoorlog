@@ -1,0 +1,570 @@
+// Wereldstrijd: conquer the world. 2 to 6 players on one device, each a child or the computer.
+// A turn: get new armies (more for whole continents and for traded cards), attack with dice, then move once.
+// Our own twist: our own map of 44 areas, fixed card values (3 soldiers 4, 3 riders 6, 3 cannons 8, one of each 10)
+// and a short game: the first to hold 30 areas wins.
+import { injectCss, sfx, store, tone, wakeAudio, esc } from './common.js';
+import { W, H, CONT, SEA, AREAS } from './wereldstrijd-kaart.js';
+
+const COLORS = [['rood', '#e63946'], ['blauw', '#2f6fe0'], ['groen', '#2a9d4a'], ['geel', '#e9b800'], ['paars', '#8e44ad'], ['oranje', '#f77f00'], ['roze', '#ff5fa2'], ['zwart', '#3a3d45']];
+const BY = Object.fromEntries(AREAS.map((a) => [a.id, a]));
+const START = { 2: 40, 3: 35, 4: 30, 5: 25, 6: 20 };
+const KINDS = ['soldaat', 'ruiter', 'kanon'];
+const SETVAL = { soldaat: 4, ruiter: 6, kanon: 8, mix: 10 };
+const SNEL = 30, SNEL2 = 36; // a short game: this many areas (with 2 players, who start with 22 each: more)
+const snel = (g) => (g.players.length === 2 ? SNEL2 : SNEL);
+const SAVE = 'ws-save';
+
+// ---------- the card pictures (our own drawings) ----------
+const ICON = {
+  soldaat: '<circle cx="50" cy="26" r="11" fill="#f2c9a0" stroke="#222" stroke-width="3"/><path d="M36 22 Q50 4 64 22 Z" fill="#4d6b3c" stroke="#222" stroke-width="3"/><rect x="38" y="38" width="24" height="32" rx="6" fill="#4d6b3c" stroke="#222" stroke-width="3"/><path d="M42 70 L40 90 M58 70 L60 90" stroke="#222" stroke-width="7" stroke-linecap="round"/><path d="M64 44 L76 30" stroke="#7a5230" stroke-width="5" stroke-linecap="round"/><path d="M74 32 L80 18" stroke="#9aa" stroke-width="3"/>',
+  ruiter: '<path d="M30 88 L34 60 Q22 52 30 36 Q34 20 52 14 L56 6 L62 16 Q78 22 80 40 L84 56 Q80 62 72 58 L66 50 Q62 64 66 88 Z" fill="#a0673a" stroke="#222" stroke-width="3" stroke-linejoin="round"/><circle cx="66" cy="30" r="3.5" fill="#222"/><path d="M52 14 Q40 24 38 46" stroke="#4a2c14" stroke-width="6" fill="none" stroke-linecap="round"/>',
+  kanon: '<rect x="20" y="34" width="62" height="20" rx="10" transform="rotate(-18 50 44)" fill="#555" stroke="#222" stroke-width="3"/><circle cx="40" cy="66" r="18" fill="#a0673a" stroke="#222" stroke-width="3"/><circle cx="40" cy="66" r="5" fill="#222"/><path d="M40 48 V84 M22 66 H58" stroke="#222" stroke-width="2.5"/><circle cx="84" cy="22" r="6" fill="#333"/>',
+  joker: '<polygon points="50,8 61,38 93,38 67,57 77,88 50,69 23,88 33,57 7,38 39,38" fill="#ffd23f" stroke="#222" stroke-width="3" stroke-linejoin="round"/><circle cx="42" cy="46" r="4" fill="#222"/><circle cx="58" cy="46" r="4" fill="#222"/><path d="M40 56 Q50 66 60 56" stroke="#222" stroke-width="3" fill="none" stroke-linecap="round"/>',
+};
+const KNAME = { soldaat: 'Soldaat', ruiter: 'Ruiter', kanon: 'Kanon', joker: 'Joker' };
+const cardSvg = (k, size = 54) => `<svg viewBox="0 0 100 96" width="${size}" height="${size}">${ICON[k]}</svg>`;
+const DIE = ['', '⚀', '⚁', '⚂', '⚃', '⚄', '⚅'];
+
+const CSS = `
+.ws{position:absolute;inset:0;display:flex;flex-direction:column;background:#0f2f4f;font-family:Nunito,system-ui,sans-serif;color:#fff;user-select:none;-webkit-user-select:none;touch-action:none;overflow:hidden}
+.ws-top{flex:0 0 auto;display:flex;gap:6px;align-items:center;padding:6px 8px;overflow-x:auto;background:#0b2238}
+.ws-pl{display:flex;align-items:center;gap:6px;border-radius:14px;padding:4px 10px;background:rgba(255,255,255,.08);font:800 14px Nunito,sans-serif;white-space:nowrap;border:2px solid transparent}
+.ws-pl.now{border-color:#ffd23f;background:rgba(255,210,63,.18)}.ws-pl.out{opacity:.35;text-decoration:line-through}
+.ws-pl i{width:14px;height:14px;border-radius:50%;display:inline-block;border:2px solid #fff}
+.ws-pl small{opacity:.8;font-weight:700}
+.ws-tb{margin-left:auto;display:flex;gap:6px}
+.ws-btn{border:0;border-radius:14px;background:#fff;color:#14263d;font:900 16px Nunito,sans-serif;padding:10px 16px;min-height:46px;box-shadow:0 4px 0 rgba(0,0,0,.35);cursor:pointer}
+.ws-btn.go{background:#2fb24a;color:#fff}.ws-btn.warn{background:#ff7a59;color:#fff}.ws-btn.dim{background:#c7d0dc}
+.ws-btn:disabled{opacity:.45}
+.ws-sm{min-height:38px;padding:6px 12px;font-size:15px}
+.ws-mapw{flex:1 1 auto;position:relative;min-height:0;background:radial-gradient(circle at 50% 40%,#2a6d9e,#123c63)}
+.ws-map{width:100%;height:100%;display:block}
+.ws-map .ar{stroke:#fff;stroke-width:.7;stroke-linejoin:round;transition:fill .25s}
+.ws-map .ar.sel{stroke:#ffd23f;stroke-width:2.4}
+.ws-map .ar.can{stroke:#fff;stroke-width:1.8;animation:wsglow .7s infinite alternate}
+@keyframes wsglow{from{stroke-opacity:1}to{stroke-opacity:.2}}
+.ws-map .sea{stroke:#cfe7ff;stroke-width:1;stroke-dasharray:3 3;fill:none;opacity:.7}
+.ws-map .bd circle{stroke:#fff;stroke-width:1.4}
+.ws-map .bd text{font:900 9px Nunito,sans-serif;fill:#fff;text-anchor:middle;dominant-baseline:central;pointer-events:none}
+.ws-map .bd.sel circle{stroke:#ffd23f;stroke-width:2.6}
+.ws-map .lbl{font:800 5.2px Nunito,sans-serif;fill:#fff;fill-opacity:.85;text-anchor:middle;pointer-events:none;paint-order:stroke;stroke:rgba(0,0,0,.45);stroke-width:1.4px}
+.ws-map:not(.zoomed) .lbl.sm{display:none}
+.ws-zoom{position:absolute;right:8px;top:8px;display:flex;flex-direction:column;gap:6px}
+.ws-zoom button{width:44px;height:44px;border-radius:12px;border:0;background:rgba(255,255,255,.9);font:900 22px Nunito,sans-serif;color:#14263d}
+.ws-leg{position:absolute;left:8px;bottom:8px;background:rgba(0,0,0,.35);border-radius:12px;padding:6px 10px;font:800 12px/1.5 Nunito,sans-serif}
+.ws-leg{cursor:pointer}.ws-leg b{display:block}.ws-leg.shut div{display:none}
+.ws-leg span{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+.ws-bar{flex:0 0 auto;display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 10px calc(8px + env(safe-area-inset-bottom));background:#0b2238;min-height:64px}
+.ws-msg{flex:1 1 200px;font:800 16px/1.25 Nunito,sans-serif}
+.ws-msg b{color:#ffd23f}
+.ws-dice{position:absolute;left:50%;top:10px;transform:translateX(-50%);background:rgba(10,25,45,.92);border-radius:16px;padding:8px 14px;display:flex;gap:14px;align-items:center;font:900 15px Nunito,sans-serif;pointer-events:none;box-shadow:0 6px 20px rgba(0,0,0,.4)}
+.ws-dice .d{font-size:40px;line-height:1}.ws-dice .a{color:#ff8a8a}.ws-dice .v{color:#fff}
+.ws-ov{position:absolute;inset:0;background:rgba(5,15,30,.72);display:flex;align-items:center;justify-content:center;z-index:5;padding:12px}
+.ws-card{background:#fff8e6;color:#14263d;border-radius:22px;padding:18px;max-width:640px;width:100%;max-height:100%;overflow:auto;box-shadow:0 10px 40px rgba(0,0,0,.5)}
+.ws-card h2{margin:0 0 10px;font:900 26px Nunito,sans-serif;text-align:center}
+.ws-card p{font:700 16px/1.4 Nunito,sans-serif;margin:6px 0}
+.ws-seat{display:flex;align-items:center;gap:10px;padding:8px;border-radius:14px;background:#fff;margin:6px 0;box-shadow:0 2px 0 #e6dcc6}
+.ws-seat .sw{width:44px;height:44px;border-radius:50%;border:3px solid #14263d;flex:0 0 auto}
+.ws-seat .nm{flex:1;font:900 18px Nunito,sans-serif}
+.ws-tog{display:flex;border-radius:12px;overflow:hidden;border:2px solid #14263d}
+.ws-tog button{border:0;background:#fff;font:800 15px Nunito,sans-serif;padding:8px 12px;color:#14263d}.ws-tog button.on{background:#14263d;color:#fff}
+.ws-row{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin:10px 0}
+.ws-row .ws-btn.on{background:#14263d;color:#fff}
+.ws-cards{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin:10px 0}
+.ws-c{width:96px;border-radius:14px;background:#fff;border:3px solid #d9cba9;padding:6px 4px;text-align:center;font:800 12px Nunito,sans-serif;color:#14263d}
+.ws-c.on{border-color:#2fb24a;background:#e9ffe9;transform:translateY(-4px)}
+.ws-c b{display:block;font-size:14px}
+.ws-amt{display:flex;align-items:center;gap:10px;justify-content:center;margin:8px 0}
+.ws-amt span{font:900 34px Nunito,sans-serif;min-width:70px;text-align:center}
+`;
+
+function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+const roll = (n) => Array.from({ length: n }, () => 1 + Math.floor(Math.random() * 6)).sort((a, b) => b - a);
+
+// ---------- rules (no DOM) ----------
+function newGame(seats, goal) {
+  const players = seats.map((s, i) => ({ name: s.ai ? `Computer ${i + 1}` : s.name || `Speler ${i + 1}`, color: s.color, ai: s.ai, cards: [], out: false }));
+  const owner = {}, armies = {};
+  const ids = shuffle(AREAS.map((a) => a.id));
+  ids.forEach((id, i) => { owner[id] = i % players.length; armies[id] = 1; });
+  const g = { players, owner, armies, cur: 0, round: 1, phase: 'place', reinf: 0, conquered: false, goal, deck: [], discard: [], sets: 0, log: [] };
+  // the rest of the starting armies: spread over each player's own areas, a little more on the borders
+  players.forEach((p, pi) => {
+    const mine = ids.filter((id) => owner[id] === pi);
+    let left = START[players.length] - mine.length;
+    while (left-- > 0) {
+      const border = mine.filter((id) => BY[id].n.some((n) => owner[n] !== pi));
+      const pool = border.length && Math.random() < 0.75 ? border : mine;
+      armies[pool[Math.floor(Math.random() * pool.length)]]++;
+    }
+  });
+  g.deck = shuffle([...AREAS.map((a, i) => ({ a: a.id, k: KINDS[i % 3] })), { a: null, k: 'joker' }, { a: null, k: 'joker' }]);
+  g.cur = Math.floor(Math.random() * players.length);
+  startTurn(g);
+  return g;
+}
+const areasOf = (g, pi) => AREAS.filter((a) => g.owner[a.id] === pi).map((a) => a.id);
+const contsOf = (g, pi) => CONT.filter((c) => AREAS.every((a) => a.c !== c.id || g.owner[a.id] === pi));
+function reinforcements(g, pi) {
+  const n = areasOf(g, pi).length;
+  return Math.max(3, Math.floor(n / 3)) + contsOf(g, pi).reduce((s, c) => s + c.bonus, 0);
+}
+function startTurn(g) {
+  g.phase = 'place'; g.reinf = reinforcements(g, g.cur); g.conquered = false; g.sel = null; g.target = null; g.pending = null;
+}
+// the value of three cards, or 0 if they are no set
+function setValue(cs) {
+  if (cs.length !== 3) return 0;
+  const j = cs.filter((c) => c.k === 'joker').length, ks = cs.filter((c) => c.k !== 'joker').map((c) => c.k);
+  const opts = [];
+  for (const k of KINDS) if (ks.every((x) => x === k)) opts.push(SETVAL[k]);
+  if (new Set(ks).size === ks.length) opts.push(SETVAL.mix);
+  return j === 3 ? SETVAL.mix : opts.length ? Math.max(...opts) : 0;
+}
+function bestSet(cards) {
+  let best = null;
+  for (let a = 0; a < cards.length; a++) for (let b = a + 1; b < cards.length; b++) for (let c = b + 1; c < cards.length; c++) {
+    const v = setValue([cards[a], cards[b], cards[c]]);
+    if (v && (!best || v > best.v)) best = { v, idx: [a, b, c] };
+  }
+  return best;
+}
+function trade(g, pi, idx) {
+  const p = g.players[pi], cs = idx.map((i) => p.cards[i]), v = setValue(cs);
+  if (!v) return 0;
+  p.cards = p.cards.filter((_, i) => !idx.includes(i));
+  g.discard.push(...cs);
+  g.reinf += v;
+  // +2 on one card's area that you own
+  const own = cs.find((c) => c.a && g.owner[c.a] === pi);
+  if (own) g.armies[own.a] += 2;
+  return v + (own ? 2 : 0);
+}
+function battle(g, from, to) {
+  const na = Math.min(3, g.armies[from] - 1), nd = Math.min(2, g.armies[to]);
+  const a = roll(na), d = roll(nd);
+  let la = 0, ld = 0;
+  for (let i = 0; i < Math.min(na, nd); i++) { if (a[i] > d[i]) ld++; else la++; }
+  g.armies[from] -= la; g.armies[to] -= ld;
+  const res = { a, d, la, ld, na, won: false };
+  if (g.armies[to] <= 0) {
+    const loser = g.owner[to];
+    g.owner[to] = g.owner[from]; g.armies[to] = 0; g.conquered = true; res.won = true;
+    g.pending = { from, to, min: na, max: g.armies[from] - 1 };
+    if (!areasOf(g, loser).length) {
+      const lp = g.players[loser]; lp.out = true;
+      g.players[g.owner[from]].cards.push(...lp.cards); lp.cards = [];
+      res.out = loser;
+    }
+  }
+  return res;
+}
+function moveIn(g, n) {
+  const { from, to, min, max } = g.pending;
+  n = Math.max(min, Math.min(max, n));
+  g.armies[from] -= n; g.armies[to] += n; g.pending = null;
+}
+function winner(g) {
+  const alive = g.players.map((p, i) => i).filter((i) => !g.players[i].out && areasOf(g, i).length);
+  if (alive.length === 1) return alive[0];
+  if (g.goal === 'snel') { const w = alive.find((i) => areasOf(g, i).length >= snel(g)); if (w != null) return w; }
+  return null;
+}
+function reachable(g, from) {
+  const pi = g.owner[from], seen = new Set([from]), q = [from];
+  while (q.length) { const x = q.shift(); for (const n of BY[x].n) if (!seen.has(n) && g.owner[n] === pi) { seen.add(n); q.push(n); } }
+  seen.delete(from);
+  return seen;
+}
+function endTurn(g) {
+  if (g.conquered) {
+    if (!g.deck.length) { g.deck = shuffle(g.discard); g.discard = []; }
+    if (g.deck.length) g.players[g.cur].cards.push(g.deck.pop());
+  }
+  let n = g.cur;
+  do { n = (n + 1) % g.players.length; if (n === 0) g.round++; } while (g.players[n].out);
+  g.cur = n;
+  startTurn(g);
+}
+
+// ---------- the computer ----------
+const enemyN = (g, id) => BY[id].n.filter((n) => g.owner[n] !== g.owner[id]);
+function aiFocus(g, pi) {
+  // the continent we hold most of, but not all of yet
+  let best = null;
+  for (const c of CONT) {
+    const as = AREAS.filter((a) => a.c === c.id), mine = as.filter((a) => g.owner[a.id] === pi).length;
+    if (mine === as.length) continue;
+    const s = mine / as.length + c.bonus / 40 - as.length / 120;
+    if (!best || s > best.s) best = { s, c: c.id };
+  }
+  return best?.c;
+}
+function aiPlaceTarget(g, pi) {
+  const focus = aiFocus(g, pi);
+  let best = null;
+  for (const id of areasOf(g, pi)) {
+    for (const n of enemyN(g, id)) {
+      const s = g.armies[id] - g.armies[n] + (BY[n].c === focus ? 4 : 0) + Math.random();
+      if (!best || s > best.s) best = { s, id };
+    }
+  }
+  return best?.id || areasOf(g, pi)[0];
+}
+function aiAttackPair(g, pi) {
+  const focus = aiFocus(g, pi);
+  let best = null;
+  for (const id of areasOf(g, pi)) {
+    if (g.armies[id] < 3) continue;
+    for (const n of enemyN(g, id)) {
+      const diff = g.armies[id] - g.armies[n];
+      if (diff < 2) continue;
+      const s = diff + (BY[n].c === focus ? 3 : 0) + (g.armies[n] === 1 ? 2 : 0);
+      if (!best || s > best.s) best = { s, from: id, to: n };
+    }
+  }
+  return best;
+}
+function aiMove(g, pi) {
+  let best = null;
+  for (const id of areasOf(g, pi)) {
+    if (g.armies[id] < 2 || enemyN(g, id).length) continue;
+    for (const t of reachable(g, id)) {
+      const threat = enemyN(g, t).reduce((s, n) => s + g.armies[n], 0);
+      if (!threat) continue;
+      const s = (g.armies[id] - 1) * 2 + threat - g.armies[t];
+      if (!best || s > best.s) best = { s, from: id, to: t };
+    }
+  }
+  return best;
+}
+
+export function mount(root) {
+  injectCss(root, CSS);
+  const el = document.createElement('div');
+  el.className = 'ws';
+  root.appendChild(el);
+  let alive = true, g = null, fast = store.get('ws-fast', false), timers = [];
+  const later = (fn, ms) => { const t = setTimeout(() => { if (alive) fn(); }, ms); timers.push(t); return t; };
+  const wait = (ms) => new Promise((r) => later(r, fast ? ms / 4 : ms));
+  const save = () => { try { if (g && g.phase !== 'over') store.set(SAVE, g); else store.set(SAVE, null); } catch { /* full */ } };
+  const P = () => g.players[g.cur];
+  const col = (pi) => g.players[pi].color;
+
+  // ---------- setup ----------
+  let seats = [{ ai: false, color: COLORS[0][1] }, { ai: true, color: COLORS[1][1] }, { ai: true, color: COLORS[2][1] }];
+  let goal = 'all';
+  function setup() {
+    const old = store.get(SAVE, null);
+    el.innerHTML = `<div class="ws-ov" style="position:relative;flex:1;background:radial-gradient(circle at 50% 30%,#2a6d9e,#0f2f4f)"><div class="ws-card">
+      <h2>🌍 Wereldstrijd</h2>
+      <p style="text-align:center">Verover de wereld! Pak hele werelddelen voor extra legers en wissel kaartjes in.</p>
+      ${old ? '<div class="ws-row"><button class="ws-btn go" data-cont>▶ Verder met het vorige spel</button></div>' : ''}
+      <p><b>Hoeveel spelers?</b></p>
+      <div class="ws-row">${[2, 3, 4, 5, 6].map((n) => `<button class="ws-btn ws-sm ${seats.length === n ? 'on' : ''}" data-n="${n}">${n}</button>`).join('')}</div>
+      ${seats.map((s, i) => `<div class="ws-seat"><button class="sw" data-col="${i}" style="background:${s.color}" aria-label="kleur kiezen"></button><div class="nm">${s.ai ? `Computer ${i + 1}` : `Speler ${i + 1}`}<br><small style="font-weight:700;color:#7a6a52">tik op het rondje voor een andere kleur</small></div>
+        <div class="ws-tog"><button data-ai="${i}:0" class="${s.ai ? '' : 'on'}">🧒 Mens</button><button data-ai="${i}:1" class="${s.ai ? 'on' : ''}">🤖 Computer</button></div></div>`).join('')}
+      <p><b>Wanneer win je?</b></p>
+      <div class="ws-row"><button class="ws-btn ws-sm ${goal === 'all' ? 'on' : ''}" data-goal="all">🌍 Hele wereld</button><button class="ws-btn ws-sm ${goal === 'snel' ? 'on' : ''}" data-goal="snel">⚡ Snel: ${seats.length === 2 ? SNEL2 : SNEL} gebieden</button></div>
+      <div class="ws-row"><button class="ws-btn go" data-start style="font-size:20px;padding:12px 30px">Start!</button></div>
+      <p style="font-size:13px;color:#7a6a52;text-align:center">Kaart: Natural Earth (publiek domein).</p>
+    </div></div>`;
+    el.querySelectorAll('[data-n]').forEach((b) => b.addEventListener('click', () => {
+      const n = +b.dataset.n;
+      while (seats.length < n) { const free = COLORS.find(([, c]) => !seats.some((s) => s.color === c)); seats.push({ ai: true, color: free[1] }); }
+      seats = seats.slice(0, n); sfx.tap?.(); setup();
+    }));
+    el.querySelectorAll('[data-col]').forEach((b) => b.addEventListener('click', () => {
+      const i = +b.dataset.col, cur = COLORS.findIndex(([, c]) => c === seats[i].color);
+      for (let k = 1; k <= COLORS.length; k++) { const c = COLORS[(cur + k) % COLORS.length][1]; if (!seats.some((s, j) => j !== i && s.color === c)) { seats[i].color = c; break; } }
+      sfx.tap?.(); setup();
+    }));
+    el.querySelectorAll('[data-ai]').forEach((b) => b.addEventListener('click', () => { const [i, v] = b.dataset.ai.split(':'); seats[+i].ai = v === '1'; setup(); }));
+    el.querySelectorAll('[data-goal]').forEach((b) => b.addEventListener('click', () => { goal = b.dataset.goal; setup(); }));
+    el.querySelector('[data-start]').addEventListener('click', () => { wakeAudio(); g = newGame(seats, goal); play(); });
+    el.querySelector('[data-cont]')?.addEventListener('click', () => { wakeAudio(); g = old; play(); });
+  }
+
+  // ---------- the board ----------
+  let vb = { x: 0, y: 0, w: W, h: H };
+  let svg, mapw, bar, top, diceEl;
+  function play() {
+    el.innerHTML = `<div class="ws-top"></div><div class="ws-mapw"><svg class="ws-map" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet">
+      <g class="seas">${SEA.map(([a, b]) => { const A = BY[a], B = BY[b]; if (a === 'ala' && b === 'vro') return `<path class="sea" d="M${A.x} ${A.y} L-4 ${A.y - 6}"/><path class="sea" d="M${B.x} ${B.y} L${W + 4} ${B.y - 10}"/>`; return `<path class="sea" d="M${A.x} ${A.y} L${B.x} ${B.y}"/>`; }).join('')}</g>
+      <g class="ars">${AREAS.map((a) => `<path class="ar" data-id="${a.id}" d="${a.d}"/>`).join('')}</g>
+      <g class="lbls">${AREAS.map((a) => `<text class="lbl ${a.c === 'eu' || ['jko', 'mam'].includes(a.id) ? 'sm' : ''}" x="${a.x}" y="${a.y + 15}">${esc(a.name)}</text>`).join('')}</g>
+      <g class="bds">${AREAS.map((a) => `<g class="bd" data-id="${a.id}"><circle cx="${a.x}" cy="${a.y}" r="8"/><text x="${a.x}" y="${a.y + 0.5}"></text></g>`).join('')}</g>
+    </svg><div class="ws-zoom"><button data-z="in">+</button><button data-z="out">−</button></div>
+    <div class="ws-leg ${mapSmall() ? 'shut' : ''}"><b>🌍 Bonus per werelddeel</b>${CONT.map((c) => `<div><span style="background:${c.color}"></span>${c.name} +${c.bonus}</div>`).join('')}</div></div><div class="ws-bar"></div>`;
+    svg = el.querySelector('svg'); mapw = el.querySelector('.ws-mapw'); bar = el.querySelector('.ws-bar'); top = el.querySelector('.ws-top');
+    el.querySelectorAll('[data-z]').forEach((b) => b.addEventListener('click', () => zoomBy(b.dataset.z === 'in' ? 0.6 : 1 / 0.6)));
+    const leg = el.querySelector('.ws-leg'); leg.addEventListener('click', () => leg.classList.toggle('shut'));
+    setupGestures();
+    render();
+    turn();
+  }
+  const mapSmall = () => el.clientHeight < 520;
+  const setVB = () => { vb.w = Math.min(W, Math.max(W / 5, vb.w)); vb.h = (vb.w * H) / W; vb.x = Math.max(0, Math.min(W - vb.w, vb.x)); vb.y = Math.max(0, Math.min(H - vb.h, vb.y)); svg.setAttribute('viewBox', `${vb.x} ${vb.y} ${vb.w} ${vb.h}`); svg.classList.toggle('zoomed', vb.w < W * 0.6); };
+  function zoomBy(f, cx = vb.x + vb.w / 2, cy = vb.y + vb.h / 2) {
+    const nw = Math.min(W, Math.max(W / 5, vb.w * f)), k = nw / vb.w;
+    vb.x = cx - (cx - vb.x) * k; vb.y = cy - (cy - vb.y) * k; vb.w = nw; setVB();
+  }
+  const toSvg = (cx, cy) => { const r = svg.getBoundingClientRect(), s = Math.max(vb.w / r.width, vb.h / r.height); const ox = (r.width - vb.w / s) / 2, oy = (r.height - vb.h / s) / 2; return [vb.x + (cx - r.left - ox) * s, vb.y + (cy - r.top - oy) * s, s]; };
+  function setupGestures() {
+    const pts = new Map(); let gest = null;
+    const dist = () => { const [a, b] = [...pts.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
+    const mid = () => { const [a, b] = [...pts.values()]; return [(a.x + b.x) / 2, (a.y + b.y) / 2]; };
+    svg.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      try { svg.setPointerCapture(e.pointerId); } catch { /* */ }
+      pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (pts.size === 2) { const [mx, my] = mid(); gest = { pinch: true, d0: dist(), w0: vb.w, c: toSvg(mx, my) }; }
+      else if (pts.size === 1) gest = { pinch: false, sx: e.clientX, sy: e.clientY, moved: false, target: e.target, vx: vb.x, vy: vb.y };
+    });
+    svg.addEventListener('pointermove', (e) => {
+      if (!pts.has(e.pointerId) || !gest) return;
+      pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (gest.pinch && pts.size === 2) {
+        const nw = Math.min(W, Math.max(W / 5, (gest.w0 * gest.d0) / dist()));
+        const [mx, my] = mid(); vb.w = nw; vb.h = (nw * H) / W;
+        const [sx, sy] = toSvg(mx, my); vb.x += gest.c[0] - sx; vb.y += gest.c[1] - sy; setVB();
+      } else if (!gest.pinch) {
+        const dx = e.clientX - gest.sx, dy = e.clientY - gest.sy;
+        if (Math.hypot(dx, dy) > 10) gest.moved = true;
+        if (gest.moved && vb.w < W) { const s = toSvg(0, 0)[2]; vb.x = gest.vx - dx * s; vb.y = gest.vy - dy * s; setVB(); }
+      }
+    });
+    const up = (e) => {
+      if (!pts.has(e.pointerId)) return;
+      pts.delete(e.pointerId);
+      if (gest && !gest.pinch && !gest.moved && pts.size === 0) { const t = gest.target.closest?.('[data-id]'); if (t) tapArea(t.dataset.id); }
+      if (!pts.size) gest = null;
+    };
+    svg.addEventListener('pointerup', up); svg.addEventListener('pointercancel', up);
+  }
+
+  function render() {
+    if (!svg) return;
+    const can = new Set(), cur = g.cur;
+    if (!P().ai && !busy) {
+      if (g.phase === 'attack' && g.sel && !g.pending) enemyN(g, g.sel).forEach((n) => can.add(n));
+      if (g.phase === 'move' && g.sel) reachable(g, g.sel).forEach((n) => can.add(n));
+    }
+    for (const a of AREAS) {
+      const p = svg.querySelector(`.ar[data-id="${a.id}"]`), bd = svg.querySelector(`.bd[data-id="${a.id}"]`);
+      const c = col(g.owner[a.id]);
+      p.style.fill = c; p.classList.toggle('sel', g.sel === a.id || g.target === a.id); p.classList.toggle('can', can.has(a.id));
+      bd.querySelector('circle').style.fill = c; bd.querySelector('text').textContent = g.armies[a.id]; bd.classList.toggle('sel', g.sel === a.id || g.target === a.id);
+    }
+    top.innerHTML = g.players.map((p, i) => `<div class="ws-pl ${i === cur ? 'now' : ''} ${p.out ? 'out' : ''}"><i style="background:${p.color}"></i>${esc(p.name)} <small>${areasOf(g, i).length}🗺️ ${p.cards.length ? p.cards.length + '🃏' : ''}</small></div>`).join('')
+      + `<div class="ws-tb"><button class="ws-btn ws-sm" data-fast>${fast ? '⏩ Snel' : '▶ Rustig'}</button><button class="ws-btn ws-sm" data-new>Nieuw</button></div>`;
+    top.querySelector('[data-fast]').addEventListener('click', () => { fast = !fast; store.set('ws-fast', fast); render(); });
+    top.querySelector('[data-new]').addEventListener('click', () => { if (confirm('Dit spel stoppen en een nieuw spel beginnen?')) { stopAll(); store.set(SAVE, null); g = null; setup(); } });
+    renderBar();
+  }
+  const btn = (label, cls, fn, dis = false) => { const b = document.createElement('button'); b.className = 'ws-btn ' + cls; b.innerHTML = label; b.disabled = dis; b.addEventListener('click', () => { if (!busy) { sfx.tap?.(); fn(); } }); return b; };
+  function renderBar() {
+    bar.innerHTML = '';
+    const msg = document.createElement('div'); msg.className = 'ws-msg'; bar.appendChild(msg);
+    const p = P(), name = `<b style="color:${p.color}">${esc(p.name)}</b>`;
+    if (g.phase === 'over') { msg.innerHTML = 'Het spel is voorbij.'; return; }
+    if (p.ai) { msg.innerHTML = `${name} is aan de beurt…`; return; }
+    if (g.pending) {
+      const { min, max } = g.pending; let n = max;
+      msg.innerHTML = `Veroverd! Hoeveel legers gaan naar <b>${esc(BY[g.pending.to].name)}</b>?`;
+      const amt = document.createElement('div'); amt.className = 'ws-amt';
+      const show = () => { amt.querySelector('span').textContent = n; };
+      amt.append(btn('−', 'ws-sm', () => { n = Math.max(min, n - 1); show(); }), Object.assign(document.createElement('span'), { textContent: n }), btn('+', 'ws-sm', () => { n = Math.min(max, n + 1); show(); }));
+      bar.append(amt, btn('Verplaats', 'go', () => { moveIn(g, n); g.sel = g.pending ? g.sel : g.target; g.target = null; afterConquest(); }));
+      return;
+    }
+    if (g.phase === 'place') {
+      msg.innerHTML = `${name}: zet je <b>${g.reinf}</b> nieuwe legers neer. Tik op je eigen gebieden.`;
+      if (p.cards.length >= 3) bar.appendChild(btn(`🃏 Kaartjes (${p.cards.length})`, p.cards.length >= 5 ? 'warn' : '', cardsDialog));
+      if (g.sel && g.owner[g.sel] === g.cur) bar.appendChild(btn(`Alles op ${esc(BY[g.sel].name)}`, '', () => { g.armies[g.sel] += g.reinf; g.reinf = 0; placed(); }));
+      return;
+    }
+    if (g.phase === 'attack') {
+      if (!g.sel) msg.innerHTML = `${name}: <b>aanvallen</b>. Tik op je eigen gebied met minstens 2 legers.`;
+      else if (!g.target) msg.innerHTML = `Vanuit <b>${esc(BY[g.sel].name)}</b> (${g.armies[g.sel]}). Tik op een knipperend gebied om aan te vallen.`;
+      else {
+        msg.innerHTML = `<b>${esc(BY[g.sel].name)}</b> (${g.armies[g.sel]}) valt <b>${esc(BY[g.target].name)}</b> (${g.armies[g.target]}) aan.`;
+        bar.append(btn('🎲 Gooi', 'warn', () => attackOnce()), btn('⚔️ Doorvechten', 'warn', () => attackAll()));
+      }
+      bar.appendChild(btn('Klaar met aanvallen ▶', 'go', () => { g.phase = 'move'; g.sel = null; g.target = null; save(); render(); }));
+      return;
+    }
+    if (g.phase === 'move') {
+      if (!g.sel) msg.innerHTML = `${name}: je mag <b>één keer</b> legers verplaatsen. Tik op een gebied om uit te verplaatsen, of beëindig je beurt.`;
+      else if (!g.target) msg.innerHTML = `Uit <b>${esc(BY[g.sel].name)}</b>: tik op een knipperend eigen gebied.`;
+      else {
+        const max = g.armies[g.sel] - 1; let n = max;
+        msg.innerHTML = `Van <b>${esc(BY[g.sel].name)}</b> naar <b>${esc(BY[g.target].name)}</b>:`;
+        const amt = document.createElement('div'); amt.className = 'ws-amt';
+        const show = () => { amt.querySelector('span').textContent = n; };
+        amt.append(btn('−', 'ws-sm', () => { n = Math.max(1, n - 1); show(); }), Object.assign(document.createElement('span'), { textContent: n }), btn('+', 'ws-sm', () => { n = Math.min(max, n + 1); show(); }));
+        bar.append(amt, btn('Verplaats en klaar', 'go', () => { g.armies[g.sel] -= n; g.armies[g.target] += n; finishTurn(); }));
+      }
+      bar.appendChild(btn('Beurt klaar ✔', g.target ? 'dim' : 'go', finishTurn));
+    }
+  }
+
+  function tapArea(id) {
+    if (!g || busy || P().ai || g.phase === 'over' || g.pending) return;
+    const mine = g.owner[id] === g.cur;
+    if (g.phase === 'place') {
+      if (!mine) return flash('Dat gebied is niet van jou.');
+      if (P().cards.length >= 5) { cardsDialog(); return; }
+      g.sel = id; g.armies[id]++; g.reinf--; tone(520 + Math.random() * 80, 0.06, 'triangle', 0.08);
+      if (g.reinf <= 0) placed(); else render();
+      return;
+    }
+    if (g.phase === 'attack') {
+      if (mine) { if (g.armies[id] < 2) return flash('Daar staat maar 1 leger: daarmee kun je niet aanvallen.'); g.sel = id; g.target = null; render(); return; }
+      if (!g.sel) return flash('Kies eerst een eigen gebied.');
+      if (!BY[g.sel].n.includes(id)) return flash(`${BY[id].name} grenst niet aan ${BY[g.sel].name}.`);
+      g.target = id; render(); return;
+    }
+    if (g.phase === 'move') {
+      if (!mine) return;
+      if (!g.sel || g.target) { if (g.armies[id] < 2) return flash('Daar staat maar 1 leger.'); g.sel = id; g.target = null; render(); return; }
+      if (id === g.sel) { g.sel = null; render(); return; }
+      if (!reachable(g, g.sel).has(id)) return flash('Je kunt alleen verplaatsen via je eigen gebieden.');
+      g.target = id; render();
+    }
+  }
+  function flash(t) { const m = bar.querySelector('.ws-msg'); if (m) m.innerHTML = `⚠️ ${esc(t)}`; tone(200, 0.12, 'square', 0.05); }
+  function placed() { g.phase = 'attack'; g.sel = null; save(); render(); }
+
+  function showDice(r) {
+    diceEl?.remove();
+    diceEl = document.createElement('div'); diceEl.className = 'ws-dice';
+    diceEl.innerHTML = `<span class="d a">${r.a.map((x) => DIE[x]).join('')}</span><span>tegen</span><span class="d v">${r.d.map((x) => DIE[x]).join('')}</span><span>${r.la ? `−${r.la} aanval` : ''} ${r.ld ? `−${r.ld} verdediging` : ''}</span>`;
+    mapw.appendChild(diceEl);
+    tone(300 + r.ld * 200, 0.08, 'square', 0.06);
+    const d = diceEl; later(() => d.remove(), fast ? 700 : 1600);
+  }
+  function attackOnce() {
+    const r = battle(g, g.sel, g.target); showDice(r);
+    if (r.won) conquered(r);
+    else if (g.armies[g.sel] < 2) { g.target = null; g.sel = null; }
+    render();
+  }
+  let busy = false;
+  async function attackAll() {
+    busy = true;
+    while (alive && g.armies[g.sel] >= 2 && g.owner[g.target] !== g.cur) {
+      const r = battle(g, g.sel, g.target); showDice(r); render();
+      if (r.won) { busy = false; conquered(r); render(); return; }
+      await wait(380);
+    }
+    busy = false; g.target = null; if (g.armies[g.sel] < 2) g.sel = null; render();
+  }
+  function conquered(r) {
+    sfx.win ? sfx.pop?.() : tone(880, 0.15);
+    if (r.out != null) banner(`${g.players[r.out].name} is uitgeschakeld!`);
+    const w = winner(g);
+    if (w != null) { g.pending && moveIn(g, g.pending.max); return gameOver(w); }
+    // only the minimum is possible: no question needed
+    if (g.pending && g.pending.min >= g.pending.max) { moveIn(g, g.pending.max); g.target = null; afterConquest(); }
+  }
+  function afterConquest() {
+    g.sel = null; g.target = null; save();
+    // too many cards after taking someone's: trade now
+    if (P().cards.length >= 6 && !P().ai) { g.phase = 'place'; g.reinf = 0; cardsDialog(); }
+    render();
+  }
+  function finishTurn() { endTurn(g); save(); render(); turn(); }
+  function banner(t) {
+    const b = document.createElement('div'); b.className = 'ws-dice'; b.style.top = '70px'; b.innerHTML = esc(t); mapw.appendChild(b); later(() => b.remove(), 2400);
+  }
+  function turn() {
+    if (!alive || g.phase === 'over') return;
+    render();
+    if (P().ai) { aiTurn(); return; }
+    const humans = g.players.filter((p) => !p.ai && !p.out).length;
+    if (humans > 1) banner(`${P().name} is aan de beurt`);
+    if (P().cards.length >= 5) later(cardsDialog, 300);
+  }
+
+  // ---------- cards ----------
+  function cardsDialog() {
+    const p = P(); let pick = [];
+    const ov = document.createElement('div'); ov.className = 'ws-ov';
+    const must = p.cards.length >= 5;
+    const draw = () => {
+      const v = setValue(pick.map((i) => p.cards[i]));
+      ov.innerHTML = `<div class="ws-card"><h2>🃏 Jouw kaartjes</h2>
+        <p>Kies 3 kaartjes: <b>3 soldaten = 4</b>, <b>3 ruiters = 6</b>, <b>3 kanonnen = 8</b>, <b>van elk één = 10</b> legers. Een joker telt als elk plaatje. Heb je een gebied van een kaartje? Dan krijg je daar 2 extra.</p>
+        ${must ? '<p style="color:#c2410c"><b>Je hebt 5 of meer kaartjes: je moet er nu 3 inwisselen.</b></p>' : ''}
+        <div class="ws-cards">${p.cards.map((c, i) => `<div class="ws-c ${pick.includes(i) ? 'on' : ''}" data-i="${i}">${cardSvg(c.k)}<b>${KNAME[c.k]}</b>${c.a ? esc(BY[c.a].name) : '&nbsp;'}</div>`).join('')}</div>
+        <div class="ws-row"><button class="ws-btn go" data-t ${v ? '' : 'disabled'}>Inwisselen${v ? ` voor ${v}` : ''}</button>${must ? '' : '<button class="ws-btn" data-x>Later</button>'}</div></div>`;
+      ov.querySelectorAll('[data-i]').forEach((c) => c.addEventListener('click', () => { const i = +c.dataset.i; pick = pick.includes(i) ? pick.filter((x) => x !== i) : pick.length < 3 ? [...pick, i] : pick; sfx.tap?.(); draw(); }));
+      ov.querySelector('[data-t]').addEventListener('click', () => {
+        const got = trade(g, g.cur, pick); if (!got) return;
+        sfx.win?.(); ov.remove(); save();
+        if (P().cards.length >= 5) cardsDialog();
+        render();
+      });
+      ov.querySelector('[data-x]')?.addEventListener('click', () => ov.remove());
+    };
+    draw();
+    el.appendChild(ov);
+  }
+
+  // ---------- computer turn ----------
+  async function aiTurn() {
+    busy = true; render();
+    const pi = g.cur, p = P();
+    await wait(500);
+    while (p.cards.length >= 3) { const b = bestSet(p.cards); if (!b || (p.cards.length < 4 && Math.random() < 0.5)) break; trade(g, pi, b.idx); banner(`${p.name} wisselt kaartjes in`); }
+    // place, a few at a time so you can see it
+    while (alive && g.reinf > 0) {
+      const id = aiPlaceTarget(g, pi), n = Math.min(g.reinf, Math.max(1, Math.ceil(g.reinf / 2)));
+      g.armies[id] += n; g.reinf -= n; g.sel = id; render(); await wait(450);
+    }
+    g.phase = 'attack'; g.sel = null; render();
+    // attack
+    for (let step = 0; step < 40 && alive; step++) {
+      const pr = aiAttackPair(g, pi); if (!pr) break;
+      g.sel = pr.from; g.target = pr.to; render(); await wait(350);
+      while (alive && g.armies[pr.from] >= 2 && g.owner[pr.to] !== pi && g.armies[pr.from] > g.armies[pr.to] - 1) {
+        const r = battle(g, pr.from, pr.to); showDice(r); render(); await wait(450);
+        if (r.won) {
+          if (r.out != null) banner(`${g.players[r.out].name} is uitgeschakeld!`);
+          const w = winner(g); if (w != null) { moveIn(g, g.pending.max); busy = false; gameOver(w); return; }
+          const keep = enemyN(g, pr.from).length ? Math.floor((g.armies[pr.from] - 1) / 3) : 0;
+          moveIn(g, g.pending.max - keep); render(); await wait(300);
+          break;
+        }
+        if (g.armies[pr.from] < 3) break;
+      }
+      g.sel = null; g.target = null;
+      while (p.cards.length >= 6) { const b = bestSet(p.cards); if (!b) break; trade(g, pi, b.idx); for (; g.reinf > 0; g.reinf--) g.armies[aiPlaceTarget(g, pi)]++; }
+    }
+    g.phase = 'move'; render();
+    const mv = aiMove(g, pi);
+    if (mv) { g.sel = mv.from; g.target = mv.to; render(); await wait(400); const n = g.armies[mv.from] - 1; g.armies[mv.from] -= n; g.armies[mv.to] += n; render(); await wait(300); }
+    busy = false;
+    if (!alive) return;
+    endTurn(g); save(); turn();
+  }
+
+  function gameOver(w) {
+    g.phase = 'over'; save(); render();
+    const p = g.players[w];
+    const ov = document.createElement('div'); ov.className = 'ws-ov';
+    ov.innerHTML = `<div class="ws-card" style="text-align:center"><h2>🏆 ${esc(p.name)} wint!</h2><p>${g.goal === 'snel' ? `Als eerste ${snel(g)} gebieden` : 'De hele wereld veroverd'}, in ${g.round} rondes.</p><div class="ws-row"><button class="ws-btn go" data-again>Nog een keer</button></div></div>`;
+    el.appendChild(ov);
+    if (!p.ai) sfx.win?.(); else sfx.lose?.();
+    ov.querySelector('[data-again]').addEventListener('click', () => { g = null; setup(); });
+  }
+  function stopAll() { timers.forEach(clearTimeout); timers = []; busy = false; }
+
+  setup();
+  const game = { destroy() { alive = false; stopAll(); save(); el.remove(); }, _dbg: () => ({ g, BY }) };
+  window.game = game;
+  return game;
+}
+// for tests: the rules and the computer's choices without the screen
+export const _rules = { newGame, battle, moveIn, winner, endTurn, trade, bestSet, areasOf, enemyN, aiPlaceTarget, aiAttackPair, aiMove, reinforcements, setValue };

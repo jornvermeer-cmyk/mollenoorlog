@@ -617,3 +617,20 @@ export function PinballArt() {
     </Svg>
   );
 }
+
+export function WorldArt() {
+  return (
+    <Svg>
+      <Shadow rx={66} />
+      <circle cx="80" cy="56" r="48" fill="#5aa9e6" stroke={O} strokeWidth="3" />
+      <path d="M46 30 Q60 20 74 30 Q80 42 68 48 Q58 56 62 70 Q54 78 46 66 Q36 54 40 42Z" fill="#e63946" stroke={O} strokeWidth="2.5" strokeLinejoin="round" />
+      <path d="M86 18 Q104 18 116 34 Q110 44 98 40 Q90 48 82 38 Q78 26 86 18Z" fill="#2a9d4a" stroke={O} strokeWidth="2.5" strokeLinejoin="round" />
+      <path d="M88 56 Q104 52 112 66 Q108 84 94 92 Q84 82 88 70Z" fill="#e9b800" stroke={O} strokeWidth="2.5" strokeLinejoin="round" />
+      {[[56, 44, "#e63946", 5], [100, 30, "#2a9d4a", 3], [98, 72, "#e9b800", 4]].map(([x, y, c, n]) => (
+        <g key={x}><circle cx={x} cy={y} r="9" fill={c} stroke="#fff" strokeWidth="2.5" /><text x={x} y={y + 4} textAnchor="middle" fontSize="12" fontWeight="900" fill="#fff">{n}</text></g>
+      ))}
+      <g transform="translate(132 84) rotate(12)"><rect x="-14" y="-14" width="28" height="28" rx="7" fill="#fff" stroke={O} strokeWidth="3" />{[[-6, -6], [6, 6], [0, 0]].map(([x, y]) => <circle key={x} cx={x} cy={y} r="3" fill="#e63946" />)}</g>
+      <g transform="translate(26 88) rotate(-10)"><rect x="-13" y="-17" width="26" height="34" rx="5" fill="#fff8e6" stroke={O} strokeWidth="2.5" /><path d="M-6 8 L-4 -6 Q0 -12 4 -6 L6 8Z" fill="#a0673a" stroke={O} strokeWidth="1.5" /></g>
+    </Svg>
+  );
+}
