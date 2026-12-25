@@ -45,6 +45,7 @@ const CSS = `
 @keyframes wsglow{from{stroke-opacity:1}to{stroke-opacity:.2}}
 .ws-map .sea{stroke:#cfe7ff;stroke-width:1;stroke-dasharray:3 3;fill:none;opacity:.7}
 .ws-map .bd circle{stroke:#fff;stroke-width:1.4}
+.ws-map .bd.pop{animation:wsPop .45s ease-out;transform-box:fill-box;transform-origin:center}@keyframes wsPop{0%{transform:scale(2.2);opacity:0}60%{transform:scale(.9);opacity:1}100%{transform:scale(1)}}
 .ws-map .bd text{font:900 9px Nunito,sans-serif;fill:#fff;text-anchor:middle;dominant-baseline:central;pointer-events:none}
 .ws-map .bd.sel circle{stroke:#ffd23f;stroke-width:2.6}
 .ws-map .lbl{font:800 5.2px Nunito,sans-serif;fill:#fff;fill-opacity:.85;text-anchor:middle;pointer-events:none;paint-order:stroke;stroke:rgba(0,0,0,.45);stroke-width:1.4px}
@@ -117,23 +118,23 @@ function newGame(seats, goal, level = 1) {
   const owner = {}, armies = {};
   const ids = shuffle(AREAS.map((a) => a.id));
   ids.forEach((id, i) => { owner[id] = i % players.length; armies[id] = 1; });
-  const g = { players, owner, armies, level, cur: 0, round: 1, phase: 'place', reinf: 0, conquered: false, goal, deck: [], discard: [], sets: 0, log: [] };
-  // the rest of the starting armies: spread over each player's own areas, a little more on the borders
-  players.forEach((p, pi) => {
-    const mine = ids.filter((id) => owner[id] === pi);
-    let left = START[players.length] - mine.length;
-    while (left-- > 0) {
-      const border = mine.filter((id) => BY[id].n.some((n) => owner[n] !== pi));
-      const pool = border.length && Math.random() < 0.75 ? border : mine;
-      armies[pool[Math.floor(Math.random() * pool.length)]]++;
-    }
-  });
+  // first the areas are dealt (one army on each), then everyone places the rest of their starting armies themselves
+  const g = { players, owner, armies, level, cur: 0, round: 1, phase: 'deal', dealOrder: ids, reinf: 0, conquered: false, goal, deck: [], discard: [], sets: 0, log: [] };
+  g.left = players.map((_, pi) => START[players.length] - ids.filter((id) => owner[id] === pi).length);
   g.deck = shuffle([...AREAS.map((a, i) => ({ a: a.id, k: KINDS[i % 3] })), { a: null, k: 'joker' }, { a: null, k: 'joker' }]);
   if (goal === 'missie') dealMissions(g);
-  g.cur = Math.floor(Math.random() * players.length);
-  startTurn(g);
+  g.cur = g.first = Math.floor(Math.random() * players.length);
   return g;
 }
+// the computer (and tests) place starting armies, partly smart and partly spread out; a person does it by hand
+function setupPlaceOne(g, pi) { const id = g.players[pi].ai && Math.random() < 0.4 ? aiPlaceTarget(g, pi) : randomOwn(g, pi); g.armies[id]++; g.left[pi]--; return id; }
+const randomOwn = (g, pi) => { const mine = areasOf(g, pi), border = mine.filter((id) => BY[id].n.some((n) => g.owner[n] !== pi)), pool = border.length && Math.random() < 0.75 ? border : mine; return pool[Math.floor(Math.random() * pool.length)]; };
+// after the starting armies: the first real turn
+function nextSetup(g) {
+  for (let k = 1; k <= g.players.length; k++) { const i = (g.cur + k) % g.players.length; if (g.left[i] > 0) { g.cur = i; return false; } }
+  g.cur = g.first; g.phase = 'place'; startTurn(g); return true;
+}
+function autoSetup(g) { g.phase = 'setup'; g.players.forEach((_, pi) => { while (g.left[pi] > 0) setupPlaceOne(g, pi); }); g.cur = g.first; g.phase = 'place'; startTurn(g); }
 const areasOf = (g, pi) => AREAS.filter((a) => g.owner[a.id] === pi).map((a) => a.id);
 const contsOf = (g, pi) => CONT.filter((c) => AREAS.every((a) => a.c !== c.id || g.owner[a.id] === pi));
 function reinforcements(g, pi) {
@@ -141,7 +142,8 @@ function reinforcements(g, pi) {
   return Math.max(3, Math.floor(n / 3)) + contsOf(g, pi).reduce((s, c) => s + c.bonus, 0);
 }
 function startTurn(g) {
-  g.phase = 'place'; g.reinf = reinforcements(g, g.cur) + (g.level === 2 && g.players[g.cur].ai ? 3 : 0); // hard: 3 extra g.conquered = false; g.sel = null; g.target = null; g.pending = null;
+  g.phase = 'place'; g.reinf = reinforcements(g, g.cur) + (g.level === 2 && g.players[g.cur].ai ? 3 : 0); // hard: 3 extra
+  g.conquered = false; g.sel = null; g.target = null; g.pending = null;
 }
 // the value of three cards, or 0 if they are no set
 function setValue(cs) {
@@ -328,7 +330,6 @@ export function mount(root) {
       const others = COLORS.map(([, c]) => c).filter((c) => c !== opt.color);
       const seats = [{ ai: false, color: opt.color, name: me?.name || 'Jij' }, ...Array.from({ length: opt.cpus }, (_, i) => ({ ai: true, color: others[i] }))];
       g = newGame(seats, opt.goal, opt.level); store.set(SAVE, null); play();
-      if (g.goal === 'missie') showMission();
     });
     el.querySelector('[data-cont]')?.addEventListener('click', () => { wakeAudio(); g = old; play(); });
   }
@@ -401,7 +402,9 @@ export function mount(root) {
     }
     for (const a of AREAS) {
       const p = svg.querySelector(`.ar[data-id="${a.id}"]`), bd = svg.querySelector(`.bd[data-id="${a.id}"]`);
-      const c = col(g.owner[a.id]);
+      const hidden = g.phase === 'deal' && g.dealOrder.indexOf(a.id) >= (g.dealt || 0);
+      const c = hidden ? '#c9d3de' : col(g.owner[a.id]);
+      bd.style.display = hidden ? 'none' : '';
       p.style.fill = c; p.classList.toggle('sel', g.sel === a.id || g.target === a.id); p.classList.toggle('can', can.has(a.id));
       bd.querySelector('circle').style.fill = c; bd.querySelector('text').textContent = g.armies[a.id]; bd.classList.toggle('sel', g.sel === a.id || g.target === a.id);
     }
@@ -418,6 +421,14 @@ export function mount(root) {
     const msg = document.createElement('div'); msg.className = 'ws-msg'; bar.appendChild(msg);
     const p = P(), name = `<b style="color:${p.color}">${esc(p.name)}</b>`;
     if (g.phase === 'over') { msg.innerHTML = 'Het spel is voorbij.'; return; }
+    if (g.phase === 'deal') { msg.innerHTML = `🃏 De gebieden worden verdeeld… <b>${g.dealt || 0}</b> van ${AREAS.length}`; bar.appendChild(btn('⏩ Overslaan', '', () => { skipDeal = true; })); return; }
+    if (g.phase === 'setup' && !p.ai) {
+      msg.innerHTML = `${name}: zet je <b>${g.left[g.cur]}</b> startlegers neer. Tik op je eigen gebieden.`;
+      if (g.sel && g.owner[g.sel] === g.cur) bar.appendChild(btn(`Alles op ${esc(BY[g.sel].name)}`, '', () => { g.armies[g.sel] += g.left[g.cur]; g.left[g.cur] = 0; setupDone(); }));
+      bar.appendChild(btn('🎲 Verdeel de rest', '', () => { while (g.left[g.cur] > 0) setupPlaceOne(g, g.cur); setupDone(); }));
+      return;
+    }
+    if (g.phase === 'setup') { msg.innerHTML = `${name} zet startlegers neer… (nog ${g.left[g.cur]})`; return; }
     if (p.ai) { msg.innerHTML = `${name} is aan de beurt…`; return; }
     if (g.pending) {
       const { min, max } = g.pending; let n = max;
@@ -462,6 +473,13 @@ export function mount(root) {
   function tapArea(id) {
     if (!g || busy || P().ai || g.phase === 'over' || g.pending) return;
     const mine = g.owner[id] === g.cur;
+    if (g.phase === 'deal') return;
+    if (g.phase === 'setup') {
+      if (!mine) return flash('Dat gebied is niet van jou.');
+      g.sel = id; g.armies[id]++; g.left[g.cur]--; tone(520 + Math.random() * 80, 0.06, 'triangle', 0.08);
+      if (g.left[g.cur] <= 0) setupDone(); else { save(); render(); }
+      return;
+    }
     if (g.phase === 'place') {
       if (!mine) return flash('Dat gebied is niet van jou.');
       if (P().cards.length >= 5) { cardsDialog(); return; }
@@ -534,11 +552,49 @@ export function mount(root) {
     render();
   }
   function finishTurn() { if (checkWin()) return; endTurn(g); save(); render(); turn(); }
+  // dealing the areas: about 12 seconds, one area at a time
+  let skipDeal = false;
+  const dwait = (ms) => new Promise((r) => later(r, window.__wsTest || skipDeal ? 0 : ms));
+  async function dealAnim() {
+    g.dealt = 0; skipDeal = false; save(); render(); banner('🃏 De gebieden worden verdeeld!');
+    await dwait(900);
+    for (let i = 0; i < g.dealOrder.length; i++) {
+      if (!alive || !g || g.phase !== 'deal') return;
+      g.dealt = i + 1; render();
+      const bd = svg.querySelector(`.bd[data-id="${g.dealOrder[i]}"]`); bd.classList.remove('pop'); void bd.getBBox(); bd.classList.add('pop');
+      if (!skipDeal) tone(440 + (g.owner[g.dealOrder[i]] * 70), 0.05, 'triangle', 0.06);
+      await dwait(250);
+    }
+    await dwait(600);
+    if (!alive || !g || g.phase !== 'deal') return;
+    g.phase = 'setup'; g.sel = null; save(); sfx.win?.();
+    if (g.goal === 'missie') showMission();
+    banner(`Iedereen zet nu zijn startlegers neer. ${g.players[g.cur].name} begint!`);
+    turn();
+  }
+  function setupDone() {
+    g.sel = null;
+    if (nextSetup(g)) { save(); banner(`De strijd begint! ${P().name} is als eerste aan de beurt.`); turn(); return; }
+    save(); turn();
+  }
+  async function aiSetup() {
+    busy = true; render();
+    await wait(300);
+    while (alive && g && g.phase === 'setup' && g.left[g.cur] > 0) {
+      const id = setupPlaceOne(g, g.cur); g.sel = id; render(); tone(380, 0.04, 'triangle', 0.05);
+      await wait(fast ? 60 : 140);
+    }
+    busy = false;
+    if (!alive || !g || g.phase !== 'setup') return;
+    setupDone();
+  }
   function banner(t) {
     const b = document.createElement('div'); b.className = 'ws-dice'; b.style.top = '70px'; b.innerHTML = esc(t); mapw.appendChild(b); later(() => b.remove(), 2400);
   }
   function turn() {
     if (!alive || g.phase === 'over') return;
+    if (g.phase === 'deal') { dealAnim(); return; }
+    if (g.phase === 'setup') { render(); if (P().ai) aiSetup(); else if (g.players.filter((q) => !q.ai).length > 1) banner(`${P().name}: zet je startlegers neer`); return; }
     render();
     if (P().ai) { aiTurn(); return; }
     const humans = g.players.filter((p) => !p.ai && !p.out).length;
@@ -639,4 +695,4 @@ export function mount(root) {
   return game;
 }
 // for tests: the rules and the computer's choices without the screen
-export const _rules = { missionDone, newGame, battle, moveIn, winner, endTurn, trade, bestSet, areasOf, enemyN, aiPlaceTarget, aiAttackPair, aiMove, reinforcements, setValue };
+export const _rules = { autoSetup, missionDone, newGame, battle, moveIn, winner, endTurn, trade, bestSet, areasOf, enemyN, aiPlaceTarget, aiAttackPair, aiMove, reinforcements, setValue };
