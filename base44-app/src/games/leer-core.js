@@ -14,157 +14,44 @@
 export const DAY = 86400000;
 const REVIEW = [0, 1, 3, 7, 14, 30]; // days until a mastered skill comes back, per box
 
-const r = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
-const pick = (a) => a[Math.floor(Math.random() * a.length)];
-const shuffle = (a) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
-// three or four answer buttons around the right one, all different and not below lo
-function options(right, n = 3, spread = 3, lo = 0, hi = 999) {
-  const s = new Set([right]);
-  let tries = 0;
-  while (s.size < n && tries++ < 200) { const v = right + r(-spread, spread); if (v >= lo && v <= hi) s.add(v); }
-  for (let v = lo; s.size < n && v <= hi; v++) s.add(v);
-  return shuffle([...s]);
-}
+import { STRANDS as REKEN, clockWords } from './leer-reken.js';
+import { STRANDS as TAAL } from './leer-taal.js';
+import { STRANDS as WERELD } from './leer-wereld.js';
+export { clockWords };
 
-// ---------- the Dutch clock ----------
-const UUR = ['twaalf', 'een', 'twee', 'drie', 'vier', 'vijf', 'zes', 'zeven', 'acht', 'negen', 'tien', 'elf', 'twaalf'];
-const hh = (h) => ((h - 1 + 12) % 12) + 1; // 1..12
-export function clockWords(h, m) {
-  const n = hh(h), nx = hh(h + 1);
-  switch (m) {
-    case 0: return `${n} uur`;
-    case 5: return `5 over ${n}`;
-    case 10: return `10 over ${n}`;
-    case 15: return `kwart over ${n}`;
-    case 20: return `10 voor half ${nx}`;
-    case 25: return `5 voor half ${nx}`;
-    case 30: return `half ${nx}`;
-    case 35: return `5 over half ${nx}`;
-    case 40: return `10 over half ${nx}`;
-    case 45: return `kwart voor ${nx}`;
-    case 50: return `10 voor ${nx}`;
-    case 55: return `5 voor ${nx}`;
-    default: return `${n}:${String(m).padStart(2, '0')}`;
-  }
-}
-const sayClock = (t) => t.replace(/\b(\d{1,2})\b/g, (d) => UUR[+d] || d).replace('een uur', 'één uur');
-
-// ---------- question makers ----------
-// A question: { key, prompt, say, view: {...}, answers: [...], right, hint? }
-// view.kind tells the screen what to draw: 'count' (pictures), 'sum', 'clock', 'clocks' (pick a clock), 'digit' (hear and tap)
-const THINGS = ['🍎', '🐟', '⭐', '🐞', '🍓', '🚗', '🎈', '🐤', '🌸', '🍪'];
-const NUMW = ['nul', 'één', 'twee', 'drie', 'vier', 'vijf', 'zes', 'zeven', 'acht', 'negen', 'tien', 'elf', 'twaalf', 'dertien', 'veertien', 'vijftien', 'zestien', 'zeventien', 'achttien', 'negentien', 'twintig'];
-
-function count(lo, hi) {
-  return (focus) => {
-    const n = focus != null ? +focus : r(lo, hi), t = pick(THINGS);
-    return { key: String(n), prompt: 'Hoeveel zijn het?', say: 'Hoeveel zie je er? Tel maar.', view: { kind: 'count', groups: [{ n, t }] }, answers: options(n, 3, 2, Math.max(0, lo - 1), hi + 1), right: n, hint: 'Tik ze één voor één aan en tel hardop.' };
-  };
-}
-function digit(lo, hi) {
-  return (focus) => {
-    const n = focus != null ? +focus : r(lo, hi);
-    return { key: String(n), prompt: 'Welk getal hoor je?', say: NUMW[n], view: { kind: 'digit' }, answers: options(n, 4, 4, lo, hi), right: n };
-  };
-}
-function more() {
-  return () => {
-    let a = r(1, 9), b = r(1, 9);
-    while (a === b) b = r(1, 9);
-    const t = pick(THINGS);
-    return { key: `${a}|${b}`, prompt: 'Waar zijn er meer?', say: 'Aan welke kant zijn er meer?', view: { kind: 'count', groups: [{ n: a, t }, { n: b, t }], pickGroup: true }, answers: ['links', 'rechts'], right: a > b ? 'links' : 'rechts' };
-  };
-}
-// sums: op '+' or '-', the largest number, and whether the sum crosses ten (8+5, 13-6)
-function sum(op, max, { cross = null, pics = false } = {}) {
-  return (focus) => {
-    let a, b, tries = 0;
-    if (focus) { [a, b] = focus.split(op).map(Number); } else {
-      do {
-        if (op === '+') { a = r(0, max); b = r(0, max - a); } else { a = r(1, max); b = r(0, a); }
-        const over = op === '+' ? (a % 10) + (b % 10) >= 10 : (a % 10) < (b % 10);
-        if (cross == null || over === cross) break;
-      } while (++tries < 100);
-      if (max > 10 && a + b < 3 && op === '+') { a = 6; b = 7; }
-    }
-    const res = op === '+' ? a + b : a - b, sayOp = op === '+' ? 'plus' : 'min';
-    const hint = op === '+' && a + b > 10 && a < 10 && b < 10 ? `Maak eerst 10: ${a} + ${10 - a} = 10, en dan nog ${b - (10 - a)} erbij.` : op === '-' && a > 10 && b > a - 10 && b < 10 ? `Eerst terug naar 10: ${a} - ${a - 10} = 10, en dan nog ${b - (a - 10)} eraf.` : pics ? 'Tel de plaatjes maar.' : '';
-    return { key: `${a}${op}${b}`, prompt: `${a} ${op} ${b} = ?`, say: `${a} ${sayOp} ${b}`, view: { kind: 'sum', a, b, op, pics: pics && max <= 10 ? pick(THINGS) : null }, answers: options(res, 4, 3, 0, max), right: res, hint };
-  };
-}
-function split(max) {
-  return (focus) => {
-    const tot = focus ? +focus.split('=')[0] : r(3, max), a = r(0, tot);
-    return { key: `${tot}=${a}+`, prompt: `${tot} = ${a} + ?`, say: `${tot} is ${a} en hoeveel?`, view: { kind: 'split', tot, a, t: pick(THINGS) }, answers: options(tot - a, 4, 3, 0, tot), right: tot - a, hint: `Je hebt er ${tot}. ${a} zie je al. Hoeveel moeten er nog bij?` };
-  };
-}
-// clocks: which minutes this skill uses
-function clock(mins, { pickClock = 0.3 } = {}) {
-  return (focus) => {
-    let h, m;
-    if (focus) [h, m] = focus.split(':').map(Number); else { h = r(1, 12); m = pick(mins); }
-    const words = clockWords(h, m), key = `${h}:${m}`;
-    // three wrong ones that look alike: same minutes another hour, or the classic mix-up of "half 4" and "half 3"
-    const wrong = new Set();
-    const tryAdd = (h2, mm) => { h2 = hh(h2); const w = clockWords(h2, mm); if (w !== words) wrong.add(`${h2}:${mm}`); };
-    tryAdd(h + 1, m); tryAdd(h - 1, m);
-    if (mins.length > 1) tryAdd(h, pick(mins.filter((x) => x !== m)));
-    while (wrong.size < 3) tryAdd(r(1, 12), pick(mins));
-    const alts = shuffle([key, ...[...wrong].slice(0, 3)]);
-    if (Math.random() < pickClock) {
-      return { key, prompt: `Welke klok is ${words}?`, say: `Welke klok zegt ${sayClock(words)}?`, view: { kind: 'clocks' }, answers: alts, right: key, hint: m === 0 ? 'De grote wijzer staat recht omhoog bij hele uren.' : 'Kijk eerst naar de grote wijzer.' };
-    }
-    return { key, prompt: 'Hoe laat is het?', say: 'Hoe laat is het?', view: { kind: 'clock', h, m }, answers: alts.map((k) => { const [a, b] = k.split(':').map(Number); return clockWords(a, b); }), right: words, sayAnswer: sayClock, hint: m === 30 ? 'Bij half kijk je naar het volgende uur: half 4 is een half uur vóór 4 uur.' : m === 0 ? 'De grote wijzer staat op de 12. De kleine wijzer wijst het uur.' : 'Grote wijzer rechts: "over". Links: "voor".' };
-  };
-}
-
-// ---------- the skills ----------
-// write: { kind, ch } for tracing; ask: a question maker. jump: this strand may skip ahead for children who fly through.
+// writing: letters, digits and warm-up lines are traced with a finger
 const LETTER_ORDER = 'mrsipeaknotbdlvhwujzgfcxyq'.split('');
 const DIGIT_ORDER = '1470235698'.split('');
-export const STRANDS = [
+const SCHRIFT = [
   { id: 'lijnen', domain: 'schrijven', name: 'Lijnen trekken', jump: true, skills: ['streep omlaag', 'streep opzij', 'schuine streep', 'rondje', 'golf', 'bergjes'].map((c) => ({ id: 'lijn-' + c, label: c, write: { kind: 'lijn', ch: c } })) },
   { id: 'klein', domain: 'schrijven', name: 'Kleine letters', skills: LETTER_ORDER.map((c) => ({ id: 'kl-' + c, label: c, write: { kind: 'klein', ch: c } })) },
   { id: 'groot', domain: 'schrijven', name: 'Hoofdletters', skills: LETTER_ORDER.map((c) => ({ id: 'gr-' + c, label: c.toUpperCase(), write: { kind: 'groot', ch: c.toUpperCase() } })) },
   { id: 'cijfers', domain: 'cijfers', name: 'Cijfers schrijven', skills: DIGIT_ORDER.map((c) => ({ id: 'cf-' + c, label: c, write: { kind: 'cijfer', ch: c } })) },
-  {
-    id: 'tellen', domain: 'rekenen', name: 'Tellen en getallen', jump: true, skills: [
-      { id: 'r-tel5', label: 'tellen tot 5', ask: count(1, 5) },
-      { id: 'r-cijfer5', label: 'getallen tot 5 herkennen', ask: digit(1, 5) },
-      { id: 'r-tel10', label: 'tellen tot 10', ask: count(4, 10) },
-      { id: 'r-cijfer10', label: 'getallen tot 10 herkennen', ask: digit(0, 10) },
-      { id: 'r-meer', label: 'meer of minder', ask: more() },
-      { id: 'r-tel20', label: 'tellen tot 20', ask: count(10, 20) },
-      { id: 'r-cijfer20', label: 'getallen tot 20 herkennen', ask: digit(10, 20) },
-    ],
-  },
-  {
-    id: 'sommen', domain: 'rekenen', name: 'Plus en min', jump: true, skills: [
-      { id: 'r-plus5', label: 'plus tot 5', ask: sum('+', 5, { pics: true }) },
-      { id: 'r-min5', label: 'min tot 5', ask: sum('-', 5, { pics: true }) },
-      { id: 'r-split10', label: 'splitsen tot 10', ask: split(10) },
-      { id: 'r-plus10', label: 'plus tot 10', ask: sum('+', 10) },
-      { id: 'r-min10', label: 'min tot 10', ask: sum('-', 10) },
-      { id: 'r-plus20', label: 'plus tot 20 (niet over de 10)', ask: sum('+', 20, { cross: false }) },
-      { id: 'r-min20', label: 'min tot 20 (niet over de 10)', ask: sum('-', 20, { cross: false }) },
-      { id: 'r-plus20x', label: 'plus over de 10', ask: sum('+', 20, { cross: true }) },
-      { id: 'r-min20x', label: 'min over de 10', ask: sum('-', 20, { cross: true }) },
-    ],
-  },
-  {
-    id: 'klok', domain: 'klok', name: 'Klokkijken', jump: true, skills: [
-      { id: 'k-uur', label: 'hele uren', ask: clock([0]) },
-      { id: 'k-half', label: 'halve uren', ask: clock([0, 30]) },
-      { id: 'k-kwart', label: 'kwart over en kwart voor', ask: clock([15, 45, 30]) },
-      { id: 'k-5min', label: 'per 5 minuten', ask: clock([5, 10, 20, 25, 35, 40, 50, 55]) },
-    ],
-  },
 ];
+export const STRANDS = [...SCHRIFT, ...REKEN, ...TAAL, ...WERELD];
+// the tiles on the home screen, in sections. place: a first visit starts with a few test questions to find the level.
+export const SECTIONS = [['taal', 'Taal'], ['rekenen', 'Rekenen'], ['wereld', 'Wereld'], ['slim', 'Slim']];
 export const DOMAINS = [
-  { id: 'schrijven', name: 'Letters schrijven', emoji: '✏️', color: '#ff7a59', strands: ['lijnen', 'klein', 'groot'] },
-  { id: 'cijfers', name: 'Cijfers schrijven', emoji: '🔢', color: '#7c5cff', strands: ['cijfers'] },
-  { id: 'rekenen', name: 'Tellen en rekenen', emoji: '🧮', color: '#2fb24a', strands: ['tellen', 'sommen'] },
-  { id: 'klok', name: 'Klokkijken', emoji: '🕐', color: '#1f8fe0', strands: ['klok'] },
+  { id: 'schrijven', sec: 'taal', name: 'Letters schrijven', emoji: '✏️', color: '#ff7a59', strands: ['lijnen', 'klein', 'groot'] },
+  { id: 'klanken', sec: 'taal', name: 'Klanken', emoji: '🔤', color: '#f15bb5', strands: ['klank1', 'klank2', 'klank3'], place: true },
+  { id: 'woorden', sec: 'taal', name: 'Woorden schrijven', emoji: '📝', color: '#ff9f1c', strands: ['woord1', 'woord2'] },
+  { id: 'lezen', sec: 'taal', name: 'Lezen', emoji: '📖', color: '#9b5de5', strands: ['lezen'], place: true },
+  { id: 'spelling', sec: 'taal', name: 'Spelling', emoji: '✍️', color: '#e76f51', strands: ['spel1', 'spel2'], place: true },
+  { id: 'taal', sec: 'taal', name: 'Taal en woorden', emoji: '🗣️', color: '#c9184a', strands: ['taal'], place: true },
+  { id: 'engels', sec: 'taal', name: 'Engels', emoji: '🇬🇧', color: '#3a86ff', strands: ['engels'], place: true },
+  { id: 'cijfers', sec: 'rekenen', name: 'Cijfers schrijven', emoji: '🔢', color: '#7c5cff', strands: ['cijfers'] },
+  { id: 'rekenen', sec: 'rekenen', name: 'Tellen en rekenen', emoji: '🧮', color: '#2fb24a', strands: ['tellen', 'sommen', 'tot100'], place: true },
+  { id: 'tafels', sec: 'rekenen', name: 'Tafels en delen', emoji: '✖️', color: '#06a77d', strands: ['tafels', 'delen'], place: true },
+  { id: 'klok', sec: 'rekenen', name: 'Klok en kalender', emoji: '🕐', color: '#1f8fe0', strands: ['klok', 'kalender'], place: true },
+  { id: 'geld', sec: 'rekenen', name: 'Geld', emoji: '💶', color: '#e9a100', strands: ['geld'], place: true },
+  { id: 'breuken', sec: 'rekenen', name: 'Breuken en procenten', emoji: '🍕', color: '#ef476f', strands: ['breuken', 'komma'], place: true },
+  { id: 'meten', sec: 'rekenen', name: 'Meten en vormen', emoji: '📏', color: '#118ab2', strands: ['meten'], place: true },
+  { id: 'topo', sec: 'wereld', name: 'Nederland', emoji: '🇳🇱', color: '#ff6b35', strands: ['topo-nl'], place: true },
+  { id: 'wereld', sec: 'wereld', name: 'Europa en de wereld', emoji: '🌍', color: '#2a9d8f', strands: ['topo-wereld'], place: true },
+  { id: 'natuur', sec: 'wereld', name: 'Natuur', emoji: '🌳', color: '#38b000', strands: ['natuur'], place: true },
+  { id: 'verkeer', sec: 'wereld', name: 'Verkeer', emoji: '🚦', color: '#d62828', strands: ['verkeer'], place: true },
+  { id: 'geschiedenis', sec: 'wereld', name: 'Geschiedenis', emoji: '🏰', color: '#8d6e63', strands: ['geschiedenis'], place: true },
+  { id: 'logica', sec: 'slim', name: 'Slim denken', emoji: '🧠', color: '#5e60ce', strands: ['logica'], place: true },
 ];
 // the order a domain is practised in. Letters go small and capital together: m, M, r, R, ...
 export function domainSkills(domainId) {
@@ -232,6 +119,16 @@ export function record(st, id, q, ms, { key = null, quick = 6000, now = Date.now
 // sometimes a skill that needs attention. Returns { id, focus } (focus: a question that went wrong before, or null).
 export function next(st, domainId, { now = Date.now(), lastId = null, rnd = Math.random } = {}) {
   const skills = domainSkills(domainId);
+  // first visit to a domain that builds up: a few test questions halfway, to find where this child starts
+  const dom = DOMAINS.find((d) => d.id === domainId);
+  const pl0 = st.place?.[domainId];
+  if (dom.place && skills.length > 3 && (pl0 ? !pl0.done : !skills.some((k) => st.skills[k.id]?.n))) {
+    const pl = (st.place ||= {})[domainId] ||= { lo: 0, hi: skills.length - 1, n: 0 };
+    // aim a bit low: a first question that is too hard is no fun
+    const i = Math.floor(pl.lo + (pl.hi - pl.lo) * 0.4);
+    if (pl.lo <= pl.hi && pl.n < 4) return { id: skills[i].id, focus: null, probe: i };
+    pl.done = true;
+  }
   // the frontier: per strand the first skill that is not mastered yet; the first strand that still has one leads
   const open = skills.filter((k) => !mastered(st.skills[k.id]));
   const frontier = open[0];
@@ -252,6 +149,17 @@ export function next(st, domainId, { now = Date.now(), lastId = null, rnd = Math
     if (keys.length) focus = keys[Math.floor(rnd() * keys.length)];
   }
   return { id: k.id, focus };
+}
+
+// the answer to a test question: right means everything up to there counts as known (it comes back once as a review)
+export function placeResult(st, domainId, i, ok, now = Date.now()) {
+  const skills = domainSkills(domainId), pl = ((st.place ||= {})[domainId] ||= { lo: 0, hi: skills.length - 1, n: 0 });
+  pl.n++;
+  if (ok) {
+    for (let j = 0; j < i; j++) { const id = skills[j].id; if (!st.skills[id]?.n) { const t = rec(st, id); t.skip = true; t.box = 1; t.m = 0.8; t.due = now + DAY * (1 + (j % 3)); } }
+    { const t = rec(st, skills[i].id); if (!t.box) { t.box = 1; t.due = now + DAY; t.m = Math.max(t.m, 0.8); } }
+    pl.lo = i + 1;
+  } else pl.hi = i - 1;
 }
 
 // a question for a skill (sums, clocks, counting); writing skills have no question, the screen traces them

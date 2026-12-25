@@ -4,8 +4,10 @@
 // how it went before (see leer-core.js): what goes easily is skipped or only reviewed, what is hard comes back more,
 // with smaller steps and a hint. Parents see per child what goes easily and what needs attention.
 // Spoken words use the device's own Dutch voice when it has one; everything is also shown as text.
-import { clamp, injectCss, sfx, store, tone, wakeAudio } from './common.js';
-import { DOMAINS, blank, next, question, record, status, summary, SKILL, clockWords, STRANDS } from './leer-core.js';
+import { clamp, esc, injectCss, sfx, store, tone, wakeAudio } from './common.js';
+import { DOMAINS, SECTIONS, blank, next, placeResult, question, record, status, summary, SKILL, clockWords, STRANDS } from './leer-core.js';
+import { NL, EU, WORLD } from './leer-kaart.js';
+import { WORD_PIC } from './leer-taal.js';
 import { LETTER_WORD, glyph as glyphFor } from './leer-schrift.js';
 
 const CSS = `
@@ -14,9 +16,10 @@ const CSS = `
 .lh-home{position:absolute;inset:0;overflow:auto;padding:18px 16px calc(18px + env(safe-area-inset-bottom));display:flex;flex-direction:column;align-items:center;gap:14px}
 .lh-home h2{margin:4px 0 0;font:900 26px Nunito,sans-serif;text-align:center}
 .lh-home .sub{margin:0;font:700 15px Nunito,sans-serif;opacity:.7;text-align:center}
-.lh-tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(42vw,230px),1fr));gap:14px;width:min(820px,100%)}
-.lh-tile{border:0;border-radius:28px;min-height:160px;padding:14px 10px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;color:#fff;font:900 21px/1.15 Nunito,sans-serif;box-shadow:0 7px 0 rgba(0,0,0,.2);text-shadow:0 2px 0 rgba(0,0,0,.18)}
-.lh-tile span.e{font-size:60px;line-height:1;text-shadow:none}
+.lh-tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(40vw,180px),1fr));gap:12px;width:min(860px,100%)}
+.lh-sec{margin:6px 0 -4px;width:min(860px,100%);font:900 20px Nunito,sans-serif;color:#5b4a2e}
+.lh-tile{border:0;border-radius:26px;min-height:140px;padding:12px 8px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;color:#fff;font:900 18px/1.15 Nunito,sans-serif;box-shadow:0 7px 0 rgba(0,0,0,.2);text-shadow:0 2px 0 rgba(0,0,0,.18)}
+.lh-tile span.e{font-size:50px;line-height:1;text-shadow:none}
 .lh-tile .bar{width:80%;height:10px;border-radius:9px;background:rgba(255,255,255,.35);overflow:hidden}
 .lh-tile .bar i{display:block;height:100%;background:#fff;border-radius:9px}
 .lh-tile small{font:800 13px Nunito,sans-serif;opacity:.95}
@@ -35,6 +38,48 @@ const CSS = `
 .lh-stage{flex:1;min-height:0;position:relative;display:flex;align-items:center;justify-content:center;padding:6px 10px}
 .lh-ans{flex:0 0 auto;display:flex;justify-content:center;flex-wrap:wrap;gap:12px;padding:8px 12px calc(14px + env(safe-area-inset-bottom))}
 .lh-ans button{border:0;border-radius:22px;background:#fff;min-width:92px;min-height:76px;padding:8px 18px;font:900 clamp(26px,5vw,40px) Nunito,sans-serif;color:#1b2140;box-shadow:0 6px 0 #d8ccb2}
+.lh-map{width:100%;height:100%;max-height:100%}
+.lh-map .land path{fill:#cdeac0;stroke:#5b7a4a;stroke-width:.7;stroke-linejoin:round}
+.lh-map .land path.hl{fill:#ff7a59}
+.lh-map.tap [data-id]{cursor:pointer}
+.lh-map .land path[data-id]:active{fill:#ffd59e}
+.lh-map path.yes,.lh-map g.yes circle{fill:#2fb24a!important;stroke:#2fb24a!important}
+.lh-map path.no{fill:#ff9a9a!important;stroke:#ff9a9a!important}
+.lh-map .show,.lh-map .show circle{animation:lhblink .6s infinite alternate}
+@keyframes lhblink{from{fill:#ffd400}to{fill:#ff7a59}}
+.lh-map .riv{fill:none;stroke:#7fb7e6;stroke-width:1.6;stroke-linecap:round}
+.lh-map .riv.on{stroke:#0a5bd6;stroke-width:4}
+.lh-map .hit circle{fill:#ffd400;fill-opacity:.25;stroke:#c9a400;stroke-dasharray:2 2}
+.lh-map .city .pad{fill:#fff;fill-opacity:.01}.lh-map .city .dot{fill:#1b2140}
+.lh-map .city.no .dot{fill:#e03131}.lh-map .city.yes .dot{fill:#2fb24a}
+.lh-map .dot0{fill:#1b2140}
+.lh-map .ocean circle{fill:#7fb7e6;stroke:#fff;stroke-width:2}.lh-map .ocean text{font:900 18px Nunito,sans-serif;fill:#fff;pointer-events:none}
+.lh-map .ocean.no circle{fill:#ffb3b3}.lh-map .ocean.yes circle{fill:#2fb24a}
+.lh-pic{display:flex;flex-direction:column;align-items:center;gap:6px}.lh-pic .e{font-size:clamp(80px,17vh,150px);line-height:1}
+.lh-word{font:900 clamp(40px,8vh,72px) Nunito,sans-serif;color:#1b2140;letter-spacing:.04em}.lh-word b{color:#e03131;text-decoration:underline}.lh-word .gap{font-style:normal;color:#ff7a59;border-bottom:4px solid #ff7a59;padding:0 .15em}
+.lh-text{font:900 clamp(30px,6vh,54px)/1.2 Nunito,sans-serif;color:#1b2140;text-align:center;padding:0 14px;max-width:900px}
+.lh-text.big{font-size:clamp(64px,15vh,130px)}.lh-text.dig{font-family:ui-monospace,monospace;background:#1b2140;color:#7dff8a;border-radius:18px;padding:6px 26px}
+.lh-text.long{font-size:clamp(22px,4vh,32px)}.lh-text.flag{font-size:clamp(90px,20vh,170px)}
+.lh-story{font:700 clamp(19px,3.2vh,26px)/1.45 Nunito,sans-serif;color:#1b2140;background:#fff;border-radius:20px;padding:14px 20px;max-width:760px;box-shadow:0 4px 0 #e6dcc6;overflow:auto;max-height:100%}
+.lh-sign{width:min(34vh,220px);height:min(34vh,220px)}
+.lh-tens{display:flex;gap:8px;align-items:flex-end}.lh-tens .rod{display:block;width:18px;height:150px;background:repeating-linear-gradient(#2fb24a 0 13px,#1d7a30 13px 15px);border-radius:4px}.lh-tens .ones{display:grid;grid-template-columns:repeat(3,18px);gap:4px;margin-left:12px}.lh-tens .one{display:block;width:18px;height:18px;background:#ff7a59;border-radius:4px}
+.lh-col{font:900 clamp(38px,7vh,60px)/1.1 ui-monospace,monospace;color:#1b2140;background:#fff;border-radius:18px;padding:10px 26px;margin:0}
+.lh-groups{display:flex;flex-wrap:wrap;gap:12px;justify-content:center;max-width:760px}.lh-groups span{background:#fff;border-radius:16px;padding:6px 10px;font-size:clamp(24px,4.4vh,36px);box-shadow:0 3px 0 #e6dcc6}
+.lh-share{text-align:center}.lh-share .pile{font-size:clamp(26px,5vh,40px);max-width:520px}.lh-share .kids{font-size:clamp(40px,8vh,60px)}.lh-share small{font:700 18px Nunito,sans-serif;color:#7a6a52}
+.lh-coins{display:flex;flex-wrap:wrap;gap:12px;justify-content:center;align-items:center;max-width:760px}
+.lh-coin{width:var(--s);height:var(--s);border-radius:50%;display:grid;place-items:center;font:900 17px Nunito,sans-serif;color:#5a4300;box-shadow:inset 0 0 0 4px rgba(0,0,0,.12),0 4px 0 rgba(0,0,0,.18)}
+.lh-coin.co{background:#d58a5b;color:#4a2510}.lh-coin.go{background:#f2c94c}.lh-coin.bi{background:radial-gradient(circle,#f2c94c 55%,#c9ced3 56%)}
+.lh-note{min-width:120px;height:66px;border-radius:10px;display:grid;place-items:center;font:900 26px Nunito,sans-serif;color:#fff;box-shadow:0 4px 0 rgba(0,0,0,.2)}
+.lh-shape{width:min(32vh,220px);height:min(32vh,220px)}
+.lh-bars{display:flex;flex-direction:column;gap:14px;width:min(640px,90%)}.lh-bars div{display:flex;align-items:center;gap:10px}.lh-bars b{font:900 30px Nunito,sans-serif;width:30px}.lh-bars span{display:block;height:34px;background:#2fb24a;border-radius:17px;text-align:right;font-size:26px;line-height:34px}
+.lh-rect svg,.lh-grid svg{width:min(80vw,420px);max-height:34vh}.lh-rect text{font:900 18px Nunito,sans-serif;fill:#1b2140}
+.lh-ans.emo button{font-size:clamp(40px,8vh,60px);min-width:100px}
+.lh-ans.long{flex-direction:column;align-items:center}.lh-ans.long button{width:min(720px,94%);font-size:clamp(17px,2.6vh,22px);min-height:58px}
+.lh-ans button svg{display:block}
+.lh-ww i{font-style:normal;color:#b9ae96;padding:0 1px}.lh-ww i.ok{color:#2fb24a}.lh-ww i.now{color:#ff7a59;text-decoration:underline}
+.lh-ouder details.card summary{list-style:none;display:flex;align-items:center;gap:10px;cursor:pointer}.lh-ouder details.card summary::-webkit-details-marker{display:none}.lh-ouder details.card summary h3{flex:1;margin:0}
+.lh-ouder details[open] summary{margin-bottom:8px}.lh-ouder .att{color:#c2410c}.lh-note2{font:700 15px Nunito,sans-serif;color:#7a6a52;text-align:center;max-width:640px;margin:4px auto}
+.sw{position:relative;width:52px;height:30px;flex:0 0 auto}.sw input{opacity:0;width:0;height:0}.sw span{position:absolute;inset:0;background:#ccc;border-radius:15px;transition:.2s}.sw span:before{content:'';position:absolute;width:24px;height:24px;left:3px;top:3px;background:#fff;border-radius:50%;transition:.2s}.sw input:checked+span{background:#2fb24a}.sw input:checked+span:before{transform:translateX(22px)}
 .lh-ans.words button{font-size:clamp(18px,3.6vw,26px);min-width:150px}
 .lh-ans button.no{background:#ffd5d5;animation:lhshake .35s}
 .lh-ans button.yes{background:#2fb24a;color:#fff;box-shadow:0 6px 0 #1d7a30}
@@ -100,24 +145,27 @@ const CSS = `
 .lh-gate .row button{border:0;border-radius:16px;background:#fff;min-width:80px;min-height:60px;font:900 26px Nunito,sans-serif;box-shadow:0 5px 0 #d8ccb2}
 `;
 
-const ROUND = { schrijven: 5, cijfers: 5, rekenen: 8, klok: 8 };
+const ROUND = { schrijven: 5, cijfers: 5, woorden: 3 }; // other parts: 8 tasks a round
+const MAPS = { NL, EU, WORLD };
 
 // ---------- speaking (the device's own Dutch voice, if it has one) ----------
-let voice = null;
+let voice = null, voiceEn = null;
 function findVoice() {
   try {
     const vs = speechSynthesis.getVoices();
     voice = vs.find((v) => v.lang === 'nl-NL') || vs.find((v) => /^nl/i.test(v.lang)) || null;
+    voiceEn = vs.find((v) => v.lang === 'en-GB') || vs.find((v) => /^en/i.test(v.lang)) || null;
   } catch { voice = null; }
 }
-function say(text) {
+function say(text, lang = 'nl') {
   if (!text || store.get('muted', false)) return;
   try {
     if (!voice) findVoice();
-    if (!voice) return; // no Dutch voice on this device: the text is on screen anyway
+    const vc = lang === 'en' ? voiceEn : voice;
+    if (!vc) return; // no voice for this language on this device: the text is on screen anyway
     speechSynthesis.cancel();
     const u = new SpeechSynthesisUtterance(text);
-    u.voice = voice; u.lang = voice.lang; u.rate = 0.88; u.pitch = 1.08;
+    u.voice = vc; u.lang = vc.lang; u.rate = 0.88; u.pitch = 1.08;
     speechSynthesis.speak(u);
   } catch { /* no speech */ }
 }
@@ -137,6 +185,83 @@ function clockSvg(h, m, size = 220) {
   return `<svg viewBox="0 0 200 200" width="${size}" height="${size}" aria-hidden="true"><circle cx="100" cy="100" r="96" fill="#fff" stroke="#1f8fe0" stroke-width="8"/>${ticks}${nums}${hand(ah, 44, 9, '#e63946')}${hand(am, 72, 6, '#1b2140')}<circle cx="100" cy="100" r="7" fill="#1b2140"/></svg>`;
 }
 
+
+// ---------- pictures for the new kinds of task ----------
+const SHAPE_SVG = {
+  circle: '<circle cx="50" cy="50" r="40"/>', square: '<rect x="12" y="12" width="76" height="76"/>', triangle: '<polygon points="50,10 92,88 8,88"/>',
+  rect: '<rect x="4" y="26" width="92" height="48"/>', star: '<polygon points="50,6 61,38 95,38 67,58 78,92 50,71 22,92 33,58 5,38 39,38"/>',
+  heart: '<path d="M50 88 C10 60 4 34 22 20 C36 10 48 20 50 30 C52 20 64 10 78 20 C96 34 90 60 50 88Z"/>', oval: '<ellipse cx="50" cy="50" rx="46" ry="30"/>',
+  hexagon: '<polygon points="27,10 73,10 96,50 73,90 27,90 4,50"/>',
+  cube: '<polygon points="20,35 60,35 60,85 20,85"/><polygon points="20,35 38,17 78,17 60,35" fill-opacity=".75"/><polygon points="60,35 78,17 78,67 60,85" fill-opacity=".55"/>',
+  sphere: '<circle cx="50" cy="50" r="40"/><ellipse cx="50" cy="50" rx="40" ry="12" fill="none" stroke-opacity=".5"/><circle cx="36" cy="36" r="9" fill="#fff" fill-opacity=".45" stroke="none"/>',
+  cylinder: '<path d="M18 22 V78 A32 11 0 0 0 82 78 V22"/><ellipse cx="50" cy="22" rx="32" ry="11" fill-opacity=".7"/>',
+  pyramid: '<polygon points="50,8 14,78 54,92" /><polygon points="50,8 54,92 88,70" fill-opacity=".6"/>',
+  cone: '<path d="M50 8 L16 78 A34 12 0 0 0 84 78 Z"/><ellipse cx="50" cy="78" rx="34" ry="12" fill-opacity=".6"/>',
+};
+function fracSvg(n, d, shape = 'pie', size = 180) {
+  if (shape === 'bar') {
+    const w = 180 / d;
+    return `<svg viewBox="-2 -2 184 64" width="${size}" height="${(size * 64) / 184}">${Array.from({ length: d }, (_, i) => `<rect x="${i * w}" y="0" width="${w}" height="60" fill="${i < n ? '#ff7a59' : '#fff'}" stroke="#1b2140" stroke-width="2.5"/>`).join('')}</svg>`;
+  }
+  const seg = (i) => {
+    if (d === 1) return '<circle cx="50" cy="50" r="44"/>';
+    const a0 = (i / d) * Math.PI * 2 - Math.PI / 2, a1 = ((i + 1) / d) * Math.PI * 2 - Math.PI / 2;
+    return `<path d="M50 50 L${50 + 44 * Math.cos(a0)} ${50 + 44 * Math.sin(a0)} A44 44 0 ${1 / d > 0.5 ? 1 : 0} 1 ${50 + 44 * Math.cos(a1)} ${50 + 44 * Math.sin(a1)} Z"/>`;
+  };
+  return `<svg viewBox="0 0 100 100" width="${size}" height="${size}">${Array.from({ length: d }, (_, i) => `<g fill="${i < n ? '#ff7a59' : '#fff'}" stroke="#1b2140" stroke-width="2">${seg(i)}</g>`).join('')}</svg>`;
+}
+function coinHtml(c) {
+  if (c >= 500) { const col = { 500: '#9aa5ad', 1000: '#e0605e', 2000: '#5b8bd6' }[c] || '#9aa5ad'; return `<span class="lh-note" style="background:${col}">€${c / 100}</span>`; }
+  const gold = c >= 100 ? 'bi' : c >= 10 ? 'go' : 'co';
+  return `<span class="lh-coin ${gold}" style="--s:${c >= 100 ? 70 : c >= 50 ? 64 : c >= 20 ? 58 : 50}px">${c >= 100 ? '€' + c / 100 : c + 'ct'}</span>`;
+}
+const HL = '#ff7a59';
+function mapSvg(m, v) {
+  const CONT = ['#f6c4c4', '#f9dca0', '#c9e8b8', '#bcd9f2', '#e0c8f0', '#f5d0e4', '#e6eef2'];
+  const land = (id, d, tapable, i) => `<path d="${d}" ${tapable ? `data-id="${esc(id)}"` : ''} class="${v.highlight === id ? 'hl' : ''}"${m === WORLD ? ` style="fill:${CONT[i % 7]};stroke:${CONT[i % 7]}"` : ''}/>`;
+  let body = '';
+  const regs = m.regions.map((x, i) => land(x.id, x.d, v.tap && v.layer === 'regions', i)).join('');
+  if (m === NL) {
+    const clip = `<clipPath id="lhclip">${m.regions.map((x) => `<path d="${x.d}"/>`).join('')}</clipPath>`;
+    body += `<defs>${clip}</defs><g class="land">${regs}${m.islands.filter((x) => x.id !== 'Vlieland').map((x) => `<path d="${x.d}" class="${v.highlight === x.id ? 'hl' : ''}"/>`).join('')}</g>`;
+    if (v.layer === 'rivers') body += `<g clip-path="url(#lhclip)">${m.rivers.map((x) => `<path d="${x.d}" class="riv ${v.highlight === x.id ? 'on' : ''}"/>`).join('')}</g>`;
+    if (v.layer === 'islands' && v.tap) body += m.islands.filter((x) => x.id !== 'Rottumeroog').map((x) => `<g data-id="${esc(x.id)}" class="hit"><circle cx="${x.x}" cy="${x.y}" r="9"/></g>`).join('');
+    if (v.layer === 'cities' && v.tap) body += m.cities.map((c) => `<g data-id="${esc(c.id)}" class="city"><circle cx="${c.x}" cy="${c.y}" r="11" class="pad"/><circle cx="${c.x}" cy="${c.y}" r="${c.cap ? 3.6 : 2.8}" class="dot"/></g>`).join('');
+    if (v.dots) body += m.cities.filter((c) => c.cap).map((c) => `<circle cx="${c.x}" cy="${c.y}" r="3" class="dot0"/>`).join('');
+  } else {
+    body += `<g class="land">${regs}</g>`;
+    if (m === WORLD && v.layer === 'oceans') body += m.oceans.map((o) => `<g data-id="${esc(o.id)}" class="ocean"><circle cx="${o.x}" cy="${o.y}" r="20"/><text x="${o.x}" y="${o.y + 6}" text-anchor="middle">?</text></g>`).join('');
+  }
+  return `<svg class="lh-map ${v.tap ? 'tap' : ''}" viewBox="0 0 ${m.w} ${m.h}" preserveAspectRatio="xMidYMid meet">${body}</svg>`;
+}
+function picWord(v) {
+  if (v.hide) return '';
+  const w = v.word;
+  if (v.mark) { const [i, n] = v.mark; return `<div class="lh-word">${esc(w.slice(0, i))}<b>${esc(w.slice(i, i + n))}</b>${esc(w.slice(i + n))}</div>`; }
+  return `<div class="lh-word">${esc(w).replace(/_/g, '<i class="gap">?</i>')}</div>`;
+}
+function viewHtml(v) {
+  switch (v.kind) {
+    case 'pic': return `<div class="lh-pic"><div class="e">${v.emoji}</div>${picWord(v)}</div>`;
+    case 'text': return `<div class="lh-text ${v.big ? 'big' : ''} ${v.digital ? 'dig' : ''} ${v.flag ? 'flag' : ''} ${String(v.text).length > 40 ? 'long' : ''}">${esc(v.text)}</div>`;
+    case 'story': return `<div class="lh-story">${esc(v.text)}</div>`;
+    case 'sign': return `<div class="lh-sign">${v.svg}</div>`;
+    case 'tens': return `<div class="lh-tens">${'<i class="rod"></i>'.repeat(v.t)}<span class="ones">${'<i class="one"></i>'.repeat(v.e)}</span></div>`;
+    case 'column': { const w = Math.max(String(v.a).length, String(v.b).length) + 1; const pad = (x) => String(x).padStart(w, ' '); return `<pre class="lh-col">${pad(v.a)}\n${v.op}${pad(v.b).slice(1)}\n${'─'.repeat(w)}\n${pad('?')}</pre>`; }
+    case 'groups': return `<div class="lh-groups">${Array.from({ length: v.g }, () => `<span>${v.t.repeat(v.n)}</span>`).join('')}</div>`;
+    case 'share': return `<div class="lh-share"><div class="pile">${v.t.repeat(v.a)}</div><div class="kids">${'🧒'.repeat(v.b)}</div><small>Eerlijk verdelen over ${v.b} kinderen</small></div>`;
+    case 'coins': return `<div class="lh-coins">${v.coins.map(coinHtml).join('')}</div>`;
+    case 'frac': return `<div class="lh-frac">${fracSvg(v.n, v.d, v.shape, 200)}</div>`;
+    case 'fracs': return '<div class="lh-text">🍕</div>';
+    case 'shape': return `<div class="lh-shape"><svg viewBox="0 0 100 100" width="100%" height="100%" fill="#7c5cff" stroke="#1b2140" stroke-width="2.5" stroke-linejoin="round">${SHAPE_SVG[v.shape] || ''}</svg></div>`;
+    case 'bars': return `<div class="lh-bars">${v.ls.map((l, i) => `<div><b>${i + 1}</b><span style="width:${l * 9}%">🐍</span></div>`).join('')}</div>`;
+    case 'rect': return `<div class="lh-rect"><svg viewBox="-60 -26 ${v.w * 20 + 80} ${v.h * 20 + 54}"><rect x="0" y="0" width="${v.w * 20}" height="${v.h * 20}" fill="#cfe8ff" stroke="#1b2140" stroke-width="3"/>${v.w * v.h <= 60 ? Array.from({ length: v.w - 1 }, (_, i) => `<line x1="${(i + 1) * 20}" y1="0" x2="${(i + 1) * 20}" y2="${v.h * 20}" stroke="#1b2140" stroke-opacity=".25"/>`).join('') + Array.from({ length: v.h - 1 }, (_, i) => `<line y1="${(i + 1) * 20}" x1="0" y2="${(i + 1) * 20}" x2="${v.w * 20}" stroke="#1b2140" stroke-opacity=".25"/>`).join('') : ''}<text x="${v.w * 10}" y="-8" text-anchor="middle">${v.w} ${v.unit}</text><text x="-8" y="${v.h * 10 + 6}" text-anchor="end">${v.h} ${v.unit}</text></svg></div>`;
+    case 'grid': { const c = 60; let g = ''; for (let y = 0; y < v.n; y++) for (let x = 0; x < v.n; x++) g += `<rect x="${x * c}" y="${y * c}" width="${c}" height="${c}" fill="${(x + y) % 2 ? '#e9f5e1' : '#fff'}" stroke="#c9d6be"/>`; return `<div class="lh-grid"><svg viewBox="0 0 ${v.n * c} ${v.n * c}">${g}<text x="${v.sx * c + 30}" y="${v.sy * c + 42}" text-anchor="middle" font-size="36">🤖</text><text x="${v.gx * c + 30}" y="${v.gy * c + 42}" text-anchor="middle" font-size="36">🚩</text></svg></div>`; }
+    default: return null;
+  }
+}
+
+let lastWord = null;
 export function mount(root) {
   injectCss(root, CSS);
   const el = document.createElement('div');
@@ -154,8 +279,10 @@ export function mount(root) {
   function home() {
     clearScreen();
     const sum = summary(st), stars = store.get('leer-stars', 0);
+    const off = store.get('leer-off', []);
+    const tile = (d) => { const s = sum.find((x) => x.domain.id === d.id); return `<button class="lh-tile" data-d="${d.id}" style="background:${d.color}"><span class="e">${d.emoji}</span>${d.name}<div class="bar"><i style="width:${Math.round((100 * s.done) / s.total)}%"></i></div><small>${s.done} van ${s.total}</small></button>`; };
     el.innerHTML = `<div class="lh-home"><h2>Wat wil je leren?</h2><p class="sub">Het spel kijkt wat je al kunt en past zich aan.</p>
-      <div class="lh-tiles">${DOMAINS.map((d) => { const s = sum.find((x) => x.domain.id === d.id); return `<button class="lh-tile" data-d="${d.id}" style="background:${d.color}"><span class="e">${d.emoji}</span>${d.name}<div class="bar"><i style="width:${Math.round((100 * s.done) / s.total)}%"></i></div><small>${s.done} van ${s.total}</small></button>`; }).join('')}</div>
+      ${SECTIONS.map(([sid, sname]) => { const ds = DOMAINS.filter((d) => d.sec === sid && !off.includes(d.id)); return ds.length ? `<h3 class="lh-sec">${sname}</h3><div class="lh-tiles">${ds.map(tile).join('')}</div>` : ''; }).join('')}
       <div class="lh-stars">⭐ ${stars} sterren</div>
       <button class="lh-par">👪 Voor ouders</button></div>`;
     el.querySelectorAll('.lh-tile').forEach((b) => b.addEventListener('click', () => { wakeAudio(); sfx.tap?.(); startRound(b.dataset.d); }));
@@ -165,7 +292,7 @@ export function mount(root) {
   // ---------- a round of tasks ----------
   let round = null;
   function startRound(domainId) {
-    round = { domainId, n: ROUND[domainId], i: 0, res: [], last: null, events: [] };
+    round = { domainId, n: ROUND[domainId] || 8, i: 0, res: [], last: null, events: [] };
     nextTask();
   }
   function nextTask() {
@@ -174,6 +301,7 @@ export function mount(root) {
     const pickd = next(st, round.domainId, { lastId: round.last });
     round.last = pickd.id;
     const sk = SKILL.get(pickd.id);
+    round.probe = pickd.probe;
     el.innerHTML = `<div class="lh-play"><div class="lh-top"><button class="lh-btn soft" data-home aria-label="Stoppen">🏠</button><div class="lh-dots">${Array.from({ length: round.n }, (_, i) => `<i class="${round.res[i] === 1 ? 'ok' : round.res[i] != null ? 'half' : ''} ${i === round.i ? 'now' : ''}"></i>`).join('')}</div><button class="lh-btn" data-say aria-label="Nog eens horen">🔊</button></div>
       <div class="lh-q"></div><div class="lh-hint"></div><div class="lh-stage"></div><div class="lh-ans"></div></div>`;
     el.querySelector('[data-home]').addEventListener('click', home);
@@ -182,6 +310,7 @@ export function mount(root) {
   }
   function finish(sk, q, ms, key, quick) {
     const ev = record(st, sk.id, q, ms, { key, quick });
+    if (round.probe != null) { placeResult(st, round.domainId, round.probe, q >= 1); round.probe = null; }
     if (ev) round.events.push([ev, sk]);
     save();
     round.res[round.i] = q;
@@ -204,13 +333,13 @@ export function mount(root) {
 
   // ---------- questions: counting, sums, clocks ----------
   function askTask(sk, { focus }) {
-    const q = question(sk.id, focus);
+    const q = question(sk.id, focus); round.q = q;
     const qEl = el.querySelector('.lh-q'), hintEl = el.querySelector('.lh-hint'), stage = el.querySelector('.lh-stage'), ans = el.querySelector('.lh-ans');
     const t0 = performance.now();
     let wrong = 0, done = false;
     const v = q.view;
     qEl.textContent = v.kind === 'digit' ? 'Welk getal hoor je?' : q.prompt;
-    const speakQ = () => say(q.say);
+    const speakQ = () => say(q.say, q.sayLang);
     el.querySelector('[data-say]').addEventListener('click', speakQ);
     later(speakQ, 250);
 
@@ -230,14 +359,35 @@ export function mount(root) {
       }
     };
 
-    if (v.kind === 'count' && v.pickGroup) {
+    if (v.kind === 'map') {
+      const m = MAPS[v.map];
+      stage.innerHTML = mapSvg(m, v);
+      const svg = stage.querySelector('svg');
+      if (v.tap) {
+        svg.querySelectorAll('[data-id]').forEach((n) => n.addEventListener('click', () => {
+          if (done) return;
+          const id = n.dataset.id;
+          answer(id, n);
+          if (id !== q.right) {
+            say(`Dat is ${id}.`);
+            hintEl.textContent = `Dat is ${id}. ${wrong >= 2 ? 'Kijk, hij knippert.' : 'Probeer nog eens.'}`;
+            if (wrong >= 2) svg.querySelectorAll(`[data-id="${CSS.escape(q.right)}"]`).forEach((r0) => r0.classList.add('show'));
+          }
+        }));
+        ans.remove();
+        return;
+      }
+    }
+    const custom = viewHtml(v, q);
+    if (custom != null) { stage.innerHTML = custom; if (v.kind === 'fracs') ans.classList.add('pics'); }
+    else if (v.kind === 'count' && v.pickGroup) {
       // two groups: tap the one with more
       stage.innerHTML = `<div class="lh-two">${v.groups.map((g, i) => `<button data-v="${i ? 'rechts' : 'links'}"><div class="lh-things">${`<b>${g.t}</b>`.repeat(g.n)}</div></button>`).join('')}</div>`;
       stage.querySelectorAll('button').forEach((b) => b.addEventListener('click', () => answer(b.dataset.v, b)));
       ans.remove();
       return;
     }
-    if (v.kind === 'count') {
+    else if (v.kind === 'count') {
       // tap each thing to count it: it fades and shows its number
       const g = v.groups[0];
       stage.innerHTML = `<div class="lh-things">${Array.from({ length: g.n }, () => `<b>${g.t}</b>`).join('')}</div>`;
@@ -272,20 +422,32 @@ export function mount(root) {
       stage.querySelectorAll('button').forEach((b) => b.addEventListener('click', () => answer(b.dataset.v, b)));
       return;
     }
-    ans.innerHTML = q.answers.map((a) => `<button data-v="${a}">${a}</button>`).join('');
-    ans.querySelectorAll('button').forEach((b) => b.addEventListener('click', () => { if (q.sayAnswer) say(q.sayAnswer(b.dataset.v)); answer(b.dataset.v, b); }));
+    const long = q.answers.some((a) => String(a).length > 5);
+    if (q.emojiAnswers) ans.classList.add('emo'); else if (long) ans.classList.add('words');
+    if (q.answers.some((a) => String(a).length > 22)) ans.classList.add('long');
+    ans.innerHTML = q.answers.map((a) => `<button data-v="${esc(a)}">${v.kind === 'fracs' ? fracSvg(...String(a).split('/').map(Number), 'pie', 110) : esc(a)}</button>`).join('');
+    ans.querySelectorAll('button').forEach((b) => b.addEventListener('click', () => { if (q.sayAnswer) say(q.sayAnswer(b.dataset.v)); else if (q.sayAnswerLang) say(b.dataset.v, q.sayAnswerLang); answer(b.dataset.v, b); }));
   }
 
   // ---------- writing: trace the letter with a finger ----------
   function writeTask(sk, { id }) {
-    const { kind, ch } = sk.write;
-    const strokes = glyphFor(kind, ch);
+    const wordMode = sk.write.kind === 'woord';
+    // a word is written letter by letter: each letter is its own small tracing task
+    const word = wordMode ? (() => { const ws = sk.write.words.filter((w) => w !== lastWord); return ws[Math.floor(Math.random() * ws.length)]; })() : null;
+    if (wordMode) lastWord = word;
+    let li = 0;
+    const kind = wordMode ? 'klein' : sk.write.kind;
+    let ch = wordMode ? word[0] : sk.write.ch;
+    let strokes = glyphFor(kind, ch);
+    const allStrokes = wordMode ? word.split('').reduce((t, c) => t + glyphFor('klein', c).length, 0) : strokes.length;
     const qEl = el.querySelector('.lh-q'), hintEl = el.querySelector('.lh-hint'), stage = el.querySelector('.lh-stage');
     el.querySelector('.lh-ans').remove();
     const isLetter = kind === 'klein' || kind === 'groot';
     const lw = isLetter ? LETTER_WORD[ch.toLowerCase()] : null;
-    qEl.textContent = kind === 'lijn' ? `Trek na: ${ch}` : kind === 'cijfer' ? `Schrijf de ${ch}` : `Schrijf de ${ch}`;
-    const speakQ = () => say(kind === 'lijn' ? 'Trek de lijn na met je vinger. Begin bij de groene stip.' : kind === 'cijfer' ? `Schrijf de ${ch}. Begin bij de groene stip.` : `Schrijf de ${ch}, van ${lw[0]}. Begin bij de groene stip.`);
+    const showWord = () => { qEl.innerHTML = `Schrijf: <span class="lh-ww">${word.split('').map((c, i) => `<i class="${i < li ? 'ok' : i === li ? 'now' : ''}">${esc(c)}</i>`).join('')}</span> ${WORD_PIC[word] || ''}`; };
+    if (wordMode) showWord();
+    else qEl.textContent = kind === 'lijn' ? `Trek na: ${ch}` : kind === 'cijfer' ? `Schrijf de ${ch}` : `Schrijf de ${ch}`;
+    const speakQ = () => say(wordMode ? `Schrijf het woord ${word}. ${word.split('').join(', ')}. Begin bij de groene stip.` : kind === 'lijn' ? 'Trek de lijn na met je vinger. Begin bij de groene stip.' : kind === 'cijfer' ? `Schrijf de ${ch}. Begin bij de groene stip.` : `Schrijf de ${ch}, van ${lw[0]}. Begin bij de groene stip.`);
     el.querySelector('[data-say]').addEventListener('click', speakQ);
     later(speakQ, 250);
 
@@ -382,7 +544,9 @@ export function mount(root) {
     const strokeDone = () => {
       tracing = false; ink = []; si++; p = 0;
       tone(520 + si * 90, 0.1);
-      if (si >= strokes.length) complete(); else { hintEl.textContent = ''; draw(); }
+      if (si >= strokes.length && wordMode && li < word.length - 1) {
+        li++; ch = word[li]; strokes = glyphFor('klein', ch); si = 0; p = 0; showWord(); hintEl.textContent = ''; say(ch); draw();
+      } else if (si >= strokes.length) complete(); else { hintEl.textContent = ''; draw(); }
     };
     const down = (e) => {
       if (finished || demo || si >= strokes.length) return;
@@ -434,12 +598,16 @@ export function mount(root) {
 
     function complete() {
       finished = true; draw();
-      const q = errs === 0 ? 1 : errs <= 2 ? 0.5 : 0;
-      finish(sk, q, performance.now() - t0, null, 4500 * strokes.length);
+      const q = errs === 0 ? 1 : errs <= (wordMode ? word.length : 2) ? 0.5 : 0;
+      finish(sk, q, performance.now() - t0, wordMode ? word : null, 4500 * allStrokes);
       sfx.win ? sfx.win() : tone(880, 0.2);
       const ov = document.createElement('div');
       ov.className = 'lh-done';
-      if (isLetter) {
+      if (wordMode) {
+        li = word.length; showWord();
+        ov.innerHTML = `<div class="pic">${WORD_PIC[word] || '⭐'}</div><div class="pair"><span class="small">${esc(word)}</span></div><div class="word">${errs === 0 ? 'Super netjes!' : 'Goed gedaan!'}</div><button class="lh-go">Verder ▶</button>`;
+        say(`Goed zo! ${word}.`);
+      } else if (isLetter) {
         const lo = ch.toLowerCase(), w = lw[0], i = w.indexOf(lo);
         ov.innerHTML = `<div class="pair"><span class="big">${lo.toUpperCase()}</span> <span class="small">${lo}</span></div><div class="pic">${lw[1]}</div><div class="word">${i >= 0 ? `${w.slice(0, i)}<u>${lo}</u>${w.slice(i + 1)}` : w}</div><button class="lh-go">Verder ▶</button>`;
         say(`Goed zo! ${lo}, van ${w}.`);
@@ -466,16 +634,24 @@ export function mount(root) {
     const sum = summary(st);
     const days = Array.from({ length: 7 }, (_, i) => { const d = new Date(Date.now() - (6 - i) * 86400000); return { k: d.toISOString().slice(0, 10), l: ['zo', 'ma', 'di', 'wo', 'do', 'vr', 'za'][d.getDay()] }; });
     const mins = days.map((d) => Math.round((st.days[d.k] || 0) / 60)), maxM = Math.max(5, ...mins);
+    const off = store.get('leer-off', []);
     const NAMES = { nieuw: 'nog niet gedaan', oefenen: 'aan het oefenen', goed: 'kan het', makkelijk: 'gaat makkelijk ⭐', overgeslagen: 'overgeslagen (te makkelijk)', aandacht: 'heeft aandacht nodig' };
     el.innerHTML = `<div class="lh-ouder"><h2>👪 Zo gaat het</h2>
       <div class="card"><h3>Deze week geoefend <small>minuten per dag</small></h3><div class="week">${days.map((d, i) => `<div><span>${mins[i] || ''}</span><i style="height:${(mins[i] / maxM) * 60}px"></i>${d.l}</div>`).join('')}</div></div>
-      ${sum.map((x) => `<div class="card"><h3>${x.domain.emoji} ${x.domain.name}<small>${x.done} van ${x.total}</small></h3>
+      <p class="lh-note2">Tik op een onderdeel voor details. Met de knop zet je een onderdeel aan of uit voor dit kind.</p>
+      ${sum.map((x) => `<details class="card"><summary><h3>${x.domain.emoji} ${x.domain.name}<small>${x.done} van ${x.total}${x.attention.length ? ` · <b class="att">${x.attention.length} aandacht</b>` : ''}</small></h3><label class="sw" onclick="event.stopPropagation()"><input type="checkbox" data-on="${x.domain.id}" ${off.includes(x.domain.id) ? '' : 'checked'}><span></span></label></summary>
         <div class="lbl">Gaat makkelijk</div>${x.easy.length ? `<div class="chips">${x.easy.map((l) => `<span class="makkelijk">${l}</span>`).join('')}</div>` : '<div class="none">Nog niets opvallends.</div>'}
         <div class="lbl">Heeft aandacht nodig</div>${x.attention.length ? `<div class="chips">${x.attention.map((l) => `<span class="aandacht">${l}</span>`).join('')}</div>` : '<div class="none">Niets, mooi zo!</div>'}
-        ${x.rows.map((r) => `<div class="lbl">${r.strand.name}</div><div class="chips">${r.items.map((it) => `<span class="${it.st}" title="${NAMES[it.st]}">${it.k.label}</span>`).join('')}</div>`).join('')}</div>`).join('')}
+        ${x.rows.map((r) => `<div class="lbl">${r.strand.name}</div><div class="chips">${r.items.map((it) => `<span class="${it.st}" title="${NAMES[it.st]}">${it.k.label}</span>`).join('')}</div>`).join('')}</details>`).join('')}
       <div class="card"><div class="legend"><span>Kleuren:</span>${['makkelijk', 'goed', 'oefenen', 'aandacht', 'nieuw'].map((k) => `<span class="chips"><span class="${k}">${NAMES[k]}</span></span>`).join('')}</div></div>
+      <p class="lh-note2">Kaarten: Natural Earth (publiek domein). De voortgang wordt per apparaat en per speler bewaard.</p>
       <div class="row" style="display:flex;gap:10px;flex-wrap:wrap;justify-content:center"><button class="lh-par" data-home>🏠 Terug</button><button class="lh-par" data-reset style="background:#b91c1c;box-shadow:0 4px 0 #7f1d1d">Opnieuw beginnen</button></div></div>`;
     el.querySelector('[data-home]').addEventListener('click', home);
+    el.querySelectorAll('[data-on]').forEach((c) => c.addEventListener('change', () => {
+      const o = new Set(store.get('leer-off', []));
+      if (c.checked) o.delete(c.dataset.on); else o.add(c.dataset.on);
+      store.set('leer-off', [...o]);
+    }));
     el.querySelector('[data-reset]').addEventListener('click', () => {
       if (!confirm('Alle voortgang van dit kind in de Leerhoek wissen? De sterren blijven bewaard.')) return;
       st = blank(); save(); ouders();
