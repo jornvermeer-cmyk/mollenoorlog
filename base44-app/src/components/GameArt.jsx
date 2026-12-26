@@ -241,6 +241,30 @@ export function MergeArt() {
   );
 }
 
+export function DuckStallArt() {
+  const duck = (x, y, c = "#ffcc33") => (
+    <g>
+      <rect x={x - 1.5} y={y} width="3" height="10" fill="#7a4a2a" />
+      <ellipse cx={x} cy={y - 6} rx="12" ry="7" fill={c} stroke={O} strokeWidth="2" />
+      <circle cx={x + 8} cy={y - 15} r="5.5" fill={c} stroke={O} strokeWidth="2" />
+      <ellipse cx={x + 15} cy={y - 14} rx="4" ry="2" fill="#ff8c1a" />
+      <circle cx={x + 10} cy={y - 16} r="1.3" fill={O} />
+    </g>
+  );
+  return (
+    <Svg>
+      <rect x="8" y="6" width="144" height="108" rx="14" fill="#b5713e" stroke={O} strokeWidth="3" />
+      <rect x="10" y="8" width="140" height="40" fill="#a9dcff" />
+      {Array.from({ length: 7 }, (_, i) => <path key={i} d={`M${10 + i * 20} 8 h20 v10 a10 10 0 0 1 -20 0 Z`} fill={i % 2 ? "#fff" : "#e63946"} />)}
+      {duck(40, 66)}{duck(88, 66, "#ffd23f")}{duck(126, 66, "#fff")}
+      <path d="M10 70 q10 -5 20 0 t20 0 t20 0 t20 0 t20 0 t20 0 t20 0 V112 H10 Z" fill="#3a8fd6" />
+      {duck(60, 98)}{duck(108, 98)}
+      <path d="M10 102 q10 -5 20 0 t20 0 t20 0 t20 0 t20 0 t20 0 t20 0 V112 H10 Z" fill="#2569a8" />
+      <circle cx="88" cy="52" r="9" fill="none" stroke="#e63946" strokeWidth="2.5" /><path d="M76 52 h24 M88 40 v24" stroke="#e63946" strokeWidth="2" />
+    </Svg>
+  );
+}
+
 export function RunnerArt() {
   return (
     <Svg>

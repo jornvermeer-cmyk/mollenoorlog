@@ -1,7 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { Mole } from "@/components/Brand";
 import {
-  WorldArt, TowerArt, CardsArt, FruitArt, DokuArt, TubesArt, PenguinArt, MinerArt, MarbleArt, BowArt, SledArt, TossArt, WallArt, HeadsArt, MotoArt, BallArt, PlayArt, LearnArt, PinballArt, BoomerArt, StapelArt, MergeArt, SnakeArt, RunnerArt, BeeArt, SwitchArt, BlocksArt, TileArt, MemoryArt, CardsSolArt, DominoArt, LudoArt, DroneArt, GuessArt, ArenaArt, SweetsArt,
+  WorldArt, TowerArt, CardsArt, FruitArt, DokuArt, TubesArt, PenguinArt, MinerArt, MarbleArt, BowArt, SledArt, TossArt, WallArt, HeadsArt, MotoArt, BallArt, PlayArt, LearnArt, PinballArt, BoomerArt, StapelArt, MergeArt, SnakeArt, RunnerArt, DuckStallArt, BeeArt, SwitchArt, BlocksArt, TileArt, MemoryArt, CardsSolArt, DominoArt, LudoArt, DroneArt, GuessArt, ArenaArt, SweetsArt,
 } from "@/components/GameArt";
 import { useEffect, useState } from "react";
 import { parental } from "@/games/common";
@@ -39,6 +39,7 @@ const GAMES = [
   { to: "/patience", cat: "bord", name: "Patience", text: "Het bekende kaartspel. Leg alle kaarten op volgorde, van aas tot heer.", bg: "from-[#3fae6c] to-[#14572f]", Art: CardsSolArt },
   { to: "/blokkenval", cat: "puzzel", name: "TedRizz", text: "Vallende blokken met rizz. Maak rijen vol, vier tegelijk is een W! 😏🔥", bg: "from-[#4d7cff] to-[#1b2350]", Art: BlocksArt },
   { to: "/verdubbel", cat: "puzzel", name: "2 Halen 1 Betalen", text: "Schuif de tegels. Twee dezelfde getallen worden er één. Kom jij tot 2048?", bg: "from-[#ffe1a8] to-[#c98a3e]", Art: MergeArt },
+  { to: "/eendjeskermis", cat: "actie", name: "Eendjeskermis", text: "Schiet met kurken op de houten eendjes van de kermis. Gouden eendjes en vliegende eenden zijn extra veel waard, maar laat de kuikentjes met rode strikjes staan!", bg: "from-[#ff8a80] to-[#8e2b1f]", Art: DuckStallArt },
   { to: "/spoorsprinter", cat: "actie", name: "Spoorsprinter", text: "Ren over de sporen! Wissel van spoor, spring over hekjes, buk onder balken en pak zoveel mogelijk munten.", bg: "from-[#7cc4f5] to-[#1f4f8a]", Art: RunnerArt },
   { to: "/slang", cat: "actie", name: "Snakes", text: "De klassieker van de oude Nokia. Eet appels en word steeds langer, maar bijt niet in je eigen staart!", bg: "from-[#9bd977] to-[#2b7a3d]", Art: SnakeArt },
   { to: "/fladderbij", cat: "actie", name: "Bijna Raak", text: "Tik om de bij te laten fladderen en vlieg tussen de bloemen door.", bg: "from-[#a8dcff] to-[#3c8ed6]", Art: BeeArt },
