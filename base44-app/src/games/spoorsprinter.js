@@ -1,5 +1,5 @@
 // Spoorsprinter: an endless runner on three railway tracks. Our own character, obstacles and look.
-// Change track, jump over low barriers, duck under high ones and stay out of the way of the wagons.
+// Change track, jump over low barriers, duck under high ones. Run up a ramp onto the wagons, or reach a roof with the super jump.
 // Big buttons at the bottom (swipe and arrow keys work too). Collect coins and power-ups.
 import { injectCss, store, sfx, tone, wakeAudio, dialog, fitCanvas, reportScore, DIFFS } from './common.js';
 
@@ -10,6 +10,7 @@ const MODES = [
 ];
 const FAR = 70; // how far ahead we see (world units)
 const D = 5.5; // perspective strength
+const ROOF = 2.3, RAMP = 5; // wagon roof height and the length of a ramp up to it
 const CSS = `
 .sp{position:absolute;inset:0;background:#7cc4f5;font-family:Nunito,system-ui,sans-serif;touch-action:none;user-select:none;-webkit-user-select:none;overflow:hidden}
 .sp canvas{position:absolute;inset:0;width:100%;height:100%}
@@ -46,14 +47,16 @@ export function mount(root, { difficulty = 0 } = {}) {
   });
   // world → screen: z is the distance ahead of the runner
   const sc = (z) => D / (z + D);
-  const gy = (z) => hor + (base - hor) * sc(z);
+  // the camera rises with the runner when they are up on the wagons
+  let cam = 0;
+  const gy = (z) => hor + (base - hor + cam * lw * 0.62) * sc(z);
   const gx = (lane, z) => W / 2 + lane * lw * sc(z);
 
   let st, raf = 0, last = 0, t = 0;
   function reset() {
     st = {
       state: 'count', cd: 3, dist: 0, speed: M.speed, coins: 0, hearts: M.hearts, inv: 0,
-      lane: 0, px: 0, y: 0, vy: 0, duck: 0, bump: 0, objs: [], nextZ: 22, magnet: 0, spring: 0, dbl: 0, run: 0, fx: [],
+      lane: 0, px: 0, camReset: (cam = 0), y: 0, vy: 0, duck: 0, bump: 0, objs: [], busy: { '-1': 0, 0: 0, 1: 0 }, nextZ: 22, magnet: 0, spring: 0, dbl: 0, run: 0, fx: [],
     };
     hpEl.textContent = '❤️'.repeat(st.hearts); cnEl.textContent = '🪙 0'; scEl.textContent = 0; pwEl.innerHTML = '';
   }
@@ -62,11 +65,20 @@ export function mount(root, { difficulty = 0 } = {}) {
   // ---------- making the track ----------
   // one row at a time; there is always at least one track without a wagon
   function spawnRow(z) {
-    const lanes = [-1, 0, 1].sort(() => Math.random() - 0.5);
     const lvl = Math.min(1, st.dist / 1500);
-    const nW = Math.random() < 0.35 + lvl * 0.25 ? (Math.random() < 0.4 + lvl * 0.3 ? 2 : 1) : 0;
-    const used = new Set();
-    for (let i = 0; i < nW; i++) { const len = 8 + Math.floor(Math.random() * 3) * 4; st.objs.push({ k: 'wagon', lane: lanes[i], z, len, col: ['#e63946', '#2f6fe0', '#2a9d4a', '#f77f00', '#8e44ad'][Math.floor(Math.random() * 5)] }); used.add(lanes[i]); }
+    // a lane where a long wagon is still standing counts as taken
+    const used = new Set([-1, 0, 1].filter((l) => st.busy[l] > z - 1));
+    const lanes = [-1, 0, 1].filter((l) => !used.has(l)).sort(() => Math.random() - 0.5);
+    let nW = Math.random() < 0.35 + lvl * 0.25 ? (Math.random() < 0.4 + lvl * 0.3 ? 2 : 1) : 0;
+    nW = Math.min(nW, 2 - used.size); // never all three tracks blocked
+    for (let i = 0; i < nW; i++) {
+      const l = lanes[i], len = 8 + Math.floor(Math.random() * 3) * 4;
+      const ramp = Math.random() < 0.45 && st.busy[l] < z - RAMP - 1;
+      st.objs.push({ k: 'wagon', lane: l, z, len, ramp, col: ['#e63946', '#2f6fe0', '#2a9d4a', '#f77f00', '#8e44ad'][Math.floor(Math.random() * 5)] });
+      // coins on the roof, to show you can run up there
+      if (ramp || Math.random() < 0.3) for (let c = z + 1.5; c < z + len - 1; c += 1.6) st.objs.push({ k: 'coin', lane: l, z: c, h: ROOF + 0.5 });
+      st.busy[l] = z + len; used.add(l);
+    }
     for (const l of lanes) {
       if (used.has(l)) continue;
       const r = Math.random();
@@ -85,12 +97,12 @@ export function mount(root, { difficulty = 0 } = {}) {
       const to = st.lane + (a === 'l' ? -1 : 1);
       if (to < -1 || to > 1) { st.bump = 0.25; tone(160, 0.08, 'square', 0.06); return; }
       // a wagon right beside you: you bump into its side
-      if (st.objs.some((o) => o.k === 'wagon' && o.lane === to && o.z < 0.6 && o.z + o.len > -0.6) && st.y < 0.1) { st.bump = 0.3; tone(140, 0.12, 'square', 0.07); hurt(); return; }
+      if (st.objs.some((o) => o.k === 'wagon' && !o.hit && o.lane === to && o.z < 0.6 && o.z + o.len > -0.6) && st.y < ROOF - 0.4) { st.bump = 0.3; tone(140, 0.12, 'square', 0.07); return; }
       st.lane = to; tone(600, 0.04, 'triangle', 0.06);
     } else if (a === 'u') {
-      if (st.y <= 0.01) { st.vy = st.spring > 0 ? 13 : 9.2; st.duck = 0; tone(700, 0.08, 'triangle', 0.08, 300); }
+      if (st.y <= floorAt(st.lane) + 0.01) { st.vy = st.spring > 0 ? 13 : 9.2; st.duck = 0; tone(700, 0.08, 'triangle', 0.08, 300); }
     } else if (a === 'd') {
-      st.duck = 0.65; if (st.y > 0) st.vy = Math.min(st.vy, -14); tone(300, 0.07, 'triangle', 0.07, -100);
+      st.duck = 0.65; if (st.y > floorAt(st.lane) + 0.01) st.vy = Math.min(st.vy, -14); tone(300, 0.07, 'triangle', 0.07, -100);
     }
   }
   el.querySelectorAll('.sp-pad button').forEach((b) => b.addEventListener('pointerdown', (e) => {
@@ -108,6 +120,16 @@ export function mount(root, { difficulty = 0 } = {}) {
   window.addEventListener('keydown', key);
 
   // ---------- game logic ----------
+  // the height you stand on in a lane: a wagon roof, part of a ramp, or the ground
+  function floorAt(lane) {
+    let f = 0;
+    for (const o of st.objs) {
+      if (o.k !== 'wagon' || o.hit || o.lane !== lane) continue;
+      if (o.z <= 0.5 && o.z + o.len > -0.3) f = Math.max(f, ROOF);
+      else if (o.ramp && o.z > 0 && o.z - RAMP < 0) f = Math.max(f, ROOF * (1 - o.z / RAMP));
+    }
+    return f;
+  }
   function hurt() {
     if (st.inv > 0) return;
     st.hearts--; hpEl.textContent = '❤️'.repeat(Math.max(0, st.hearts)) + '🤍'.repeat(M.hearts - Math.max(0, st.hearts));
@@ -136,10 +158,14 @@ export function mount(root, { difficulty = 0 } = {}) {
     while (st.nextZ < FAR) { spawnRow(st.nextZ); st.nextZ += M.gap * (0.85 + Math.random() * 0.4) * (st.speed / M.speed) ** 0.5; }
     st.objs = st.objs.filter((o) => o.z + (o.len || 0) > -3);
     // jumping and ducking
-    if (st.y > 0 || st.vy > 0) { st.vy -= 28 * dt; st.y = Math.max(0, st.y + st.vy * dt); if (st.y === 0) st.vy = 0; }
-    st.y = Math.max(0, st.y); if (st.y === 0 && st.vy < 0) st.vy = 0;
+    // running into the front of a wagon too low: a crash (a ramp carries you up instead)
+    for (const o of st.objs) if (o.k === 'wagon' && !o.hit && o.lane === st.lane && o.z < 0.5 && o.z > -0.5 && !o.ramp && st.y < ROOF - 0.45 && Math.abs(st.px - st.lane) < 0.5) { o.hit = true; hurt(); if (st.state !== 'run') return; }
+    const f = floorAt(st.lane);
+    if (st.y > f + 0.001 || st.vy > 0) { st.vy -= 28 * dt; st.y += st.vy * dt; }
+    if (st.y < f) { if (st.vy < -6 && f > 1) tone(260, 0.06, 'triangle', 0.06); st.y = f; st.vy = 0; }
     st.duck = Math.max(0, st.duck - dt); st.bump = Math.max(0, st.bump - dt); st.inv = Math.max(0, st.inv - dt);
     st.px += (st.lane - st.px) * Math.min(1, dt * 14);
+    cam += (floorAt(st.lane) * 0.9 - cam) * Math.min(1, dt * 4);
     for (const k of ['magnet', 'spring', 'dbl']) st[k] = Math.max(0, st[k] - dt);
     // hits
     for (const o of st.objs) {
@@ -155,7 +181,7 @@ export function mount(root, { difficulty = 0 } = {}) {
         }
         continue;
       }
-      if (!near || Math.abs(o.lane - st.px) > 0.5) continue;
+      if (o.k === 'wagon' || !near || Math.abs(o.lane - st.px) > 0.5) continue;
       if (o.k === 'low' && st.y > 0.55) continue;
       if (o.k === 'high' && st.duck > 0) continue;
       o.hit = true; hurt();
@@ -192,10 +218,11 @@ export function mount(root, { difficulty = 0 } = {}) {
     }
     if (!st) return;
     // objects, far to near
-    const list = [...st.objs].sort((a, b) => b.z - a.z);
+    const key = (o) => (o.k === 'wagon' && o.z < 0.6 && o.z + o.len > 0 ? 0.01 : o.k === 'wagon' && o.ramp && o.z > 0 && o.z < RAMP ? Math.max(0.02, o.z - RAMP) : o.z);
+    const list = [...st.objs].sort((a, b) => key(b) - key(a));
     let drewMe = false;
     for (const o of list) {
-      if (!drewMe && o.z < 0) { runner(); drewMe = true; }
+      if (!drewMe && key(o) < 0) { runner(); drewMe = true; }
       if (o.z > FAR) continue;
       if (o.k === 'wagon') wagon(o);
       else if (o.k === 'low' || o.k === 'high') barrier(o);
@@ -206,7 +233,7 @@ export function mount(root, { difficulty = 0 } = {}) {
     for (const f of st.fx) { ctx.globalAlpha = Math.min(1, 1.6 - f.t); ctx.fillStyle = '#fff'; ctx.font = '900 26px Nunito'; ctx.textAlign = 'center'; ctx.fillText(f.txt, W / 2, hor + 40 - f.t * 20); ctx.globalAlpha = 1; }
   }
   function wagon(o) {
-    const z0 = Math.max(o.z, -1.1), z1 = Math.min(o.z + o.len, FAR), hW = 0.42, hH = 2.3;
+    const z0 = Math.max(o.z, -1.1), z1 = Math.min(o.z + o.len, FAR), hW = 0.42, hH = ROOF;
     const top = (z) => gy(z) - hH * lw * 0.62 * sc(z);
     // roof
     poly([[gx(o.lane - hW, z1), top(z1)], [gx(o.lane + hW, z1), top(z1)], [gx(o.lane + hW, z0), top(z0)], [gx(o.lane - hW, z0), top(z0)]], shade(o.col, 0.75));
@@ -221,6 +248,19 @@ export function mount(root, { difficulty = 0 } = {}) {
     ctx.fillStyle = '#fff3b0'; for (const f of [0.22, 0.78]) { ctx.beginPath(); ctx.arc(x0 + w * f, yt + h * 0.66, w * 0.07, 0, 7); ctx.fill(); }
     ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.fillRect(x0 + w * 0.35, yt + h * 0.6, w * 0.3, h * 0.05); ctx.fillRect(x0 + w * 0.35, yt + h * 0.7, w * 0.3, h * 0.05);
     ctx.fillStyle = '#333'; ctx.fillRect(x0 + w * 0.05, yb - h * 0.08, w * 0.9, h * 0.08);
+    if (o.ramp) ramp(o);
+  }
+  // a ramp up to the roof: a sloping plank with yellow stripes
+  function ramp(o) {
+    const za = Math.max(o.z - RAMP, -1.1), zb = o.z, hW = 0.4;
+    const hAt = (z) => ROOF * ((z - (o.z - RAMP)) / RAMP);
+    const P = (l, z) => [gx(o.lane + l, z), gy(z) - hAt(z) * lw * 0.62 * sc(z)];
+    poly([P(-hW, zb), P(hW, zb), P(hW, za), P(-hW, za)], '#b3bdc8');
+    ctx.strokeStyle = '#ffd23f'; ctx.lineWidth = 2;
+    for (let z = o.z - RAMP + 0.5; z < zb; z += 1) { if (z < za) continue; const [ax, ay] = P(-hW, z), [bx, by] = P(hW, z); ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); ctx.stroke(); }
+    // the side of the ramp
+    poly([P(-hW, zb), P(-hW, za), [gx(o.lane - hW, za), gy(za)], [gx(o.lane - hW, zb), gy(zb)]], '#7d8996');
+    poly([P(hW, zb), P(hW, za), [gx(o.lane + hW, za), gy(za)], [gx(o.lane + hW, zb), gy(zb)]], '#7d8996');
   }
   function barrier(o) {
     if (o.z < -1.2) return;
@@ -250,11 +290,11 @@ export function mount(root, { difficulty = 0 } = {}) {
   function runner() {
     if (st.inv > 0 && Math.floor(t * 12) % 2) return;
     const s = sc(0), x = gx(st.px, 0) + (st.bump ? Math.sin(t * 60) * 4 : 0), ground = gy(0), u = lw * 0.62 * s;
-    const lift = st.y * u, ducking = st.duck > 0 && st.y < 0.1;
+    const lift = st.y * u, ducking = st.duck > 0 && st.y < floorAt(st.lane) + 0.1;
     const hgt = ducking ? u * 0.75 : u * 1.35, y = ground - lift;
     // shadow
-    ctx.fillStyle = 'rgba(0,0,0,.2)'; ctx.beginPath(); ctx.ellipse(gx(st.px, 0), ground, u * 0.35, u * 0.1, 0, 0, 7); ctx.fill();
-    const sw = st.y > 0 ? 0.3 : Math.sin(st.run);
+    const fl = floorAt(st.lane) * u; ctx.fillStyle = 'rgba(0,0,0,.2)'; ctx.beginPath(); ctx.ellipse(gx(st.px, 0), ground - fl, u * 0.35, u * 0.1, 0, 0, 7); ctx.fill();
+    const sw = st.y > floorAt(st.lane) + 0.05 ? 0.3 : Math.sin(st.run);
     // legs
     ctx.strokeStyle = '#1f4f8a'; ctx.lineWidth = u * 0.13; ctx.lineCap = 'round';
     for (const k of [-1, 1]) { ctx.beginPath(); ctx.moveTo(x + k * u * 0.1, y - hgt * 0.42); ctx.lineTo(x + k * u * 0.12, y - (ducking ? 0 : u * 0.05) - Math.max(0, sw * k) * u * 0.22); ctx.stroke(); }
@@ -277,7 +317,7 @@ export function mount(root, { difficulty = 0 } = {}) {
   function frame(now) {
     raf = requestAnimationFrame(frame);
     const dt = Math.min(0.05, (now - last) / 1000 || 0); last = now; t += dt;
-    if (!document.hidden) step(dt);
+    if (!document.hidden) for (let i = 0; i < (window.__spT || 1); i++) if (st.state !== 'over') step(dt); // __spT: faster, only in tests
     draw();
   }
   reset(); raf = requestAnimationFrame((n) => { last = n; frame(n); });
