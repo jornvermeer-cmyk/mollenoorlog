@@ -1,4 +1,4 @@
-// Slang (shown as Snakes): the classic snake on a grid. Steer with the arrow buttons at the bottom (or swipe, or the arrow keys); eat apples, don't bite yourself.
+// Slang (shown as Snakes): the classic snake on a grid. Steer with the arrow buttons at the bottom or beside the board (or swipe, or the arrow keys); eat apples, don't bite yourself.
 import { injectCss, store, sfx, tone, wakeAudio, dialog, fitCanvas, reportScore, DIFFS } from './common.js';
 
 const MODES = [
