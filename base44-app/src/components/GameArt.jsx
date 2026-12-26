@@ -241,6 +241,26 @@ export function MergeArt() {
   );
 }
 
+export function RunnerArt() {
+  return (
+    <Svg>
+      <rect x="8" y="6" width="144" height="108" rx="14" fill="#7cc4f5" stroke={O} strokeWidth="3" />
+      <path d="M10 46 H150 V112 H10 Z" fill="#7bc26b" />
+      <path d="M62 46 L98 46 L146 112 L14 112 Z" fill="#b9a78c" />
+      {[50, 62, 76, 92].map((y, i) => <rect key={i} x={80 - (y - 40) * 0.95} y={y} width={(y - 40) * 1.9} height="3" fill="#7a5a3c" />)}
+      <path d="M70 46 L40 112 M90 46 L120 112" stroke="#e8ecf0" strokeWidth="2.5" />
+      <rect x="92" y="30" width="26" height="30" rx="5" fill="#e63946" stroke={O} strokeWidth="2.5" /><rect x="97" y="35" width="16" height="9" rx="2" fill="#cfefff" />
+      <rect x="40" y="52" width="26" height="6" rx="2" fill="#ffd23f" stroke={O} strokeWidth="2" />
+      <circle cx="58" cy="44" r="5" fill="#f2b705" stroke={O} strokeWidth="1.5" /><circle cx="70" cy="38" r="5" fill="#f2b705" stroke={O} strokeWidth="1.5" />
+      <path d="M74 98 l-6 12 M86 98 l6 12" stroke="#1f4f8a" strokeWidth="6" strokeLinecap="round" />
+      <rect x="68" y="72" width="24" height="28" rx="8" fill="#ff7a2f" stroke={O} strokeWidth="2.5" />
+      <rect x="72" y="75" width="16" height="18" rx="4" fill="#2a9d4a" stroke={O} strokeWidth="2" />
+      <circle cx="80" cy="66" r="9" fill="#8a5a3c" stroke={O} strokeWidth="2.5" />
+      <path d="M71 65 a9 9 0 0 1 18 0 Z" fill="#3a86ff" stroke={O} strokeWidth="2" />
+    </Svg>
+  );
+}
+
 export function SnakeArt() {
   const segs = [[24, 92], [38, 92], [52, 92], [66, 92], [66, 78], [66, 64], [80, 64], [94, 64], [108, 64], [108, 50]];
   return (

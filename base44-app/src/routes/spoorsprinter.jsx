@@ -1,0 +1,9 @@
+import { createFileRoute } from "@tanstack/react-router";
+import { GameShell } from "@/components/GameShell";
+import { mount } from "@/games/spoorsprinter";
+// Spoorsprinter: an endless runner on three tracks, steered with big buttons at the bottom.
+export const Route = createFileRoute("/spoorsprinter")({
+  ssr: false,
+  head: () => ({ meta: [{ title: "Spoorsprinter · Goeie Games" }] }),
+  component: () => <GameShell id="spoorsprinter" title="Spoorsprinter" color="#1f4f8a" mount={mount} />,
+});
