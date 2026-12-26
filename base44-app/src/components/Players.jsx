@@ -17,7 +17,7 @@ export const HS_GAMES = [
   { id: "muurwacht", name: "De Nachtwacht", emoji: "🏰" },
   { id: "propgooien", name: "Kantoorkampioen", emoji: "🗑️" },
   { id: "verdubbel", name: "2 Halen 1 Betalen", emoji: "🔢" },
-  { id: "eendjeskermis", name: "Eendjeskermis", emoji: "🦆" },
+  { id: "kwakjacht", name: "Kwakjacht", emoji: "🦆" },
   { id: "spoorsprinter", name: "Spoorsprinter", emoji: "🏃" },
   { id: "slang", name: "Snakes", emoji: "🐍" },
   { id: "fladderbij", name: "Bijna Raak", emoji: "🐝" },

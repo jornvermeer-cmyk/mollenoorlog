@@ -5,5 +5,5 @@ import { mount } from "@/games/spoorsprinter";
 export const Route = createFileRoute("/spoorsprinter")({
   ssr: false,
   head: () => ({ meta: [{ title: "Spoorsprinter · Goeie Games" }] }),
-  component: () => <GameShell id="spoorsprinter" title="Spoorsprinter" color="#1f4f8a" mount={mount} />,
+  component: () => <GameShell id="spoorsprinter" title="Spoorsprinter" color="#1f4f8a" mount={mount} levels={null} />,
 });

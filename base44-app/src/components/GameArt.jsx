@@ -241,26 +241,22 @@ export function MergeArt() {
   );
 }
 
-export function DuckStallArt() {
-  const duck = (x, y, c = "#ffcc33") => (
-    <g>
-      <rect x={x - 1.5} y={y} width="3" height="10" fill="#7a4a2a" />
-      <ellipse cx={x} cy={y - 6} rx="12" ry="7" fill={c} stroke={O} strokeWidth="2" />
-      <circle cx={x + 8} cy={y - 15} r="5.5" fill={c} stroke={O} strokeWidth="2" />
-      <ellipse cx={x + 15} cy={y - 14} rx="4" ry="2" fill="#ff8c1a" />
-      <circle cx={x + 10} cy={y - 16} r="1.3" fill={O} />
-    </g>
-  );
+export function MarshDuckArt() {
   return (
     <Svg>
-      <rect x="8" y="6" width="144" height="108" rx="14" fill="#b5713e" stroke={O} strokeWidth="3" />
-      <rect x="10" y="8" width="140" height="40" fill="#a9dcff" />
-      {Array.from({ length: 7 }, (_, i) => <path key={i} d={`M${10 + i * 20} 8 h20 v10 a10 10 0 0 1 -20 0 Z`} fill={i % 2 ? "#fff" : "#e63946"} />)}
-      {duck(40, 66)}{duck(88, 66, "#ffd23f")}{duck(126, 66, "#fff")}
-      <path d="M10 70 q10 -5 20 0 t20 0 t20 0 t20 0 t20 0 t20 0 t20 0 V112 H10 Z" fill="#3a8fd6" />
-      {duck(60, 98)}{duck(108, 98)}
-      <path d="M10 102 q10 -5 20 0 t20 0 t20 0 t20 0 t20 0 t20 0 t20 0 V112 H10 Z" fill="#2569a8" />
-      <circle cx="88" cy="52" r="9" fill="none" stroke="#e63946" strokeWidth="2.5" /><path d="M76 52 h24 M88 40 v24" stroke="#e63946" strokeWidth="2" />
+      <rect x="8" y="6" width="144" height="108" rx="14" fill="#9fd3f5" stroke={O} strokeWidth="3" />
+      <circle cx="128" cy="26" r="10" fill="#fff3b0" />
+      <path d="M10 84 q35 -18 70 -6 t70 -4 V112 H10 Z" fill="#8cc97a" />
+      <rect x="10" y="90" width="140" height="22" fill="#4a9a3a" />
+      {[16, 28, 40, 112, 124, 136, 146].map((x, i) => <path key={i} d={`M${x} 112 q3 -16 ${i % 2 ? 4 : -3} -30`} stroke="#3f7f2c" strokeWidth="3.5" fill="none" strokeLinecap="round" />)}
+      <g transform="translate(74 46) rotate(-12)">
+        <ellipse cx="0" cy="0" rx="22" ry="11" fill="#3d6fb6" stroke={O} strokeWidth="2.5" />
+        <path d="M-8 -2 q4 -22 18 -2 Z" fill="#2b528a" stroke={O} strokeWidth="2" />
+        <circle cx="21" cy="-10" r="8" fill="#1d3e70" stroke={O} strokeWidth="2.5" />
+        <ellipse cx="31" cy="-9" rx="6" ry="2.6" fill="#ffb02e" />
+        <circle cx="23" cy="-12" r="2.2" fill="#fff" /><circle cx="24" cy="-12" r="1.1" fill={O} />
+      </g>
+      <g stroke="#e63946" strokeWidth="2.5" fill="none"><circle cx="78" cy="44" r="15" /><path d="M58 44 h40 M78 24 v40" /></g>
     </Svg>
   );
 }

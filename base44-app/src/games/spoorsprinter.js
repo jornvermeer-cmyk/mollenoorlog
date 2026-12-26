@@ -3,11 +3,25 @@
 // Big buttons at the bottom (swipe and arrow keys work too). Collect coins and power-ups.
 import { injectCss, store, sfx, tone, wakeAudio, dialog, fitCanvas, reportScore, DIFFS } from './common.js';
 
+// endless mode, per level of difficulty (the track gets busier the further you run)
 const MODES = [
-  { speed: 11, max: 20, hearts: 3, gap: 15 },
-  { speed: 13, max: 25, hearts: 2, gap: 12.5 },
-  { speed: 15, max: 30, hearts: 1, gap: 10.5 },
+  { speed: 11, max: 20, hearts: 3, gap: 15, wagon: 0.35, dblW: 0.4, ramp: 0.45, barrier: 0.3, grow: true },
+  { speed: 13, max: 25, hearts: 2, gap: 12.5, wagon: 0.35, dblW: 0.4, ramp: 0.45, barrier: 0.3, grow: true },
+  { speed: 15, max: 30, hearts: 1, gap: 10.5, wagon: 0.35, dblW: 0.4, ramp: 0.45, barrier: 0.3, grow: true },
 ];
+// 50 levels: each a stretch of track with a finish, a little faster and busier every time; a new place every 10 levels
+const NLEV = 50;
+const THEMES = [
+  { name: 'Stad', sky: ['#5fb3f0', '#bfe6ff'], city: '#9cc7e6', ground: '#7bc26b', bed: '#b9a78c' },
+  { name: 'Zonsondergang', sky: ['#ff8a5c', '#ffd29a'], city: '#c97b6b', ground: '#6aa55a', bed: '#b49a80' },
+  { name: 'Woestijn', sky: ['#7ec8f0', '#fbe3b0'], city: '#e0b77a', ground: '#e8c98a', bed: '#c9a46a' },
+  { name: 'Sneeuw', sky: ['#9fb8d8', '#e8f1fb'], city: '#b8c8dc', ground: '#f4f8fc', bed: '#c9c3bb' },
+  { name: 'Nacht', sky: ['#0f1d3d', '#2c4a7a'], city: '#1c2c50', ground: '#2f5a3a', bed: '#6f6458' },
+];
+function levelCfg(n) {
+  const f = (n - 1) / (NLEV - 1), speed = 9 + f * 7, len = 300 + n * 30;
+  return { level: n, speed, max: speed + 3 + f * 6, hearts: n <= 20 ? 3 : 2, gap: 16 - f * 5.5, wagon: 0.2 + f * 0.45, dblW: 0.15 + f * 0.5, ramp: 0.6 - f * 0.3, barrier: 0.15 + f * 0.35, grow: false, len, coinGoal: Math.round(len * 0.1), theme: Math.min(4, Math.floor((n - 1) / 10)) };
+}
 const FAR = 70; // how far ahead we see (world units)
 const D = 5.5; // perspective strength
 const ROOF = 2.3, RAMP = 5; // wagon roof height and the length of a ramp up to it
@@ -24,20 +38,34 @@ const CSS = `
 .sp-pad button{width:var(--b,74px);height:var(--b,74px);border:0;border-radius:22px;background:rgba(255,255,255,.93);color:#1f4f8a;font:900 30px Nunito,sans-serif;box-shadow:0 5px 0 #14335a;touch-action:none;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:0;line-height:1}
 .sp-pad button small{font-size:12px;margin-top:2px}
 .sp-pad button.on{transform:translateY(4px);box-shadow:0 1px 0 #14335a;background:#ffd23f}
+.sp-menu{position:absolute;top:66px;right:12px;border:0;border-radius:12px;background:rgba(0,0,0,.35);color:#fff;font:900 14px Nunito,sans-serif;padding:6px 12px}
+.sp-prog{position:absolute;top:64px;left:50%;transform:translateX(-50%);width:min(46%,320px);height:12px;border-radius:8px;background:rgba(0,0,0,.3);overflow:hidden;pointer-events:none;display:none}
+.sp-prog i{display:block;height:100%;width:0;background:linear-gradient(90deg,#ffd23f,#ff7a2f)}
+.sp-sel{position:absolute;inset:0;overflow-y:auto;-webkit-overflow-scrolling:touch;touch-action:pan-y;background:linear-gradient(#5fb3f0,#1f4f8a);padding:16px 12px 30px;color:#fff;text-align:center;z-index:5}
+.sp-sel h2{font:900 26px Nunito,sans-serif;margin:4px 0 2px}.sp-sel h3{font:900 18px Nunito,sans-serif;margin:16px 0 8px}
+.sp-sel .row{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+.sp-sel .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:8px;max-width:720px;margin:0 auto}
+.sp-sel button{border:0;border-radius:14px;background:#fff;color:#1f4f8a;font:900 16px Nunito,sans-serif;padding:10px 14px;box-shadow:0 4px 0 #14335a}
+.sp-sel .lv{padding:8px 0;display:flex;flex-direction:column;align-items:center;line-height:1.1}
+.sp-sel .lv small{font-size:11px;color:#e9a400;letter-spacing:-1px}.sp-sel .lv.lock{opacity:.45}
+.sp-sel .th{grid-column:1/-1;text-align:left;font:900 14px Nunito,sans-serif;margin-top:6px;opacity:.9}
 .sp-go{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:none;color:#fff;font:110px Bungee,system-ui,sans-serif;text-shadow:0 6px 0 rgba(0,0,0,.3)}
 `;
 
 export function mount(root, { difficulty = 0 } = {}) {
-  const M = MODES[difficulty] || MODES[0];
+  let M = MODES[0], mode = { type: 'endless', d: 0 };
   const el = document.createElement('div'); el.className = 'sp'; root.appendChild(el); injectCss(el, CSS);
   el.insertAdjacentHTML('beforeend', `<canvas></canvas>
     <div class="sp-hud"><div>Punten<b class="sc">0</b></div><div class="mid"><span class="hp"></span><br><span class="cn">🪙 0</span></div><div style="text-align:right">Record<b class="bs">0</b></div></div>
-    <div class="sp-pw"></div><div class="sp-go"></div>
+    <div class="sp-pw"></div><div class="sp-go"></div><div class="sp-prog"><i></i></div><button class="sp-menu">☰ Menu</button>
     <div class="sp-pad"><div class="grp"><button data-a="l" aria-label="naar links">◀</button><button data-a="r" aria-label="naar rechts">▶</button></div>
     <div class="grp"><button data-a="d" aria-label="bukken">⤓<small>bukken</small></button><button data-a="u" aria-label="springen">⤒<small>spring</small></button></div></div>`);
   const cv = el.querySelector('canvas'), ctx = cv.getContext('2d');
   const scEl = el.querySelector('.sc'), bsEl = el.querySelector('.bs'), hpEl = el.querySelector('.hp'), cnEl = el.querySelector('.cn'), pwEl = el.querySelector('.sp-pw'), goEl = el.querySelector('.sp-go');
-  const bestKey = 'sp-best-' + difficulty; let best = store.get(bestKey, 0); bsEl.textContent = best;
+  const progEl = el.querySelector('.sp-prog'), progBar = progEl.querySelector('i'), bsLbl = bsEl.parentElement.firstChild;
+  // records of the endless mode stay under their old keys; level stars under 'sp-lv'
+  let bestKey = 'sp-best-' + difficulty, best = 0;
+  const lvStars = () => store.get('sp-lv', {});
 
   let W = 400, H = 600, hor = 200, base = 560, lw = 120, pad = 100;
   const stopFit = fitCanvas(cv, (w, h) => {
@@ -53,27 +81,50 @@ export function mount(root, { difficulty = 0 } = {}) {
   const gx = (lane, z) => W / 2 + lane * lw * sc(z);
 
   let st, raf = 0, last = 0, t = 0;
+  function start(m) {
+    mode = m;
+    if (m.type === 'level') { M = levelCfg(m.n); progEl.style.display = 'block'; bsLbl.textContent = 'Level'; bsEl.textContent = m.n; }
+    else { M = MODES[m.d]; bestKey = 'sp-best-' + m.d; best = store.get(bestKey, 0); progEl.style.display = 'none'; bsLbl.textContent = 'Record'; bsEl.textContent = best; }
+    el.querySelector('.sp-sel')?.remove(); reset();
+  }
+  // the menu: 50 levels (each opens when the one before is done) and the endless mode
+  function menu() {
+    if (st) st.state = 'menu'; goEl.textContent = '';
+    el.querySelector('.sd-ov')?.remove(); el.querySelector('.sp-sel')?.remove();
+    const done = lvStars(), total = Object.values(done).reduce((a, x) => a + x, 0);
+    const sel = document.createElement('div'); sel.className = 'sp-sel';
+    sel.innerHTML = `<h2>🏃 Spoorsprinter</h2><div>⭐ ${total} van ${NLEV * 3} sterren</div>
+      <h3>🏁 Levels</h3><div class="grid">${Array.from({ length: NLEV }, (_, i) => {
+        const n = i + 1, open = n === 1 || done[n - 1], s = done[n] || 0;
+        return `${i % 10 === 0 ? `<div class="th">${['🏙️', '🌇', '🏜️', '❄️', '🌙'][i / 10]} ${THEMES[i / 10].name}</div>` : ''}<button class="lv ${open ? '' : 'lock'}" data-lv="${n}" ${open ? '' : 'disabled'}>${open ? n : '🔒'}<small>${'★'.repeat(s)}${'☆'.repeat(3 - s)}</small></button>`;
+      }).join('')}</div>
+      <h3>♾️ Eindeloos</h3><div class="row">${DIFFS.map((nm, d) => `<button data-end="${d}">${nm}<br><small style="color:#7a6a52">record ${store.get('sp-best-' + d, 0)}</small></button>`).join('')}</div>`;
+    el.appendChild(sel);
+    sel.querySelectorAll('[data-lv]').forEach((b) => b.addEventListener('click', () => { wakeAudio(); sfx.tap?.(); start({ type: 'level', n: +b.dataset.lv }); }));
+    sel.querySelectorAll('[data-end]').forEach((b) => b.addEventListener('click', () => { wakeAudio(); sfx.tap?.(); start({ type: 'endless', d: +b.dataset.end }); }));
+  }
+  el.querySelector('.sp-menu').addEventListener('pointerdown', (e) => { e.stopPropagation(); menu(); });
   function reset() {
     st = {
       state: 'count', cd: 3, dist: 0, speed: M.speed, coins: 0, hearts: M.hearts, inv: 0,
       lane: 0, px: 0, camReset: (cam = 0), y: 0, vy: 0, duck: 0, bump: 0, objs: [], busy: { '-1': 0, 0: 0, 1: 0 }, nextZ: 22, magnet: 0, spring: 0, dbl: 0, run: 0, fx: [],
     };
-    hpEl.textContent = '❤️'.repeat(st.hearts); cnEl.textContent = '🪙 0'; scEl.textContent = 0; pwEl.innerHTML = '';
+    hpEl.textContent = '❤️'.repeat(st.hearts); cnEl.textContent = '🪙 0'; scEl.textContent = 0; pwEl.innerHTML = ''; progBar.style.width = '0';
   }
   const points = () => Math.floor(st.dist / 2) + st.coins * 5;
 
   // ---------- making the track ----------
   // one row at a time; there is always at least one track without a wagon
   function spawnRow(z) {
-    const lvl = Math.min(1, st.dist / 1500);
+    const lvl = M.grow ? Math.min(1, st.dist / 1500) : 0;
     // a lane where a long wagon is still standing counts as taken
     const used = new Set([-1, 0, 1].filter((l) => st.busy[l] > z - 1));
     const lanes = [-1, 0, 1].filter((l) => !used.has(l)).sort(() => Math.random() - 0.5);
-    let nW = Math.random() < 0.35 + lvl * 0.25 ? (Math.random() < 0.4 + lvl * 0.3 ? 2 : 1) : 0;
+    let nW = Math.random() < M.wagon + lvl * 0.25 ? (Math.random() < M.dblW + lvl * 0.3 ? 2 : 1) : 0;
     nW = Math.min(nW, 2 - used.size); // never all three tracks blocked
     for (let i = 0; i < nW; i++) {
       const l = lanes[i], len = 8 + Math.floor(Math.random() * 3) * 4;
-      const ramp = Math.random() < 0.45 && st.busy[l] < z - RAMP - 1;
+      const ramp = Math.random() < M.ramp && st.busy[l] < z - RAMP - 1;
       st.objs.push({ k: 'wagon', lane: l, z, len, ramp, col: ['#e63946', '#2f6fe0', '#2a9d4a', '#f77f00', '#8e44ad'][Math.floor(Math.random() * 5)] });
       // coins on the roof, to show you can run up there
       if (ramp || Math.random() < 0.3) for (let c = z + 1.5; c < z + len - 1; c += 1.6) st.objs.push({ k: 'coin', lane: l, z: c, h: ROOF + 0.5 });
@@ -82,7 +133,7 @@ export function mount(root, { difficulty = 0 } = {}) {
     for (const l of lanes) {
       if (used.has(l)) continue;
       const r = Math.random();
-      if (r < 0.3 + lvl * 0.15) st.objs.push({ k: Math.random() < 0.55 ? 'low' : 'high', lane: l, z, len: 0.6 });
+      if (r < M.barrier + lvl * 0.15) st.objs.push({ k: Math.random() < 0.55 ? 'low' : 'high', lane: l, z, len: 0.6 });
       else if (r < 0.75) { const n = Math.max(3, Math.min(5 + Math.floor(Math.random() * 4), Math.floor((M.gap * 0.85 - 3) / 1.6))); for (let j = 0; j < n; j++) st.objs.push({ k: 'coin', lane: l, z: z + 1 + j * 1.6, h: 0.5 }); }
       else if (r < 0.8 && !st.objs.some((o) => o.k === 'pw' && o.z > z - 60)) st.objs.push({ k: 'pw', lane: l, z: z + 2, h: 0.6, p: ['magnet', 'spring', 'dbl'][Math.floor(Math.random() * 3)] });
     }
@@ -137,12 +188,27 @@ export function mount(root, { difficulty = 0 } = {}) {
     if (st.hearts <= 0) return over();
     sfx.bad(); st.inv = 1.6;
   }
+  // the finish of a level: stars for finishing, for enough coins and for not losing a heart
+  function finish() {
+    st.state = 'won'; sfx.win?.();
+    const n = M.level, stars = 1 + (st.coins >= M.coinGoal ? 1 : 0) + (st.hearts === M.hearts ? 1 : 0);
+    const done = lvStars(); if ((done[n] || 0) < stars) { done[n] = stars; store.set('sp-lv', done); }
+    const btns = [];
+    if (n < NLEV) btns.push({ label: `Level ${n + 1} ▶`, onClick: () => start({ type: 'level', n: n + 1 }) });
+    btns.push({ label: 'Nog een keer', onClick: () => start({ type: 'level', n }) }, { label: 'Levels', onClick: menu });
+    setTimeout(() => dialog(el, { title: n === NLEV ? 'Alle 50 levels gehaald! 🏆' : `Level ${n} gehaald!`, text: `${st.coins} munten (doel ${M.coinGoal})${st.hearts === M.hearts ? ', zonder botsing!' : '.'}`, stars, buttons: btns }), 400);
+  }
   function over() {
     st.state = 'over'; sfx.lose();
+    if (mode.type === 'level') {
+      setTimeout(() => dialog(el, { title: 'Botsing!', text: `Level ${M.level}: je kwam ${Math.floor(st.dist)} van de ${M.len} meter ver.`, buttons: [{ label: 'Opnieuw', onClick: () => start(mode) }, { label: 'Levels', onClick: menu }] }), 600);
+      return;
+    }
+    const difficulty = mode.d;
     const p = points();
     if (p > best) { best = p; store.set(bestKey, best); bsEl.textContent = best; }
     reportScore('spoorsprinter', p, { mode: DIFFS[difficulty], unit: 'punten' });
-    setTimeout(() => dialog(el, { title: 'Botsing!', text: `${p} punten: ${Math.floor(st.dist)} meter gerend en ${st.coins} munten gepakt.`, stars: p >= 1500 ? 3 : p >= 600 ? 2 : 1, buttons: [{ label: 'Opnieuw', onClick: reset }] }), 600);
+    setTimeout(() => dialog(el, { title: 'Botsing!', text: `${p} punten: ${Math.floor(st.dist)} meter gerend en ${st.coins} munten gepakt.`, stars: p >= 1500 ? 3 : p >= 600 ? 2 : 1, buttons: [{ label: 'Opnieuw', onClick: () => start(mode) }, { label: 'Menu', onClick: menu }] }), 600);
   }
   function step(dt) {
     if (st.state === 'count') {
@@ -154,8 +220,13 @@ export function mount(root, { difficulty = 0 } = {}) {
     st.speed = Math.min(M.max, st.speed + dt * 0.12);
     const dz = st.speed * dt; st.dist += dz; st.run += dt * st.speed * 0.9;
     for (const o of st.objs) o.z -= dz;
+    for (const l of [-1, 0, 1]) st.busy[l] -= dz; // how far ahead a lane is still taken moves along with us
     st.nextZ -= dz;
-    while (st.nextZ < FAR) { spawnRow(st.nextZ); st.nextZ += M.gap * (0.85 + Math.random() * 0.4) * (st.speed / M.speed) ** 0.5; }
+    if (M.len) {
+      progBar.style.width = Math.min(100, (100 * st.dist) / M.len) + '%';
+      if (st.dist >= M.len) return finish();
+    }
+    while (st.nextZ < FAR) { if (M.len && st.dist + st.nextZ > M.len - 8) { st.nextZ = FAR + 1; break; } spawnRow(st.nextZ); st.nextZ += M.gap * (0.85 + Math.random() * 0.4) * (st.speed / M.speed) ** 0.5; }
     st.objs = st.objs.filter((o) => o.z + (o.len || 0) > -3);
     // jumping and ducking
     // running into the front of a wagon too low: a crash (a ramp carries you up instead)
@@ -198,13 +269,13 @@ export function mount(root, { difficulty = 0 } = {}) {
   function draw() {
     const dpr = cv.width / W; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     // sky and a far-away skyline
-    const g = ctx.createLinearGradient(0, 0, 0, hor); g.addColorStop(0, '#5fb3f0'); g.addColorStop(1, '#bfe6ff'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, hor + 2);
-    ctx.fillStyle = '#9cc7e6';
+    const g = ctx.createLinearGradient(0, 0, 0, hor); const TH = THEMES[M.theme || 0]; g.addColorStop(0, TH.sky[0]); g.addColorStop(1, TH.sky[1]); ctx.fillStyle = g; ctx.fillRect(0, 0, W, hor + 2);
+    ctx.fillStyle = TH.city;
     for (let i = 0; i < 14; i++) { const bw = W / 10, x = ((i * bw * 1.1 - (st ? st.dist * 0.3 : 0)) % (W + bw * 2) + W + bw * 2) % (W + bw * 2) - bw; const bh = 20 + ((i * 37) % 50); ctx.fillRect(x, hor - bh, bw * 0.8, bh); }
     // ground
-    ctx.fillStyle = '#7bc26b'; ctx.fillRect(0, hor, W, H - hor);
+    ctx.fillStyle = TH.ground; ctx.fillRect(0, hor, W, H - hor);
     const zN = -1.2;
-    poly([[gx(-1.75, FAR), gy(FAR)], [gx(1.75, FAR), gy(FAR)], [gx(1.75, zN), gy(zN)], [gx(-1.75, zN), gy(zN)]], '#b9a78c');
+    poly([[gx(-1.75, FAR), gy(FAR)], [gx(1.75, FAR), gy(FAR)], [gx(1.75, zN), gy(zN)], [gx(-1.75, zN), gy(zN)]], TH.bed);
     // sleepers and rails
     const off = st ? st.dist % 2 : 0;
     for (let z = FAR - off; z > zN; z -= 2) {
@@ -320,7 +391,7 @@ export function mount(root, { difficulty = 0 } = {}) {
     if (!document.hidden) for (let i = 0; i < (window.__spT || 1); i++) if (st.state !== 'over') step(dt); // __spT: faster, only in tests
     draw();
   }
-  reset(); raf = requestAnimationFrame((n) => { last = n; frame(n); });
+  reset(); menu(); raf = requestAnimationFrame((n) => { last = n; frame(n); });
   window.__sp = () => st; // for tests
   return { destroy() { cancelAnimationFrame(raf); stopFit(); window.removeEventListener('keydown', key); el.remove(); } };
 }
