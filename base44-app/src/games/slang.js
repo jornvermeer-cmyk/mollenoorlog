@@ -1,4 +1,4 @@
-// Slang: the classic snake on a grid. Swipe or use the arrow keys; eat apples, don't bite yourself.
+// Slang (shown as Snakes): the classic snake on a grid. Steer with the arrow buttons at the bottom (or swipe, or the arrow keys); eat apples, don't bite yourself.
 import { injectCss, store, sfx, tone, wakeAudio, dialog, fitCanvas, reportScore, DIFFS } from './common.js';
 
 const MODES = [
@@ -11,17 +11,31 @@ const CSS = `
 .sl canvas{position:absolute;inset:0;width:100%;height:100%}
 .sl-hud{position:absolute;top:8px;left:12px;right:12px;display:flex;justify-content:space-between;color:#fff;font:900 15px Nunito,sans-serif;pointer-events:none;text-shadow:0 2px 0 rgba(0,0,0,.25)}
 .sl-hud b{font:24px Bungee,system-ui,sans-serif;display:block}
-.sl-tip{position:absolute;left:0;right:0;bottom:calc(14px + env(safe-area-inset-bottom));text-align:center;color:#fff;font:900 16px Nunito,sans-serif;pointer-events:none;transition:opacity .5s}
+.sl{--b:58px}
+.sl-pad{position:absolute;display:grid;grid-template-columns:repeat(3,var(--b));grid-template-rows:repeat(3,var(--b));gap:6px;left:50%;bottom:calc(10px + env(safe-area-inset-bottom));transform:translateX(-50%)}
+.sl.side .sl-pad{left:auto;right:calc(16px + env(safe-area-inset-right));bottom:50%;transform:translateY(50%)}
+.sl-pad button{border:0;border-radius:18px;background:rgba(255,255,255,.92);color:#2b7a3d;font:900 30px Nunito,sans-serif;box-shadow:0 4px 0 #1d5a2b;touch-action:none;display:flex;align-items:center;justify-content:center;padding:0;cursor:pointer}
+.sl-pad button.on{transform:translateY(3px);box-shadow:0 1px 0 #1d5a2b;background:#ffd23f}
+.sl-pad [data-d=u]{grid-column:2;grid-row:1}.sl-pad [data-d=l]{grid-column:1;grid-row:2}.sl-pad [data-d=r]{grid-column:3;grid-row:2}.sl-pad [data-d=d]{grid-column:2;grid-row:3}
+.sl-tip{position:absolute;left:0;right:0;top:64px;text-align:center;color:#fff;font:900 16px Nunito,sans-serif;pointer-events:none;transition:opacity .5s}
 `;
 
 export function mount(root, { difficulty = 0 } = {}) {
   const M = MODES[difficulty] || MODES[0], C = M.cols, R = M.rows;
   const el = document.createElement('div'); el.className = 'sl'; root.appendChild(el); injectCss(el, CSS);
-  el.insertAdjacentHTML('beforeend', `<canvas></canvas><div class="sl-hud"><div>Appels<b class="sc">0</b></div><div style="text-align:right">Record<b class="bs">0</b></div></div><div class="sl-tip">Veeg om de slang te sturen</div>`);
+  el.insertAdjacentHTML('beforeend', `<canvas></canvas><div class="sl-hud"><div>Appels<b class="sc">0</b></div><div style="text-align:right">Record<b class="bs">0</b></div></div><div class="sl-tip">Stuur de slang met de pijlen</div><div class="sl-pad"><button data-d="u" aria-label="omhoog">▲</button><button data-d="l" aria-label="links">◀</button><button data-d="r" aria-label="rechts">▶</button><button data-d="d" aria-label="omlaag">▼</button></div>`);
   const cv = el.querySelector('canvas'), ctx = cv.getContext('2d'), scEl = el.querySelector('.sc'), bsEl = el.querySelector('.bs'), tip = el.querySelector('.sl-tip');
   const bestKey = 'sl-best-' + difficulty; let best = store.get(bestKey, 0); bsEl.textContent = best;
   let W = 300, H = 500, dpr = 1, T = 20, ox = 0, oy = 0;
-  const stopFit = fitCanvas(cv, (w, h, d) => { W = w; H = h; dpr = d; T = Math.floor(Math.min((w - 16) / C, (h - 90) / R)); ox = (w - T * C) / 2; oy = 56 + (h - 70 - T * R) / 2; });
+  // the arrow buttons sit under the board, or beside it when the screen is wide
+  const stopFit = fitCanvas(cv, (w, h, d) => {
+    W = w; H = h; dpr = d;
+    const side = w > h * 1.15; el.classList.toggle('side', side);
+    const bs = Math.round(Math.max(54, Math.min(84, Math.min(w, h) * 0.1))); el.style.setProperty('--b', bs + 'px');
+    const padW = side ? 3 * bs + 12 + 32 : 0, padH = side ? 0 : 3 * bs + 12 + 20;
+    T = Math.floor(Math.min((w - 16 - padW) / C, (h - 90 - padH) / R));
+    ox = side ? Math.max(8, (w - padW - T * C) / 2) : (w - T * C) / 2; oy = 56 + (h - 70 - padH - T * R) / 2;
+  });
 
   let snake, dir, queue, food, gold, rocks, score, acc, step, state, t = 0, raf = 0, last = 0, eatFx = [];
   function reset() {
@@ -116,6 +130,10 @@ export function mount(root, { difficulty = 0 } = {}) {
     draw();
   }
   let sw = null;
+  const DIRS = { u: [0, -1], d: [0, 1], l: [-1, 0], r: [1, 0] };
+  el.querySelectorAll('.sl-pad button').forEach((b) => {
+    b.addEventListener('pointerdown', (e) => { e.stopPropagation(); e.preventDefault(); wakeAudio(); turn(...DIRS[b.dataset.d]); b.classList.add('on'); setTimeout(() => b.classList.remove('on'), 120); });
+  });
   el.addEventListener('pointerdown', (e) => { wakeAudio(); sw = { x: e.clientX, y: e.clientY, done: false }; });
   el.addEventListener('pointermove', (e) => {
     if (!sw || sw.done) return; const dx = e.clientX - sw.x, dy = e.clientY - sw.y;
