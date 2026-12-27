@@ -1,4 +1,5 @@
 // Kwakjacht: ducks fly up out of the reeds and zigzag across the sky; tap them before they get away.
+// Touch: swipe anywhere with one finger to move the crosshair, press the big fire button with the other hand. A mouse aims and clicks directly.
 // Three shots per wave, ten ducks per round, hit enough of them to go on to the next (faster) round.
 // Our own scene and drawings. On the hard level two ducks fly up at once.
 import { injectCss, store, sfx, tone, wakeAudio, dialog, fitCanvas, reportScore, DIFFS } from './common.js';
@@ -19,20 +20,26 @@ const CSS = `
 .kj-sh i{display:inline-block;width:12px;height:22px;border-radius:4px;background:#e63946;box-shadow:inset 0 -6px 0 #d9a066}.kj-sh i.off{opacity:.2}
 .kj-ducks span{font-size:17px;filter:grayscale(1) opacity(.45)}.kj-ducks span.hit{filter:none}.kj-ducks span.miss{filter:grayscale(1) opacity(.15)}.kj-ducks span.now{animation:kjb .5s infinite alternate}
 @keyframes kjb{to{transform:translateY(-3px)}}
+.kj-fire{position:absolute;right:calc(14px + env(safe-area-inset-right));bottom:calc(64px + env(safe-area-inset-bottom));width:var(--f,104px);height:var(--f,104px);border-radius:50%;border:0;background:radial-gradient(circle at 40% 35%,#ff6b6b,#c0392b);color:#fff;font:900 17px Nunito,sans-serif;box-shadow:0 6px 0 #7a1f17,0 0 0 5px rgba(255,255,255,.75);touch-action:none;display:none;align-items:center;justify-content:center;flex-direction:column;line-height:1.1}
+.kj-fire span{font-size:30px}.kj-fire.on{transform:translateY(5px);box-shadow:0 1px 0 #7a1f17,0 0 0 5px rgba(255,255,255,.75)}
+.kj.touch .kj-fire{display:flex}
+.kj-hint{position:absolute;left:50%;bottom:calc(64px + env(safe-area-inset-bottom));transform:translateX(-50%);background:rgba(20,30,20,.7);color:#fff;border-radius:14px;padding:6px 14px;font:900 15px Nunito,sans-serif;pointer-events:none;display:none;white-space:nowrap}
+.kj.touch .kj-hint{display:block}
 .kj-msg{position:absolute;left:50%;top:38%;transform:translate(-50%,-50%);background:rgba(20,30,20,.8);color:#fff;border-radius:18px;padding:12px 22px;font:900 24px Nunito,sans-serif;text-align:center;pointer-events:none;display:none}
 `;
 
 export function mount(root, { difficulty = 0 } = {}) {
   const M = MODES[difficulty] || MODES[0];
   const el = document.createElement('div'); el.className = 'kj'; root.appendChild(el); injectCss(el, CSS);
-  el.insertAdjacentHTML('beforeend', `<canvas></canvas><div class="kj-msg"></div>
+  el.insertAdjacentHTML('beforeend', `<canvas></canvas><div class="kj-msg"></div><button class="kj-fire" aria-label="schieten"><span>🎯</span>Schiet</button><div class="kj-hint">👆 Veeg om te richten</div>
     <div class="kj-bar"><div>Ronde <b class="rd">1</b></div><div class="kj-sh"></div><div class="kj-ducks"></div><div>Punten <b class="sc">0</b></div><div>Record <b class="bs">0</b></div></div>`);
   const cv = el.querySelector('canvas'), ctx = cv.getContext('2d');
   const rdEl = el.querySelector('.rd'), shEl = el.querySelector('.kj-sh'), duEl = el.querySelector('.kj-ducks'), scEl = el.querySelector('.sc'), bsEl = el.querySelector('.bs'), msgEl = el.querySelector('.kj-msg');
   const bestKey = 'kj-best-' + difficulty; let best = store.get(bestKey, 0); bsEl.textContent = best;
 
   let W = 800, H = 600, U = 60, GR = 450; // U: duck size, GR: top of the reeds
-  const stopFit = fitCanvas(cv, (w, h) => { W = w; H = h; U = Math.min(w, h) / 8.5 * M.size; GR = h * 0.7; });
+  let aim = null; // the crosshair
+  const stopFit = fitCanvas(cv, (w, h) => { W = w; H = h; U = Math.min(w, h) / 8.5 * M.size; GR = h * 0.7; el.style.setProperty('--f', Math.round(Math.max(88, Math.min(130, Math.min(w, h) * 0.15))) + 'px'); if (aim) aim = [Math.min(aim[0], w), Math.min(aim[1], h)]; });
 
   let st, raf = 0, last = 0, t = 0;
   function reset() {
@@ -75,9 +82,33 @@ export function mount(root, { difficulty = 0 } = {}) {
     hud();
   }
   function flee(d) { d.state = 'away'; d.vx *= 0.3; d.vy = -d.sp * 1.4; }
-  el.addEventListener('pointerdown', (e) => { wakeAudio(); const r = cv.getBoundingClientRect(); shoot(e.clientX - r.left, e.clientY - r.top); });
-  let aim = null;
-  el.addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse') { const r = cv.getBoundingClientRect(); aim = [e.clientX - r.left, e.clientY - r.top]; } });
+  // touch: each finger is tracked on its own, so one finger can steer while the other presses the fire button
+  const fireBtn = el.querySelector('.kj-fire'), hintEl = el.querySelector('.kj-hint');
+  const drags = new Map(); // pointerId → last position of a steering finger
+  const SENS = 1.35; // how far the crosshair moves for each pixel you swipe
+  function fire() {
+    if (!aim) return; shoot(aim[0], aim[1]);
+    fireBtn.classList.add('on'); setTimeout(() => fireBtn.classList.remove('on'), 110);
+  }
+  fireBtn.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); wakeAudio(); fire(); });
+  el.addEventListener('pointerdown', (e) => {
+    wakeAudio();
+    if (e.pointerType === 'mouse') { const r = cv.getBoundingClientRect(); aim = [e.clientX - r.left, e.clientY - r.top]; shoot(aim[0], aim[1]); return; }
+    if (!el.classList.contains('touch')) { el.classList.add('touch'); aim = aim || [W / 2, GR * 0.5]; }
+    drags.set(e.pointerId, [e.clientX, e.clientY]);
+  });
+  el.addEventListener('pointermove', (e) => {
+    if (e.pointerType === 'mouse') { const r = cv.getBoundingClientRect(); aim = [e.clientX - r.left, e.clientY - r.top]; return; }
+    const p = drags.get(e.pointerId); if (!p || !aim) return;
+    aim = [Math.max(0, Math.min(W, aim[0] + (e.clientX - p[0]) * SENS)), Math.max(0, Math.min(H, aim[1] + (e.clientY - p[1]) * SENS))];
+    drags.set(e.pointerId, [e.clientX, e.clientY]); hintEl.style.display = 'none';
+  });
+  const lift = (e) => drags.delete(e.pointerId);
+  el.addEventListener('pointerup', lift); el.addEventListener('pointercancel', lift);
+  const key = (e) => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); fire(); } };
+  window.addEventListener('keydown', key);
+  // a touch screen starts in finger mode right away, with the crosshair in the middle of the sky
+  if (matchMedia('(pointer: coarse)').matches) { el.classList.add('touch'); aim = [400, 200]; requestAnimationFrame(() => { aim = [W / 2, GR * 0.5]; }); }
 
   // ---------- game logic ----------
   function step(dt) {
@@ -173,7 +204,15 @@ export function mount(root, { difficulty = 0 } = {}) {
       if (f.k === 'shot') { if (f.t > 0.25) continue; ctx.globalAlpha = 1 - f.t / 0.25; ctx.strokeStyle = '#fff'; ctx.lineWidth = 3; ctx.beginPath(); for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4, r1 = 6 + f.t * 40, r2 = 14 + f.t * 70; ctx.moveTo(f.x + Math.cos(a) * r1, f.y + Math.sin(a) * r1); ctx.lineTo(f.x + Math.cos(a) * r2, f.y + Math.sin(a) * r2); } ctx.stroke(); ctx.globalAlpha = 1; }
       else { ctx.globalAlpha = Math.max(0, 1 - f.t / 0.8); ctx.font = `900 ${Math.round(U * 0.4)}px Nunito`; ctx.textAlign = 'center'; ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(0,0,0,.5)'; ctx.fillStyle = '#fff'; ctx.strokeText(f.txt, f.x, f.y - f.t * 40); ctx.fillText(f.txt, f.x, f.y - f.t * 40); ctx.globalAlpha = 1; }
     }
-    if (aim) { ctx.strokeStyle = '#e63946'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(aim[0], aim[1], 16, 0, 7); ctx.moveTo(aim[0] - 24, aim[1]); ctx.lineTo(aim[0] + 24, aim[1]); ctx.moveTo(aim[0], aim[1] - 24); ctx.lineTo(aim[0], aim[1] + 24); ctx.stroke(); }
+    if (aim) {
+      const r = Math.max(18, U * 0.42);
+      for (const [c, w] of [['rgba(255,255,255,.85)', 5], ['#e63946', 2.5]]) {
+        ctx.strokeStyle = c; ctx.lineWidth = w; ctx.beginPath(); ctx.arc(aim[0], aim[1], r, 0, 7);
+        ctx.moveTo(aim[0] - r * 1.5, aim[1]); ctx.lineTo(aim[0] - r * 0.4, aim[1]); ctx.moveTo(aim[0] + r * 0.4, aim[1]); ctx.lineTo(aim[0] + r * 1.5, aim[1]);
+        ctx.moveTo(aim[0], aim[1] - r * 1.5); ctx.lineTo(aim[0], aim[1] - r * 0.4); ctx.moveTo(aim[0], aim[1] + r * 0.4); ctx.lineTo(aim[0], aim[1] + r * 1.5); ctx.stroke();
+      }
+      ctx.fillStyle = '#e63946'; ctx.beginPath(); ctx.arc(aim[0], aim[1], 2.5, 0, 7); ctx.fill();
+    }
   }
   function frame(now) {
     raf = requestAnimationFrame(frame);
@@ -182,6 +221,6 @@ export function mount(root, { difficulty = 0 } = {}) {
     draw();
   }
   reset(); raf = requestAnimationFrame((n) => { last = n; frame(n); });
-  window.__kj = () => ({ st, U, W, H }); // for tests
-  return { destroy() { cancelAnimationFrame(raf); stopFit(); el.remove(); } };
+  window.__kj = () => ({ st, U, W, H, aim, setAim: (x, y) => { aim = [x, y]; } }); // for tests
+  return { destroy() { window.removeEventListener('keydown', key); cancelAnimationFrame(raf); stopFit(); el.remove(); } };
 }
