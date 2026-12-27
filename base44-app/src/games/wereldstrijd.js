@@ -1,6 +1,6 @@
 // World Domination (file name and saves keep the old name Wereldstrijd): conquer the world. 2 to 6 players on one device, each a child or the computer.
 // A turn: get new armies (more for whole continents and for traded cards), attack with dice, then move once.
-// Our own twist: our own map of 44 areas, fixed card values (3 soldiers 4, 3 riders 6, 3 cannons 8, one of each 10)
+// Our own twist: our own map of 42 areas, fixed card values (3 soldiers 4, 3 riders 6, 3 cannons 8, one of each 10)
 // and a short game: the first to hold 30 areas wins.
 import { injectCss, players as profiles, sfx, store, tone, wakeAudio, esc } from './common.js';
 import { W, H, CONT, SEA, AREAS, OUTLINE } from './wereldstrijd-kaart.js';
@@ -10,7 +10,7 @@ const BY = Object.fromEntries(AREAS.map((a) => [a.id, a]));
 const START = { 2: 40, 3: 35, 4: 30, 5: 25, 6: 20 };
 const KINDS = ['soldaat', 'ruiter', 'kanon'];
 const SETVAL = { soldaat: 4, ruiter: 6, kanon: 8, mix: 10 };
-const SNEL = 30, SNEL2 = 36; // a short game: this many areas (with 2 players, who start with 22 each: more)
+const SNEL = 29, SNEL2 = 34; // a short game: this many areas (with 2 players, who start with 22 each: more)
 const snel = (g) => (g.players.length === 2 ? SNEL2 : SNEL);
 const SAVE = 'ws-save';
 const CC = Object.fromEntries(CONT.map((c) => [c.id, c.color]));
@@ -120,7 +120,7 @@ const roll = (n) => Array.from({ length: n }, () => 1 + Math.floor(Math.random()
 // ---------- secret missions (our own set, made for this map) ----------
 const CONT_MISSIONS = [['na', 'af'], ['as', 'sa'], ['eu', 'sa', 'oc'], ['na', 'oc'], ['as', 'af'], ['eu', 'af']];
 // how many areas, by number of players (with fewer players everyone starts with more)
-const many = (g) => ({ 2: 36, 3: 28 })[g.players.length] || 26, many2 = (g) => ({ 2: 30, 3: 22 })[g.players.length] || 18;
+const many = (g) => ({ 2: 34, 3: 27 })[g.players.length] || 25, many2 = (g) => ({ 2: 29, 3: 21 })[g.players.length] || 18;
 function dealMissions(g) {
   const pool = shuffle([...CONT_MISSIONS.map((c) => ({ t: 'cont', c })), { t: 'n', n: many(g) }, { t: 'n2', n: many2(g) }]);
   g.players.forEach((p, i) => {
@@ -339,7 +339,9 @@ export function mount(root) {
   let opt = { color: COLORS[0][1], cpus: 2, level: 1, goal: 'all', ...store.get('ws-opt', {}) };
   if (!COLORS.some(([, c]) => c === opt.color)) opt.color = COLORS[0][1];
   function setup() {
-    const old = store.get(SAVE, null);
+    let old = store.get(SAVE, null);
+    // a game saved on an older map (other areas) cannot be continued
+    if (old && (Object.keys(old.owner || {}).length !== AREAS.length || !AREAS.every((a) => a.id in old.owner))) { old = null; store.set(SAVE, null); }
     el.innerHTML = `<div class="ws-setup"><div class="ws-card">
       <h2>🌍 World Domination</h2>
       <p style="text-align:center">Verover de wereld! Pak hele werelddelen voor extra legers en wissel kaartjes in.</p>
