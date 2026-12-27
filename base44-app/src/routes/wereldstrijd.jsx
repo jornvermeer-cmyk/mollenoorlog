@@ -1,4 +1,4 @@
-// Computer turns: arrow, zoom in on the fight, dice that roll; you pick 1 or 2 dice when you defend. Russia is part of Asia; 42 areas like the classic board.
+// Computer turns: arrow, zoom in on the fight, dice that roll; you pick 1 or 2 dice when you defend. Russia is part of Asia; 42 areas like the classic board; continent box on the board.
 import { createFileRoute } from "@tanstack/react-router";
 import { GameShell } from "@/components/GameShell";
 import { mount } from "@/games/wereldstrijd";
