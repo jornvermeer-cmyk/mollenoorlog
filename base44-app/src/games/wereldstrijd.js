@@ -3,7 +3,10 @@
 // Our own twist: our own map of 42 areas, fixed card values (3 soldiers 4, 3 riders 6, 3 cannons 8, one of each 10)
 // and a short game: the first to hold 30 areas wins.
 import { injectCss, players as profiles, sfx, store, tone, wakeAudio, esc } from './common.js';
-import { W, H, CONT, SEA, AREAS, OUTLINE } from './wereldstrijd-kaart.js';
+import { W, H as MAPH, CONT, SEA, AREAS, OUTLINE } from './wereldstrijd-kaart.js';
+// the board is a bit taller than the map: under Africa there is a fixed box with the continents, like on a real board
+const H = MAPH + 137;
+const LEG = { x: 368, y: 318, w: 250, row: 24 };
 
 const COLORS = [['rood', '#e63946'], ['blauw', '#2f6fe0'], ['groen', '#2a9d4a'], ['geel', '#e9b800'], ['paars', '#8e44ad'], ['oranje', '#f77f00'], ['roze', '#ff5fa2'], ['zwart', '#3a3d45']];
 const BY = Object.fromEntries(AREAS.map((a) => [a.id, a]));
@@ -29,12 +32,19 @@ const dieSvg = (n) => `<svg viewBox="0 0 100 100"><rect x="5" y="5" width="90" h
 
 const CSS = `
 .ws{position:absolute;inset:0;display:flex;flex-direction:column;background:#0f2f4f;font-family:Nunito,system-ui,sans-serif;color:#fff;user-select:none;-webkit-user-select:none;touch-action:none;overflow:hidden}
-.ws-top{flex:0 0 auto;display:flex;gap:6px;align-items:center;padding:6px 8px;overflow-x:auto;background:#0b2238}
+.ws-top{flex:0 0 auto;display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:6px 8px;background:#0b2238}
+.ws-pls{display:flex;flex-wrap:wrap;gap:6px}
+@media (max-width:700px){.ws-top{gap:4px;padding:4px 6px}.ws-pls{gap:4px}.ws-pl{font-size:12.5px;padding:3px 7px;gap:4px}.ws-pl i{width:11px;height:11px}.ws-pl .ln,.ws-tb .ln{display:none}.ws-tb{gap:4px}.ws-tb .ws-btn{min-height:34px;padding:4px 10px;font-size:14px}}
+@media (min-width:701px){.ws-pl .sn{display:none}}
 .ws-pl{display:flex;align-items:center;gap:6px;border-radius:14px;padding:4px 10px;background:rgba(255,255,255,.08);font:800 14px Nunito,sans-serif;white-space:nowrap;border:2px solid transparent}
 .ws-pl.now{border-color:#ffd23f;background:rgba(255,210,63,.18)}.ws-pl.out{opacity:.35;text-decoration:line-through}
 .ws-pl i{width:14px;height:14px;border-radius:50%;display:inline-block;border:2px solid #fff}
 .ws-pl small{opacity:.8;font-weight:700}
-.ws-tb{margin-left:auto;display:flex;gap:6px}
+.ws-tb{margin-left:auto;display:flex;flex-wrap:wrap;gap:6px}
+.ws-map .leg rect.box{fill:rgba(11,34,56,.9);stroke:rgba(255,255,255,.55);stroke-width:1.2}
+.ws-map .leg text{font-family:Nunito,sans-serif;fill:#fff;dominant-baseline:central;pointer-events:none}
+.ws-map .leg .t{font-weight:900;font-size:13px}.ws-map .leg .n{font-weight:800;font-size:12px}.ws-map .leg .b{font-weight:900;font-size:12px;fill:#ffd23f}.ws-map .leg .s{font-weight:800;font-size:10.5px;fill:#a9bfd6;text-anchor:end}
+.ws-map .leg rect.sw{stroke:rgba(0,0,0,.35);stroke-width:1}.ws-map .leg rect.own{fill:none;stroke-width:2}
 .ws-btn{border:0;border-radius:14px;background:#fff;color:#14263d;font:900 16px Nunito,sans-serif;padding:10px 16px;min-height:46px;box-shadow:0 4px 0 rgba(0,0,0,.35);cursor:pointer}
 .ws-btn.go{background:#2fb24a;color:#fff}.ws-btn.warn{background:#ff7a59;color:#fff}.ws-btn.dim{background:#c7d0dc}
 .ws-btn:disabled{opacity:.45}
@@ -68,7 +78,7 @@ const CSS = `
 .ws-msg b{color:#ffd23f}
 .ws-dice{position:absolute;left:50%;top:10px;transform:translateX(-50%);background:rgba(10,25,45,.92);border-radius:16px;padding:8px 14px;display:flex;gap:14px;align-items:center;font:900 15px Nunito,sans-serif;pointer-events:none;box-shadow:0 6px 20px rgba(0,0,0,.4)}
 .ws-dice .d{font-size:40px;line-height:1}.ws-dice .a{color:#ff8a8a}.ws-dice .v{color:#fff}
-.ws-roll{position:absolute;left:50%;top:10px;transform:translateX(-50%);background:rgba(10,25,45,.94);border-radius:18px;padding:10px 16px;display:flex;flex-direction:column;align-items:center;gap:6px;z-index:3;pointer-events:none;box-shadow:0 6px 20px rgba(0,0,0,.45);max-width:96%}
+.ws-roll{position:absolute;left:50%;top:10px;z-index:4;transform:translateX(-50%);background:rgba(10,25,45,.94);border-radius:18px;padding:10px 16px;display:flex;flex-direction:column;align-items:center;gap:6px;pointer-events:none;box-shadow:0 6px 20px rgba(0,0,0,.45);max-width:96%}
 .ws-roll .sides{display:flex;gap:16px;align-items:center}
 .ws-roll .side{display:flex;flex-direction:column;align-items:center;gap:4px;font:900 13px Nunito,sans-serif;white-space:nowrap}
 .ws-roll .vs{font:900 18px Nunito,sans-serif;color:#ffd23f}
@@ -374,7 +384,7 @@ export function mount(root) {
 
   // ---------- the board ----------
   let vb = { x: 0, y: 0, w: W, h: H };
-  let svg, mapw, bar, top, conts;
+  let svg, mapw, bar, top;
   // colour the board by continent (like a real board, armies show who owns what) or by player
   let view = store.get('ws-view', 'cont') === 'pl' ? 'pl' : 'cont';
   function play() {
@@ -383,13 +393,14 @@ export function mount(root) {
       <g class="ars">${AREAS.map((a) => `<path class="ar" data-id="${a.id}" d="${a.d}"/>`).join('')}</g>
       <g class="outl">${CONT.map((c) => `<path d="${OUTLINE[c.id]}"/>`).join('')}</g>
       <g class="lbls">${AREAS.map((a) => `<text class="lbl ${a.c === 'eu' || ['jko', 'mam'].includes(a.id) ? 'sm' : ''}" x="${a.x}" y="${a.y + 15}">${esc(a.name)}</text>`).join('')}</g>
+      <g class="leg"><rect class="box" x="${LEG.x}" y="${LEG.y}" width="${LEG.w}" height="${30 + CONT.length * LEG.row}" rx="10"/><text class="t" x="${LEG.x + 12}" y="${LEG.y + 15}">Werelddelen · extra legers</text>
+        ${CONT.map((c, i) => { const y = LEG.y + 30 + i * LEG.row + LEG.row / 2; return `<rect class="own" data-c="${c.id}" x="${LEG.x + 6}" y="${y - LEG.row / 2 + 2}" width="${LEG.w - 12}" height="${LEG.row - 4}" rx="6" stroke="transparent"/><rect class="sw" x="${LEG.x + 12}" y="${y - 6}" width="12" height="12" rx="3" fill="${c.color}"/><text class="n" x="${LEG.x + 30}" y="${y}">${c.name}</text><text class="b" x="${LEG.x + 130}" y="${y}">+${c.bonus}</text><text class="s" data-c="${c.id}" x="${LEG.x + LEG.w - 12}" y="${y}"></text>`; }).join('')}</g>
       <g class="bds">${AREAS.map((a) => `<g class="bd" data-id="${a.id}"><circle cx="${a.x}" cy="${a.y}" r="9"/><text x="${a.x}" y="${a.y + 0.5}"></text></g>`).join('')}</g>
     <g class="arrows" style="pointer-events:none"></g>
     </svg><div class="ws-zoom"><button data-z="in">+</button><button data-z="out">−</button></div>
-    </div><div class="ws-conts"></div><div class="ws-bar"></div>`;
+    </div><div class="ws-bar"></div>`;
     svg = el.querySelector('svg'); mapw = el.querySelector('.ws-mapw'); bar = el.querySelector('.ws-bar'); top = el.querySelector('.ws-top');
     el.querySelectorAll('[data-z]').forEach((b) => b.addEventListener('click', () => zoomBy(b.dataset.z === 'in' ? 0.6 : 1 / 0.6)));
-    conts = el.querySelector('.ws-conts');
     setupGestures();
     render();
     turn();
@@ -436,7 +447,7 @@ export function mount(root) {
 
   function render() {
     if (!svg) return;
-    const cd = el.querySelector('.ws-cdlg'); if (cd && +cd.dataset.pi !== g.cur) cd.remove(); // a cards window never stays open into someone else's turn
+    const cd = el.querySelector('.ws-cdlg[data-pi]'); if (cd && +cd.dataset.pi !== g.cur) cd.remove(); // a cards window never stays open into someone else's turn
     const can = new Set(), cur = g.cur;
     if (!P().ai && !busy) {
       if (g.phase === 'attack' && g.sel && !g.pending) enemyN(g, g.sel).forEach((n) => can.add(n));
@@ -450,19 +461,22 @@ export function mount(root) {
       p.style.fill = hidden ? c : view === 'cont' ? CC[a.c] : c; p.classList.toggle('sel', g.sel === a.id || g.target === a.id); p.classList.toggle('can', can.has(a.id));
       bd.querySelector('circle').style.fill = c; bd.querySelector('text').textContent = g.armies[a.id]; bd.classList.toggle('sel', g.sel === a.id || g.target === a.id);
     }
-    top.innerHTML = g.players.map((p, i) => `<div class="ws-pl ${i === cur ? 'now' : ''} ${p.out ? 'out' : ''}"><i style="background:${p.color}"></i>${esc(p.name)} <small>${areasOf(g, i).length}🗺️ ${p.cards.length ? p.cards.length + '🃏' : ''}</small></div>`).join('')
-      + `<div class="ws-tb">${g.goal === 'missie' && me() >= 0 ? '<button class="ws-btn ws-sm" data-mis>🎯 Missie</button>' : ''}<button class="ws-btn ws-sm" data-view>🎨<span class="ws-vl"> ${view === 'cont' ? 'Werelddelen' : 'Spelers'}</span></button><button class="ws-btn ws-sm" data-fast>${fast ? '⏩ Snel' : '▶ Rustig'}</button><button class="ws-btn ws-sm" data-new>Nieuw</button></div>`;
+    const myCards = me() >= 0 ? g.players[me()].cards.length : 0, canTrade = me() === cur && g.phase === 'place' && myCards >= 3;
+    top.innerHTML = `<div class="ws-pls">${g.players.map((p, i) => `<div class="ws-pl ${i === cur ? 'now' : ''} ${p.out ? 'out' : ''}"><i style="background:${p.color}"></i>${p.ai && /^Computer \d/.test(p.name) ? `<span class="ln">${esc(p.name)}</span><span class="sn">🤖${p.name.slice(9)}</span>` : esc(p.name)} <small>${areasOf(g, i).length}🗺️ ${p.cards.length ? p.cards.length + '🃏' : ''}</small></div>`).join('')}</div>`
+      + `<div class="ws-tb">${me() >= 0 ? `<button class="ws-btn ws-sm ${canTrade ? 'warn' : ''}" data-cards>🃏<span class="ln"> Kaartjes</span> ${myCards}</button>` : ''}${g.goal === 'missie' && me() >= 0 ? '<button class="ws-btn ws-sm" data-mis>🎯<span class="ln"> Missie</span></button>' : ''}<button class="ws-btn ws-sm" data-view>🎨<span class="ws-vl ln"> ${view === 'cont' ? 'Werelddelen' : 'Spelers'}</span></button><button class="ws-btn ws-sm" data-fast>${fast ? '⏩<span class="ln"> Snel</span>' : '▶<span class="ln"> Rustig</span>'}</button><button class="ws-btn ws-sm" data-new>Nieuw</button></div>`;
     top.querySelector('[data-mis]')?.addEventListener('click', showMission);
+    top.querySelector('[data-cards]')?.addEventListener('click', () => { sfx.tap?.(); cardsDialog(); });
     top.querySelector('[data-view]').addEventListener('click', () => { view = view === 'cont' ? 'pl' : 'cont'; store.set('ws-view', view); render(); });
     top.querySelector('[data-fast]').addEventListener('click', () => { fast = !fast; store.set('ws-fast', fast); render(); });
     top.querySelector('[data-new]').addEventListener('click', () => { if (confirm('Dit spel stoppen en een nieuw spel beginnen?')) { stopAll(); store.set(SAVE, null); g = null; setup(); } });
-    // the continents along the bottom: colour, bonus, how many of its areas you hold, and who owns it whole
+    // the continent box on the board: how many of its areas you hold, and who owns it whole
     const meI = me();
-    conts.innerHTML = CONT.map((c) => {
+    for (const c of CONT) {
       const as = AREAS.filter((a) => a.c === c.id), o = g.owner[as[0].id], whole = as.every((a) => g.owner[a.id] === o) && g.phase !== 'deal';
       const mine = meI >= 0 ? as.filter((a) => g.owner[a.id] === meI).length : 0;
-      return `<div class="ws-ct ${whole ? 'whole' : ''}" style="--c:${c.color}${whole ? `;--o:${col(o)}` : ''}"><span class="sw"></span><b>${c.name}</b> <em>+${c.bonus}</em> <small>${whole ? `👑 ${esc(g.players[o].name)}` : `jij ${mine}/${as.length}`}</small></div>`;
-    }).join('');
+      const t = svg.querySelector(`.leg text.s[data-c="${c.id}"]`); t.textContent = whole ? `👑 ${g.players[o].name}` : `jij ${mine}/${as.length}`; t.style.fill = whole ? col(o) : '';
+      svg.querySelector(`.leg rect.own[data-c="${c.id}"]`).setAttribute('stroke', whole ? col(o) : 'transparent');
+    }
     renderBar();
   }
   const btn = (label, cls, fn, dis = false) => { const b = document.createElement('button'); b.className = 'ws-btn ' + cls; b.innerHTML = label; b.disabled = dis; b.addEventListener('click', () => { if (!busy) { sfx.tap?.(); fn(); } }); return b; };
@@ -732,7 +746,7 @@ export function mount(root) {
   }
   function banner(t) {
     mapw.querySelectorAll('.ws-ban').forEach((x) => x.remove()); // one at a time
-    const b = document.createElement('div'); b.className = 'ws-dice ws-ban'; b.style.top = 'auto'; b.style.bottom = '12px'; b.innerHTML = esc(t); mapw.appendChild(b); later(() => b.remove(), 2400);
+    const b = document.createElement('div'); b.className = 'ws-dice ws-ban'; b.style.top = '10px'; b.innerHTML = esc(t); mapw.appendChild(b); later(() => b.remove(), 2400);
   }
   function turn() {
     if (!alive || g.phase === 'over') return;
@@ -747,11 +761,22 @@ export function mount(root) {
 
   // ---------- cards ----------
   function cardsDialog() {
-    if (el.querySelector('.ws-cards') || P().ai || g.phase === 'over') return; // already open, or not a person's turn
-    const pi = g.cur, p = P(); let pick = [];
-    const ov = document.createElement('div'); ov.className = 'ws-ov ws-cdlg'; ov.dataset.pi = pi;
-    const must = p.cards.length >= 5;
+    if (el.querySelector('.ws-cdlg') || g.phase === 'over') return; // already open
+    // you can always look at your cards; trading in is only possible while you place armies in your own turn
+    const pi = me(); if (pi < 0) return;
+    const p = g.players[pi]; let pick = [];
+    const canTrade = () => g.cur === pi && g.phase === 'place' && !busy;
+    const ov = document.createElement('div'); ov.className = 'ws-ov ws-cdlg'; if (canTrade()) ov.dataset.pi = pi;
+    const must = canTrade() && p.cards.length >= 5;
     const draw = () => {
+      if (!canTrade()) {
+        ov.innerHTML = `<div class="ws-card"><h2>🃏 Jouw kaartjes</h2>
+          ${p.cards.length ? `<div class="ws-cards">${p.cards.map((c) => `<div class="ws-c">${cardSvg(c.k)}<b>${KNAME[c.k]}</b>${c.a ? esc(BY[c.a].name) : '&nbsp;'}</div>`).join('')}</div>` : '<p style="text-align:center">Je hebt nog geen kaartjes. Verover in je beurt een gebied, dan krijg je er aan het eind een.</p>'}
+          <p>Inwisselen kan aan het begin van je eigen beurt, als je je nieuwe legers neerzet: <b>3 soldaten = 4</b>, <b>3 ruiters = 6</b>, <b>3 kanonnen = 8</b>, <b>van elk één = 10</b>.</p>
+          <div class="ws-row"><button class="ws-btn go" data-x>Sluiten</button></div></div>`;
+        ov.querySelector('[data-x]').addEventListener('click', () => ov.remove());
+        return;
+      }
       const v = setValue(pick.map((i) => p.cards[i]));
       ov.innerHTML = `<div class="ws-card"><h2>🃏 Jouw kaartjes</h2>
         <p>Kies 3 kaartjes: <b>3 soldaten = 4</b>, <b>3 ruiters = 6</b>, <b>3 kanonnen = 8</b>, <b>van elk één = 10</b> legers. Een joker telt als elk plaatje. Heb je een gebied van een kaartje? Dan krijg je daar 2 extra.</p>
@@ -760,10 +785,10 @@ export function mount(root) {
         <div class="ws-row"><button class="ws-btn go" data-t ${v ? '' : 'disabled'}>Inwisselen${v ? ` voor ${v}` : ''}</button>${must ? '' : '<button class="ws-btn" data-x>Later</button>'}</div></div>`;
       ov.querySelectorAll('[data-i]').forEach((c) => c.addEventListener('click', () => { const i = +c.dataset.i; pick = pick.includes(i) ? pick.filter((x) => x !== i) : pick.length < 3 ? [...pick, i] : pick; sfx.tap?.(); draw(); }));
       ov.querySelector('[data-t]').addEventListener('click', () => {
-        if (g.cur !== pi) { ov.remove(); return; }
+        if (!canTrade()) { ov.remove(); return; }
         const got = trade(g, pi, pick); if (!got) return;
         sfx.win?.(); ov.remove(); save();
-        if (P().cards.length >= 5) cardsDialog();
+        if (p.cards.length >= 5) cardsDialog();
         render();
       });
       ov.querySelector('[data-x]')?.addEventListener('click', () => ov.remove());
