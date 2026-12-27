@@ -24,7 +24,8 @@ const ICON = {
 };
 const KNAME = { soldaat: 'Soldaat', ruiter: 'Ruiter', kanon: 'Kanon', joker: 'Joker' };
 const cardSvg = (k, size = 54) => `<svg viewBox="0 0 100 96" width="${size}" height="${size}">${ICON[k]}</svg>`;
-const DIE = ['', '⚀', '⚁', '⚂', '⚃', '⚄', '⚅'];
+const PIPS = { 1: [[50, 50]], 2: [[28, 28], [72, 72]], 3: [[26, 26], [50, 50], [74, 74]], 4: [[28, 28], [72, 28], [28, 72], [72, 72]], 5: [[26, 26], [74, 26], [50, 50], [26, 74], [74, 74]], 6: [[28, 24], [72, 24], [28, 50], [72, 50], [28, 76], [72, 76]] };
+const dieSvg = (n) => `<svg viewBox="0 0 100 100"><rect x="5" y="5" width="90" height="90" rx="20"/>${PIPS[n].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="9.5"/>`).join('')}</svg>`;
 
 const CSS = `
 .ws{position:absolute;inset:0;display:flex;flex-direction:column;background:#0f2f4f;font-family:Nunito,system-ui,sans-serif;color:#fff;user-select:none;-webkit-user-select:none;touch-action:none;overflow:hidden}
@@ -67,6 +68,30 @@ const CSS = `
 .ws-msg b{color:#ffd23f}
 .ws-dice{position:absolute;left:50%;top:10px;transform:translateX(-50%);background:rgba(10,25,45,.92);border-radius:16px;padding:8px 14px;display:flex;gap:14px;align-items:center;font:900 15px Nunito,sans-serif;pointer-events:none;box-shadow:0 6px 20px rgba(0,0,0,.4)}
 .ws-dice .d{font-size:40px;line-height:1}.ws-dice .a{color:#ff8a8a}.ws-dice .v{color:#fff}
+.ws-roll{position:absolute;left:50%;top:10px;transform:translateX(-50%);background:rgba(10,25,45,.94);border-radius:18px;padding:10px 16px;display:flex;flex-direction:column;align-items:center;gap:6px;z-index:3;pointer-events:none;box-shadow:0 6px 20px rgba(0,0,0,.45);max-width:96%}
+.ws-roll .sides{display:flex;gap:16px;align-items:center}
+.ws-roll .side{display:flex;flex-direction:column;align-items:center;gap:4px;font:900 13px Nunito,sans-serif;white-space:nowrap}
+.ws-roll .vs{font:900 18px Nunito,sans-serif;color:#ffd23f}
+.ws-roll .dd{display:flex;gap:6px}
+.ws-die{width:46px;height:46px;display:block}.ws-die rect{fill:var(--c);stroke:#fff;stroke-width:5}.ws-die circle{fill:#fff}
+.ws-die.spin{animation:wsSpin .2s linear infinite}
+@keyframes wsSpin{0%{transform:rotate(0) translateY(0)}25%{transform:rotate(14deg) translateY(-5px)}75%{transform:rotate(-14deg) translateY(2px)}100%{transform:rotate(0)}}
+.ws-die.lose{opacity:.45;filter:grayscale(.6)}.ws-die.win{filter:drop-shadow(0 0 5px #ffd23f)}.ws-die.extra{opacity:.6}
+.ws-roll .res{font:800 14px Nunito,sans-serif;text-align:center}
+@media (max-width:600px){.ws-die{width:36px;height:36px}.ws-roll{padding:8px 10px}.ws-roll .sides{gap:10px}}
+.ws-map .arrow path{fill:none;stroke-linecap:round}
+.ws-map .arrow .ln{stroke-dasharray:1;stroke-dashoffset:1;animation:wsDraw .6s ease-out forwards}
+.ws-map .arrow .hd{opacity:0;animation:wsFade .2s .5s forwards}
+@keyframes wsDraw{to{stroke-dashoffset:0}}@keyframes wsFade{to{opacity:1}}
+.ws-def{position:absolute;left:50%;bottom:10px;transform:translateX(-50%);background:#fff8e6;color:#14263d;border-radius:18px;padding:12px 16px;z-index:4;box-shadow:0 8px 30px rgba(0,0,0,.5);text-align:center;width:min(94%,480px)}
+.ws-def p{margin:2px 0 8px;font:800 16px/1.3 Nunito,sans-serif}.ws-def small{display:block;font:700 13px Nunito,sans-serif;color:#7a6a52;margin-top:6px}
+.ws-def .ws-row{margin:4px 0}
+@media (max-height:500px){.ws-def{padding:6px 10px;bottom:4px}.ws-def p{font-size:13px;margin:0 0 4px}.ws-def small{display:none}.ws-def .ws-btn{min-height:38px;padding:4px 16px}.ws-die{width:32px;height:32px}.ws-roll{top:4px;padding:6px 10px;gap:3px}}
+.ws-newcard{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;z-index:5;background:rgba(5,15,30,.45)}
+.ws-newcard .ws-card{max-width:340px;text-align:center;animation:wsCardIn .6s ease-out}
+.ws-newcard .ws-c{margin:6px auto;width:130px;font-size:14px;animation:wsFlip .8s ease-out}
+@keyframes wsCardIn{from{transform:translateY(40px) scale(.8);opacity:0}}
+@keyframes wsFlip{0%{transform:rotateY(90deg)}60%{transform:rotateY(-10deg)}100%{transform:rotateY(0)}}
 .ws-ov{position:absolute;inset:0;background:rgba(5,15,30,.72);display:flex;align-items:center;justify-content:center;z-index:5;padding:12px}
 .ws-setup{position:absolute;inset:0;overflow-y:auto;-webkit-overflow-scrolling:touch;touch-action:pan-y;display:flex;justify-content:center;align-items:flex-start;padding:14px;background:radial-gradient(circle at 50% 30%,#2a6d9e,#0f2f4f)}
 .ws-setup .ws-card{margin:auto 0}
@@ -180,13 +205,14 @@ function trade(g, pi, idx) {
   if (own) g.armies[own.a] += 2;
   return v + (own ? 2 : 0);
 }
-function battle(g, from, to) {
-  const na = Math.min(3, g.armies[from] - 1), nd = Math.min(2, g.armies[to]);
+// nd: how many dice the defender rolls (1 or 2; at most their armies)
+function battle(g, from, to, ndWish = 2) {
+  const na = Math.min(3, g.armies[from] - 1), nd = Math.max(1, Math.min(ndWish, 2, g.armies[to]));
   const a = roll(na), d = roll(nd);
   let la = 0, ld = 0;
   for (let i = 0; i < Math.min(na, nd); i++) { if (a[i] > d[i]) ld++; else la++; }
   g.armies[from] -= la; g.armies[to] -= ld;
-  const res = { a, d, la, ld, na, won: false };
+  const res = { a, d, la, ld, na, nd, won: false };
   if (g.armies[to] <= 0) {
     const loser = g.owner[to];
     g.owner[to] = g.owner[from]; g.armies[to] = 0; g.conquered = true; res.won = true;
@@ -219,15 +245,18 @@ function reachable(g, from) {
   seen.delete(from);
   return seen;
 }
+// returns the card the player got for conquering an area this turn (or null)
 function endTurn(g) {
+  let got = null;
   if (g.conquered) {
     if (!g.deck.length) { g.deck = shuffle(g.discard); g.discard = []; }
-    if (g.deck.length) g.players[g.cur].cards.push(g.deck.pop());
+    if (g.deck.length) { got = g.deck.pop(); g.players[g.cur].cards.push(got); }
   }
   let n = g.cur;
   do { n = (n + 1) % g.players.length; if (n === 0) g.round++; } while (g.players[n].out);
   g.cur = n;
   startTurn(g);
+  return got;
 }
 
 // ---------- the computer ----------
@@ -343,7 +372,7 @@ export function mount(root) {
 
   // ---------- the board ----------
   let vb = { x: 0, y: 0, w: W, h: H };
-  let svg, mapw, bar, top, diceEl, conts;
+  let svg, mapw, bar, top, conts;
   // colour the board by continent (like a real board, armies show who owns what) or by player
   let view = store.get('ws-view', 'cont') === 'pl' ? 'pl' : 'cont';
   function play() {
@@ -353,6 +382,7 @@ export function mount(root) {
       <g class="outl">${CONT.map((c) => `<path d="${OUTLINE[c.id]}"/>`).join('')}</g>
       <g class="lbls">${AREAS.map((a) => `<text class="lbl ${a.c === 'eu' || ['jko', 'mam'].includes(a.id) ? 'sm' : ''}" x="${a.x}" y="${a.y + 15}">${esc(a.name)}</text>`).join('')}</g>
       <g class="bds">${AREAS.map((a) => `<g class="bd" data-id="${a.id}"><circle cx="${a.x}" cy="${a.y}" r="9"/><text x="${a.x}" y="${a.y + 0.5}"></text></g>`).join('')}</g>
+    <g class="arrows" style="pointer-events:none"></g>
     </svg><div class="ws-zoom"><button data-z="in">+</button><button data-z="out">−</button></div>
     </div><div class="ws-conts"></div><div class="ws-bar"></div>`;
     svg = el.querySelector('svg'); mapw = el.querySelector('.ws-mapw'); bar = el.querySelector('.ws-bar'); top = el.querySelector('.ws-top');
@@ -447,7 +477,7 @@ export function mount(root) {
       return;
     }
     if (g.phase === 'setup') { msg.innerHTML = `${name} zet startlegers neer… (nog ${g.left[g.cur]})`; return; }
-    if (p.ai) { msg.innerHTML = `${name} is aan de beurt…`; return; }
+    if (p.ai) { msg.innerHTML = aiMsg || `${name} is aan de beurt…`; return; }
     if (g.pending) {
       const { min, max } = g.pending; let n = max;
       msg.innerHTML = `Veroverd! Hoeveel legers gaan naar <b>${esc(BY[g.pending.to].name)}</b>?`;
@@ -470,6 +500,7 @@ export function mount(root) {
         msg.innerHTML = `<b>${esc(BY[g.sel].name)}</b> (${g.armies[g.sel]}) valt <b>${esc(BY[g.target].name)}</b> (${g.armies[g.target]}) aan.`;
         bar.append(btn('🎲 Gooi', 'warn', () => attackOnce()), btn('⚔️ Doorvechten', 'warn', () => attackAll()));
       }
+      if (g.conquered && !g.target) msg.innerHTML += ' <br>🃏 Je krijgt een kaartje aan het eind van je beurt.';
       bar.appendChild(btn('Klaar met aanvallen ▶', 'go', () => { g.phase = 'move'; g.sel = null; g.target = null; save(); render(); }));
       return;
     }
@@ -531,16 +562,103 @@ export function mount(root) {
     el.appendChild(ov); ov.querySelector('[data-ok]').addEventListener('click', () => ov.remove());
   }
 
-  function showDice(r) {
-    diceEl?.remove();
-    diceEl = document.createElement('div'); diceEl.className = 'ws-dice';
-    diceEl.innerHTML = `<span class="d a">${r.a.map((x) => DIE[x]).join('')}</span><span>tegen</span><span class="d v">${r.d.map((x) => DIE[x]).join('')}</span><span>${r.la ? `−${r.la} aanval` : ''} ${r.ld ? `−${r.ld} verdediging` : ''}</span>`;
-    mapw.appendChild(diceEl);
-    tone(300 + r.ld * 200, 0.08, 'square', 0.06);
-    const d = diceEl; later(() => d.remove(), fast ? 700 : 1600);
+  // ---------- showing the fight: dice, arrows and the camera ----------
+  const T = (ms) => (window.__wsTest ? 0 : fast ? ms / 3 : ms);
+  // the dice really roll: they tumble for a moment, then land; losing dice fade
+  let rollEl = null, rollT = 0;
+  function rollDice(r, ap, dp, spinMs = 900) {
+    rollEl?.remove(); clearTimeout(rollT);
+    const box = document.createElement('div'); box.className = 'ws-roll'; rollEl = box;
+    const side = (pi, n, cls) => `<div class="side"><span style="color:${col(pi)}">${esc(g.players[pi].name)}</span><div class="dd ${cls}">${Array.from({ length: n }, () => `<span class="ws-die spin" style="--c:${col(pi)}">${dieSvg(1 + Math.floor(Math.random() * 6))}</span>`).join('')}</div></div>`;
+    box.innerHTML = `<div class="sides">${side(ap, r.a.length, 'a')}<span class="vs">⚔️</span>${side(dp, r.d.length, 'd')}</div><div class="res">🎲 Rollen…</div>`;
+    mapw.appendChild(box);
+    const dice = [...box.querySelectorAll('.ws-die')];
+    return new Promise((done) => {
+      const ms = T(spinMs);
+      const tick = setInterval(() => { for (const d of dice) d.innerHTML = dieSvg(1 + Math.floor(Math.random() * 6)); tone(180 + Math.random() * 120, 0.02, 'square', 0.02); }, 80);
+      const land = () => {
+        clearInterval(tick);
+        const A = [...box.querySelectorAll('.a .ws-die')], D = [...box.querySelectorAll('.d .ws-die')];
+        r.a.forEach((v, i) => { A[i].innerHTML = dieSvg(v); A[i].classList.remove('spin'); });
+        r.d.forEach((v, i) => { D[i].innerHTML = dieSvg(v); D[i].classList.remove('spin'); });
+        const m = Math.min(r.a.length, r.d.length);
+        for (let i = 0; i < m; i++) { if (r.a[i] > r.d[i]) { D[i].classList.add('lose'); A[i].classList.add('win'); } else { A[i].classList.add('lose'); D[i].classList.add('win'); } }
+        A.slice(m).forEach((x) => x.classList.add('extra')); D.slice(m).forEach((x) => x.classList.add('extra'));
+        box.querySelector('.res').innerHTML = [r.ld ? `${esc(g.players[dp].name)} verliest ${r.ld}` : '', r.la ? `${esc(g.players[ap].name)} verliest ${r.la}` : ''].filter(Boolean).join(' · ') + (r.won ? ' · <b style="color:#ffd23f">Veroverd!</b>' : '');
+        tone(300 + r.ld * 200, 0.1, 'square', 0.06);
+        rollT = setTimeout(() => box.remove(), T(2600) + 400);
+        done();
+      };
+      if (!ms) land(); else later(land, ms);
+    });
   }
-  function attackOnce() {
-    const r = battle(g, g.sel, g.target); showDice(r);
+  // the camera: glide smoothly to a part of the map
+  let camAnim = 0;
+  function animateVB(t, ms) {
+    t = { ...t, w: Math.min(W, Math.max(W / 5, t.w)) }; t.h = (t.w * H) / W;
+    t.x = Math.max(0, Math.min(W - t.w, t.x)); t.y = Math.max(0, Math.min(H - t.h, t.y));
+    cancelAnimationFrame(camAnim);
+    ms = T(ms);
+    if (!ms || !svg) { vb = { ...vb, ...t }; if (svg) setVB(); return Promise.resolve(); }
+    const s = { ...vb }, t0 = performance.now();
+    return new Promise((done) => {
+      const f = (now) => {
+        if (!alive) return done();
+        const k = Math.min(1, (now - t0) / ms), e = k < 0.5 ? 2 * k * k : 1 - (-2 * k + 2) ** 2 / 2;
+        vb.x = s.x + (t.x - s.x) * e; vb.y = s.y + (t.y - s.y) * e; vb.w = s.w + (t.w - s.w) * e; vb.h = (vb.w * H) / W; setVB();
+        if (k < 1) camAnim = requestAnimationFrame(f); else done();
+      };
+      camAnim = requestAnimationFrame(f);
+    });
+  }
+  const zoomOut = (ms = 1100) => animateVB({ x: 0, y: 0, w: W }, ms);
+  const across = (a, b) => Math.abs(a.x - b.x) > W / 2; // the sea route that goes round the back of the map
+  function zoomPair(from, to, ms = 1300) {
+    const A = BY[from], B0 = BY[to], B = across(A, B0) ? { x: B0.x + (B0.x < A.x ? W : -W), y: B0.y } : B0;
+    const cx = (A.x + B.x) / 2, cy = (A.y + B.y) / 2;
+    const w = Math.max(W / 3.4, Math.abs(A.x - B.x) * 2.4, (Math.abs(A.y - B.y) * 2.4 * W) / H);
+    return animateVB({ x: cx - w / 2, y: cy - (w * H) / W / 2, w }, ms);
+  }
+  // an arrow in the attacker's colour from one area to the other
+  function showArrow(from, to, color) {
+    const layer = svg.querySelector('.arrows'); layer.innerHTML = '';
+    const A = BY[from], B0 = BY[to], B = across(A, B0) ? { x: B0.x + (B0.x < A.x ? W : -W), y: B0.y } : B0;
+    const dx = B.x - A.x, dy = B.y - A.y, L = Math.hypot(dx, dy) || 1, ux = dx / L, uy = dy / L;
+    const a = [A.x + ux * 10, A.y + uy * 10], b = [B.x - ux * 12, B.y - uy * 12];
+    const c = [(a[0] + b[0]) / 2 - uy * L * 0.18, (a[1] + b[1]) / 2 + ux * L * 0.18];
+    const ex = b[0] - c[0], ey = b[1] - c[1], el2 = Math.hypot(ex, ey) || 1, hx = ex / el2, hy = ey / el2;
+    const head = `${b[0] + hx * 3},${b[1] + hy * 3} ${b[0] - hx * 7 - hy * 5.5},${b[1] - hy * 7 + hx * 5.5} ${b[0] - hx * 7 + hy * 5.5},${b[1] - hy * 7 - hx * 5.5}`;
+    const d = `M${a[0]} ${a[1]} Q${c[0]} ${c[1]} ${b[0] - hx * 5} ${b[1] - hy * 5}`;
+    layer.innerHTML = `<g class="arrow"><path class="ln" pathLength="1" d="${d}" stroke="#fff" stroke-width="6"/><path class="ln" pathLength="1" d="${d}" stroke="${color}" stroke-width="3.4"/><polygon class="hd" points="${head}" fill="${color}" stroke="#fff" stroke-width="1.4"/></g>`;
+  }
+  const hideArrow = () => { const l = svg?.querySelector('.arrows'); if (l) l.innerHTML = ''; };
+  // when the computer attacks you: you choose how many dice you defend with
+  function askDefend(ap, from, to) {
+    return new Promise((done) => {
+      const box = document.createElement('div'); box.className = 'ws-def';
+      const na = Math.min(3, g.armies[from] - 1);
+      box.innerHTML = `<p>⚔️ <b style="color:${col(ap)}">${esc(g.players[ap].name)}</b> valt <b>${esc(BY[to].name)}</b> aan vanuit ${esc(BY[from].name)} met ${na} ${na === 1 ? 'dobbelsteen' : 'dobbelstenen'}!<br>Jij hebt daar ${g.armies[to]} legers. Met hoeveel dobbelstenen verdedig je?</p>
+        <div class="ws-row"><button class="ws-btn" data-nd="1">🎲 1</button><button class="ws-btn go" data-nd="2">🎲🎲 2</button></div>
+        <small>Met 2 kun je 2 legers winnen, maar ook 2 verliezen. Bij gelijk wint de verdediger.</small>`;
+      mapw.appendChild(box); tone(520, 0.12, 'triangle', 0.08);
+      box.querySelectorAll('[data-nd]').forEach((b) => b.addEventListener('click', () => { sfx.tap?.(); box.remove(); done(+b.dataset.nd); }));
+    });
+  }
+  // the card you get at the end of a turn in which you conquered an area
+  function showCard(c) {
+    const ov = document.createElement('div'); ov.className = 'ws-newcard';
+    ov.innerHTML = `<div class="ws-card"><h2>🃏 Nieuw kaartje!</h2><p>Je hebt deze beurt een gebied veroverd, dus je krijgt een kaartje.</p>
+      <div class="ws-c on">${cardSvg(c.k, 90)}<b>${KNAME[c.k]}</b>${c.a ? esc(BY[c.a].name) : '&nbsp;'}</div>
+      <p style="font-size:14px">3 dezelfde of 3 verschillende kaartjes ruil je later in voor extra legers.</p></div>`;
+    el.appendChild(ov); sfx.win?.();
+    const close = () => ov.remove(); ov.addEventListener('click', close); later(close, T(3200) + 300);
+  }
+  let aiMsg = '';
+  async function attackOnce() {
+    busy = true; render();
+    const ap = g.cur, dp = g.owner[g.target];
+    const r = battle(g, g.sel, g.target); await rollDice(r, ap, dp, 650);
+    busy = false;
     if (r.won) conquered(r);
     else if (g.armies[g.sel] < 2) { g.target = null; g.sel = null; }
     render();
@@ -549,9 +667,9 @@ export function mount(root) {
   async function attackAll() {
     busy = true;
     while (alive && g.armies[g.sel] >= 2 && g.owner[g.target] !== g.cur) {
-      const r = battle(g, g.sel, g.target); showDice(r); render();
+      const r = battle(g, g.sel, g.target); await rollDice(r, g.cur, g.owner[g.target], 500); render();
       if (r.won) { busy = false; conquered(r); render(); return; }
-      await wait(380);
+      await wait(500);
     }
     busy = false; g.target = null; if (g.armies[g.sel] < 2) g.sel = null; render();
   }
@@ -569,7 +687,11 @@ export function mount(root) {
     if (P().cards.length >= 6 && !P().ai) { g.phase = 'place'; g.reinf = 0; cardsDialog(); }
     render();
   }
-  function finishTurn() { if (checkWin()) return; endTurn(g); save(); render(); turn(); }
+  function finishTurn() {
+    if (checkWin()) return;
+    const c = endTurn(g); save(); render();
+    if (c) { showCard(c); busy = true; later(() => { busy = false; turn(); }, T(2600)); } else turn();
+  }
   // dealing the areas: about 12 seconds, one area at a time
   let skipDeal = false;
   const dwait = (ms) => new Promise((r) => later(r, window.__wsTest || skipDeal ? 0 : ms));
@@ -607,7 +729,8 @@ export function mount(root) {
     setupDone();
   }
   function banner(t) {
-    const b = document.createElement('div'); b.className = 'ws-dice'; b.style.top = '70px'; b.innerHTML = esc(t); mapw.appendChild(b); later(() => b.remove(), 2400);
+    mapw.querySelectorAll('.ws-ban').forEach((x) => x.remove()); // one at a time
+    const b = document.createElement('div'); b.className = 'ws-dice ws-ban'; b.style.top = 'auto'; b.style.bottom = '12px'; b.innerHTML = esc(t); mapw.appendChild(b); later(() => b.remove(), 2400);
   }
   function turn() {
     if (!alive || g.phase === 'over') return;
@@ -649,43 +772,63 @@ export function mount(root) {
 
   // ---------- computer turn ----------
   async function aiTurn() {
-    busy = true; render();
-    const pi = g.cur, p = P();
-    await wait(500);
-    while (p.cards.length >= 3) { const b = bestSet(p.cards); if (!b || (p.cards.length < 5 && lvl(g) < 2 && Math.random() < 0.5)) break; trade(g, pi, b.idx); banner(`${p.name} wisselt kaartjes in`); }
+    busy = true; const pi = g.cur, p = P();
+    const who = `<b style="color:${p.color}">${esc(p.name)}</b>`;
+    aiMsg = `${who} is aan de beurt…`; render();
+    banner(`${p.name} is aan de beurt`);
+    await zoomOut(1200); await wait(600);
+    while (p.cards.length >= 3) { const b = bestSet(p.cards); if (!b || (p.cards.length < 5 && lvl(g) < 2 && Math.random() < 0.5)) break; trade(g, pi, b.idx); banner(`🃏 ${p.name} wisselt kaartjes in`); await wait(900); }
     // place, a few at a time so you can see it
+    aiMsg = `${who} zet ${g.reinf} nieuwe legers neer…`; render();
     while (alive && g.reinf > 0) {
       const id = aiPlaceTarget(g, pi), n = Math.min(g.reinf, Math.max(1, Math.ceil(g.reinf / 2)));
-      g.armies[id] += n; g.reinf -= n; g.sel = id; render(); await wait(450);
+      g.armies[id] += n; g.reinf -= n; g.sel = id; render(); tone(420, 0.05, 'triangle', 0.05); await wait(700);
     }
     g.phase = 'attack'; g.sel = null; render();
     if (checkWin()) { busy = false; return; }
-    // attack
+    // attack: an arrow, zoom in on the two areas, roll the dice, zoom out again
     const maxSteps = [1 + Math.floor(Math.random() * 3), 40, 60][lvl(g)];
     for (let step = 0; step < maxSteps && alive; step++) {
       const pr = aiAttackPair(g, pi); if (!pr) break;
-      g.sel = pr.from; g.target = pr.to; render(); await wait(350);
+      const dp = g.owner[pr.to], human = !g.players[dp].ai;
+      g.sel = pr.from; g.target = pr.to;
+      aiMsg = `${who} valt <b>${esc(BY[pr.to].name)}</b> (<span style="color:${col(dp)}">${esc(g.players[dp].name)}</span>) aan vanuit <b>${esc(BY[pr.from].name)}</b>!`;
+      render(); showArrow(pr.from, pr.to, p.color); tone(330, 0.15, 'sawtooth', 0.05);
+      await zoomPair(pr.from, pr.to); await wait(500);
+      let ended = false;
       while (alive && g.armies[pr.from] >= 2 && g.owner[pr.to] !== pi && g.armies[pr.from] > g.armies[pr.to] - 1) {
-        const r = battle(g, pr.from, pr.to); showDice(r); render(); await wait(450);
+        let nd = Math.min(2, g.armies[pr.to]);
+        if (human && nd > 1 && !window.__wsAutoDefend) nd = await askDefend(pi, pr.from, pr.to);
+        if (!alive || !g || g.phase === 'over') return;
+        const r = battle(g, pr.from, pr.to, nd);
+        await rollDice(r, pi, dp); render(); await wait(1100);
         if (r.won) {
           if (r.out != null) banner(`${g.players[r.out].name} is uitgeschakeld!`);
-          const w = winner(g); if (w != null) { moveIn(g, g.pending.max); busy = false; gameOver(w); return; }
-          if (!g.players.some((q) => !q.ai && !q.out)) { moveIn(g, g.pending.max); busy = false; gameOver(pi, true); return; }
+          const w = winner(g); if (w != null) { moveIn(g, g.pending.max); busy = false; hideArrow(); gameOver(w); return; }
+          if (!g.players.some((q) => !q.ai && !q.out)) { moveIn(g, g.pending.max); busy = false; hideArrow(); gameOver(pi, true); return; }
           const keep = enemyN(g, pr.from).length ? Math.floor((g.armies[pr.from] - 1) / 3) : 0;
-          moveIn(g, g.pending.max - keep); render(); await wait(300);
-          break;
+          aiMsg = `${who} verovert <b>${esc(BY[pr.to].name)}</b>!`;
+          moveIn(g, g.pending.max - keep); render(); await wait(800);
+          ended = true; break;
         }
         if (g.armies[pr.from] < 3) break;
       }
-      g.sel = null; g.target = null;
+      if (!ended) { aiMsg = `${who} stopt de aanval op <b>${esc(BY[pr.to].name)}</b>.`; render(); await wait(600); }
+      g.sel = null; g.target = null; hideArrow(); render();
+      await zoomOut(1100); await wait(300);
       while (p.cards.length >= 6) { const b = bestSet(p.cards); if (!b) break; trade(g, pi, b.idx); for (; g.reinf > 0; g.reinf--) g.armies[aiPlaceTarget(g, pi)]++; }
     }
     g.phase = 'move'; render();
     const mv = lvl(g) === 0 && Math.random() < 0.5 ? null : aiMove(g, pi);
-    if (mv) { g.sel = mv.from; g.target = mv.to; render(); await wait(400); const n = g.armies[mv.from] - 1; g.armies[mv.from] -= n; g.armies[mv.to] += n; render(); await wait(300); }
-    busy = false;
+    if (mv) {
+      aiMsg = `${who} verplaatst legers van <b>${esc(BY[mv.from].name)}</b> naar <b>${esc(BY[mv.to].name)}</b>.`;
+      g.sel = mv.from; g.target = mv.to; render(); await wait(800); const n = g.armies[mv.from] - 1; g.armies[mv.from] -= n; g.armies[mv.to] += n; render(); await wait(700);
+    }
+    busy = false; aiMsg = '';
     if (!alive || checkWin()) return;
-    endTurn(g); save(); turn();
+    const c = endTurn(g); save();
+    if (c) banner(`🃏 ${p.name} krijgt een kaartje`);
+    turn();
   }
 
   function gameOver(w, lost = false) {
