@@ -208,7 +208,8 @@ export function missionText(g, m) {
   if (m.t === 'cont') return `Verover ${m.c.map((c) => CONT.find((x) => x.id === c).name).join(m.c.length > 2 ? ', ' : ' en ').replace(/, ([^,]*)$/, ' en $1')}.`;
   if (m.t === 'n') return `Verover ${m.n} gebieden.`;
   if (m.t === 'n2') return `Verover ${m.n} gebieden met op elk minstens 2 legers.`;
-  return `Schakel ${g.players[m.who].name} uit.`;
+  const q = g.players[m.who], kleur = COLORS.find(([, c]) => c === q.color)?.[0] || '';
+  return `Versla ${kleur ? `${kleur[0].toUpperCase()}${kleur.slice(1)} (${q.name})` : q.name}: verover alle gebieden van die speler.`;
 }
 function missionDone(g, pi) {
   const m = g.players[pi].mission; if (!m) return false;
@@ -219,8 +220,12 @@ function missionDone(g, pi) {
 }
 
 // ---------- rules (no DOM) ----------
+// the computers get a name: a different one every game
+const CPU_NAMES = ['Sam', 'Noor', 'Daan', 'Lotte', 'Finn', 'Mila', 'Jesse', 'Sanne', 'Luuk', 'Fenna', 'Bo', 'Max', 'Ravi', 'Isa', 'Joep', 'Yara', 'Teun', 'Lina', 'Mats', 'Roos'];
 function newGame(seats, goal, level = 1) {
-  const players = seats.map((s, i) => ({ name: s.ai ? `Computer ${i}` : s.name || `Speler ${i + 1}`, color: s.color, ai: s.ai, cards: [], out: false }));
+  const taken = new Set(seats.filter((s) => !s.ai).map((s) => (s.name || '').toLowerCase()));
+  const names = shuffle(CPU_NAMES.filter((n) => !taken.has(n.toLowerCase())));
+  const players = seats.map((s, i) => ({ name: s.ai ? names.pop() || `Computer ${i}` : s.name || `Speler ${i + 1}`, color: s.color, ai: s.ai, cards: [], out: false }));
   const owner = {}, armies = {};
   const ids = shuffle(AREAS.map((a) => a.id));
   ids.forEach((id, i) => { owner[id] = i % players.length; armies[id] = 1; });
@@ -526,7 +531,7 @@ export function mount(root) {
       bd.querySelector('circle').style.fill = c; bd.querySelector('text').textContent = g.armies[a.id]; bd.classList.toggle('sel', g.sel === a.id || g.target === a.id);
     }
     const myCards = me() >= 0 ? g.players[me()].cards.length : 0, canTrade = me() === cur && g.phase === 'place' && myCards >= 3;
-    top.innerHTML = `<div class="ws-pls">${g.players.map((p, i) => `<div class="ws-pl ${i === cur ? 'now' : ''} ${p.out ? 'out' : ''}"><i style="background:${p.color}"></i>${p.ai && /^Computer \d/.test(p.name) ? `<span class="ln">${esc(p.name)}</span><span class="sn">🤖${p.name.slice(9)}</span>` : esc(p.name)} <small>${areasOf(g, i).length}🗺️ ${p.cards.length ? p.cards.length + '🃏' : ''}</small></div>`).join('')}</div>`
+    top.innerHTML = `<div class="ws-pls">${g.players.map((p, i) => `<div class="ws-pl ${i === cur ? 'now' : ''} ${p.out ? 'out' : ''}"><i style="background:${p.color}"></i>${p.ai ? '🤖 ' : ''}${esc(p.name)} <small>${areasOf(g, i).length}🗺️ ${p.cards.length ? p.cards.length + '🃏' : ''}</small></div>`).join('')}</div>`
       + `<div class="ws-tb">${me() >= 0 ? `<button class="ws-btn ws-sm ${canTrade ? 'warn' : ''}" data-cards>🃏<span class="ln"> Kaartjes</span> ${myCards}</button>` : ''}${g.goal === 'missie' && me() >= 0 ? '<button class="ws-btn ws-sm" data-mis>🎯<span class="ln"> Missie</span></button>' : ''}<button class="ws-btn ws-sm" data-view>🎨<span class="ws-vl ln"> ${view === 'cont' ? 'Werelddelen' : 'Spelers'}</span></button><button class="ws-btn ws-sm" data-fast>${fast ? '⏩<span class="ln"> Snel</span>' : '▶<span class="ln"> Rustig</span>'}</button><button class="ws-btn ws-sm" data-new>Nieuw</button></div>`;
     top.querySelector('[data-mis]')?.addEventListener('click', showMission);
     top.querySelector('[data-cards]')?.addEventListener('click', () => { sfx.tap?.(); cardsDialog(); });
@@ -638,7 +643,7 @@ export function mount(root) {
   function showMission() {
     const m = g.players[me()].mission;
     const ov = document.createElement('div'); ov.className = 'ws-ov';
-    ov.innerHTML = `<div class="ws-card" style="text-align:center"><h2>🎯 Jouw geheime missie</h2><p style="font-size:22px"><b>${esc(missionText(g, m))}</b></p><p>Wie als eerste zijn missie haalt, wint. De computers hebben ook een missie, maar die is geheim!</p><div class="ws-row"><button class="ws-btn go" data-ok>Begrepen!</button></div></div>`;
+    ov.innerHTML = `<div class="ws-card" style="text-align:center"><h2>🎯 Jouw geheime missie</h2><p style="font-size:22px"><b>${esc(missionText(g, m))}</b></p><p>Wie als eerste de eigen missie haalt, wint. De computers hebben ook een missie, maar die is geheim!</p><div class="ws-row"><button class="ws-btn go" data-ok>Begrepen!</button></div></div>`;
     el.appendChild(ov); ov.querySelector('[data-ok]').addEventListener('click', () => ov.remove());
   }
 
