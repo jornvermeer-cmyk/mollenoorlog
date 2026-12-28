@@ -19,14 +19,79 @@ const SAVE = 'ws-save';
 const CC = Object.fromEntries(CONT.map((c) => [c.id, c.color]));
 
 // ---------- the card pictures (our own drawings) ----------
+// each unit is drawn in a 100 x 100 box
 const ICON = {
-  soldaat: '<circle cx="50" cy="26" r="11" fill="#f2c9a0" stroke="#222" stroke-width="3"/><path d="M36 22 Q50 4 64 22 Z" fill="#4d6b3c" stroke="#222" stroke-width="3"/><rect x="38" y="38" width="24" height="32" rx="6" fill="#4d6b3c" stroke="#222" stroke-width="3"/><path d="M42 70 L40 90 M58 70 L60 90" stroke="#222" stroke-width="7" stroke-linecap="round"/><path d="M64 44 L76 30" stroke="#7a5230" stroke-width="5" stroke-linecap="round"/><path d="M74 32 L80 18" stroke="#9aa" stroke-width="3"/>',
-  ruiter: '<path d="M30 88 L34 60 Q22 52 30 36 Q34 20 52 14 L56 6 L62 16 Q78 22 80 40 L84 56 Q80 62 72 58 L66 50 Q62 64 66 88 Z" fill="#a0673a" stroke="#222" stroke-width="3" stroke-linejoin="round"/><circle cx="66" cy="30" r="3.5" fill="#222"/><path d="M52 14 Q40 24 38 46" stroke="#4a2c14" stroke-width="6" fill="none" stroke-linecap="round"/>',
-  kanon: '<rect x="20" y="34" width="62" height="20" rx="10" transform="rotate(-18 50 44)" fill="#555" stroke="#222" stroke-width="3"/><circle cx="40" cy="66" r="18" fill="#a0673a" stroke="#222" stroke-width="3"/><circle cx="40" cy="66" r="5" fill="#222"/><path d="M40 48 V84 M22 66 H58" stroke="#222" stroke-width="2.5"/><circle cx="84" cy="22" r="6" fill="#333"/>',
-  joker: '<polygon points="50,8 61,38 93,38 67,57 77,88 50,69 23,88 33,57 7,38 39,38" fill="#ffd23f" stroke="#222" stroke-width="3" stroke-linejoin="round"/><circle cx="42" cy="46" r="4" fill="#222"/><circle cx="58" cy="46" r="4" fill="#222"/><path d="M40 56 Q50 66 60 56" stroke="#222" stroke-width="3" fill="none" stroke-linecap="round"/>',
+  soldaat: `<ellipse cx="50" cy="93" rx="22" ry="4" fill="#000" opacity=".18"/>
+    <path d="M40 62 L37 88 L46 88 L50 68 L54 88 L63 88 L60 62 Z" fill="#2b3a67" stroke="#141b33" stroke-width="1.5"/>
+    <path d="M35 86 h12 v6 h-14 z M53 86 h12 v6 h-12 z" fill="#2a1a10"/>
+    <path d="M71 10 L67 88" stroke="#6b4423" stroke-width="4.5" stroke-linecap="round"/><path d="M71.5 11 L73 1" stroke="#9fb0bf" stroke-width="2.2" stroke-linecap="round"/>
+    <path d="M36 36 Q50 30 64 36 L66 64 Q50 69 34 64 Z" fill="#c0392b" stroke="#5a1a12" stroke-width="2"/>
+    <path d="M38 38 L62 61 M62 38 L38 61" stroke="#f3e9d2" stroke-width="4"/>
+    <rect x="35" y="57" width="30" height="5" rx="1.5" fill="#5a3a1a"/><rect x="47" y="56.5" width="6" height="6" rx="1" fill="#e9b800"/>
+    <path d="M37 38 Q29 48 33 58" stroke="#c0392b" stroke-width="7.5" fill="none" stroke-linecap="round"/><circle cx="33.5" cy="58.5" r="3.6" fill="#f2c9a0"/>
+    <path d="M62 39 Q71 44 68 54" stroke="#c0392b" stroke-width="7.5" fill="none" stroke-linecap="round"/><circle cx="68" cy="54" r="3.6" fill="#f2c9a0"/>
+    <path d="M42 34 Q50 39 58 34" stroke="#e9b800" stroke-width="3" fill="none"/>
+    <circle cx="50" cy="25" r="9" fill="#f2c9a0" stroke="#7a4a2a" stroke-width="1.5"/>
+    <circle cx="47" cy="24" r="1.3" fill="#222"/><circle cx="53" cy="24" r="1.3" fill="#222"/><path d="M45.5 29 Q50 31.5 54.5 29" stroke="#5a3a1a" stroke-width="2.2" fill="none" stroke-linecap="round"/>
+    <path d="M41 19 L42.5 5 Q50 2 57.5 5 L59 19 Z" fill="#1d2440" stroke="#0d1226" stroke-width="1.5"/><path d="M39 19 H61" stroke="#0d1226" stroke-width="3" stroke-linecap="round"/>
+    <circle cx="50" cy="12" r="3" fill="#e9b800"/><ellipse cx="50" cy="2.5" rx="3" ry="5" fill="#e63946"/>`,
+  ruiter: `<ellipse cx="50" cy="93" rx="34" ry="4" fill="#000" opacity=".18"/>
+    <path d="M24 56 Q10 58 8 78 Q14 70 22 66" fill="#3b2412" stroke="#24150a" stroke-width="1.5"/>
+    <path d="M30 64 L26 88 M38 66 L40 88 M62 66 L60 88 M70 62 L76 86" stroke="#6e4524" stroke-width="6" stroke-linecap="round"/>
+    <path d="M23 88 h7 M37 88 h7 M57 88 h7 M73 86 h7" stroke="#24150a" stroke-width="4" stroke-linecap="round"/>
+    <ellipse cx="48" cy="58" rx="27" ry="13" fill="#8b5a2b" stroke="#4a2c14" stroke-width="2"/>
+    <path d="M66 52 Q72 36 80 28 L92 36 Q92 42 86 42 L80 40 Q76 50 74 60 Z" fill="#8b5a2b" stroke="#4a2c14" stroke-width="2" stroke-linejoin="round"/>
+    <path d="M68 50 Q72 34 80 27 L77 25 Q68 32 64 48 Z" fill="#3b2412"/><path d="M80 27 L79 20 L84 26 Z" fill="#8b5a2b" stroke="#4a2c14" stroke-width="1.5"/>
+    <circle cx="84" cy="32" r="1.6" fill="#111"/><path d="M89 40 Q86 44 80 41" stroke="#4a2c14" stroke-width="1.2" fill="none"/>
+    <path d="M38 47 Q48 42 60 47 L62 60 Q49 64 36 60 Z" fill="#c0392b" stroke="#6a1a12" stroke-width="1.5"/><path d="M36 60 L62 60" stroke="#e9b800" stroke-width="2.5"/>
+    <path d="M46 46 L44 60 L50 62" stroke="#2b3a67" stroke-width="7" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="M47 61 L49 70" stroke="#2a1a10" stroke-width="4" stroke-linecap="round"/>
+    <path d="M42 22 Q50 18 56 24 L56 46 Q48 49 40 46 Z" fill="#2f6fe0" stroke="#173a80" stroke-width="1.5"/><path d="M44 30 H54 M44 36 H54" stroke="#e9b800" stroke-width="1.8"/>
+    <path d="M54 28 Q64 24 70 14" stroke="#2f6fe0" stroke-width="6" fill="none" stroke-linecap="round"/><circle cx="70" cy="14" r="3.2" fill="#f2c9a0"/>
+    <path d="M70 14 L88 -2" stroke="#c9d3dc" stroke-width="2.6" stroke-linecap="round"/><path d="M67 17 L73 11" stroke="#e9b800" stroke-width="3" stroke-linecap="round"/>
+    <circle cx="48" cy="14" r="7.5" fill="#f2c9a0" stroke="#7a4a2a" stroke-width="1.4"/><circle cx="51" cy="13" r="1.2" fill="#222"/>
+    <path d="M40 11 Q48 1 56 10 Z" fill="#9fb0bf" stroke="#4a5866" stroke-width="1.4"/><path d="M48 4 Q40 -4 34 4" stroke="#e63946" stroke-width="3" fill="none" stroke-linecap="round"/>`,
+  kanon: `<ellipse cx="50" cy="91" rx="38" ry="4" fill="#000" opacity=".18"/>
+    <circle cx="86" cy="24" r="7" fill="#e8e8e8" opacity=".85"/><circle cx="93" cy="16" r="5" fill="#f4f4f4" opacity=".8"/><circle cx="80" cy="18" r="4.5" fill="#f4f4f4" opacity=".75"/>
+    <path d="M14 76 L48 54 L60 62 L30 84 Z" fill="#7a4a2a" stroke="#3b2412" stroke-width="2" stroke-linejoin="round"/>
+    <g transform="rotate(-24 46 52)"><rect x="22" y="42" width="58" height="19" rx="8" fill="#b8860b" stroke="#5a4000" stroke-width="2"/>
+      <rect x="22" y="42" width="58" height="6" rx="3" fill="#f0c95a" opacity=".7"/><rect x="74" y="40" width="8" height="23" rx="3" fill="#a07400" stroke="#5a4000" stroke-width="2"/>
+      <rect x="40" y="41" width="4" height="21" fill="#8a6500"/><rect x="58" y="41" width="4" height="21" fill="#8a6500"/><circle cx="20" cy="51.5" r="5" fill="#a07400" stroke="#5a4000" stroke-width="2"/></g>
+    <circle cx="48" cy="72" r="17" fill="none" stroke="#3b2412" stroke-width="5"/><circle cx="48" cy="72" r="17" fill="none" stroke="#8b5a2b" stroke-width="2.5"/>
+    <path d="M48 55 V89 M31 72 H65 M36 60 L60 84 M60 60 L36 84" stroke="#6e4524" stroke-width="2.6"/><circle cx="48" cy="72" r="4.5" fill="#3b2412"/>
+    <circle cx="74" cy="84" r="5" fill="#2b2b2b"/><circle cx="84" cy="84" r="5" fill="#2b2b2b"/><circle cx="79" cy="76" r="5" fill="#3a3a3a"/>
+    <circle cx="72.5" cy="82.5" r="1.4" fill="#888"/><circle cx="82.5" cy="82.5" r="1.4" fill="#888"/><circle cx="77.5" cy="74.5" r="1.4" fill="#888"/>`,
 };
+ICON.joker = `<g transform="translate(2 22) scale(.5)">${ICON.soldaat}</g><g transform="translate(48 22) scale(.5)">${ICON.kanon}</g><g transform="translate(22 46) scale(.56)">${ICON.ruiter}</g>
+  <path d="M50 1 L54 10 L64 10 L56 16 L59 26 L50 20 L41 26 L44 16 L36 10 L46 10 Z" fill="#ffd23f" stroke="#8a6500" stroke-width="1.5" stroke-linejoin="round"/>`;
 const KNAME = { soldaat: 'Soldaat', ruiter: 'Ruiter', kanon: 'Kanon', joker: 'Joker' };
-const cardSvg = (k, size = 54) => `<svg viewBox="0 0 100 96" width="${size}" height="${size}">${ICON[k]}</svg>`;
+// the outline of an area, to put on its card
+const BOX = {};
+function areaBox(id) {
+  if (BOX[id]) return BOX[id];
+  const n = BY[id].d.match(/-?\d+(\.\d+)?/g).map(Number); let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+  for (let i = 0; i + 1 < n.length; i += 2) { x0 = Math.min(x0, n[i]); x1 = Math.max(x1, n[i]); y0 = Math.min(y0, n[i + 1]); y1 = Math.max(y1, n[i + 1]); }
+  return (BOX[id] = { x0, y0, w: x1 - x0 || 1, h: y1 - y0 || 1 });
+}
+// a whole card: parchment, the area's name and shape, and the unit in a medallion
+function cardSvg(c, w = 96) {
+  const h = Math.round((w * 170) / 120), joker = c.k === 'joker', a = c.a ? BY[c.a] : null;
+  const top = a ? CC[a.c] : '#8e44ad', nm = a ? a.name : 'Joker';
+  let shape = '';
+  if (a) { const b = areaBox(a.id), k = Math.min(96 / b.w, 46 / b.h); shape = `<g transform="translate(${60 - (b.w * k) / 2} ${55 - (b.h * k) / 2}) scale(${k}) translate(${-b.x0} ${-b.y0})"><path d="${a.d}" fill="${top}" stroke="#3b2412" stroke-width="${1.6 / k}" stroke-linejoin="round"/></g>`; }
+  return `<svg viewBox="0 0 120 170" width="${w}" height="${h}" class="ws-cardsvg"><defs>
+      <linearGradient id="wsPar" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fdf6e3"/><stop offset="1" stop-color="#ead7a4"/></linearGradient>
+      <radialGradient id="wsMed" cx=".45" cy=".4" r=".7"><stop offset="0" stop-color="#fffaf0"/><stop offset="1" stop-color="#e2cf9c"/></radialGradient>
+      <linearGradient id="wsJok" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#e63946"/><stop offset=".33" stop-color="#e9b800"/><stop offset=".66" stop-color="#2a9d4a"/><stop offset="1" stop-color="#2f6fe0"/></linearGradient></defs>
+    <rect x="1.5" y="1.5" width="117" height="167" rx="10" fill="url(#wsPar)" stroke="${joker ? 'url(#wsJok)' : '#5a3a1a'}" stroke-width="${joker ? 4 : 3}"/>
+    <rect x="7" y="7" width="106" height="156" rx="7" fill="none" stroke="#b08a3e" stroke-width="1.2" stroke-dasharray="${joker ? '0' : '3 2'}"/>
+    <path d="M10 10 H110 V26 L104 30 H16 L10 26 Z" fill="${top}" stroke="#3b2412" stroke-width="1.2"/>
+    <text x="60" y="20.5" text-anchor="middle" dominant-baseline="central" font-family="Nunito,sans-serif" font-weight="900" font-size="${nm.length > 14 ? 9.5 : 11}" fill="#fff" stroke="#3b2412" stroke-width="2.2" paint-order="stroke">${esc(nm)}</text>
+    ${joker ? '<text x="60" y="56" text-anchor="middle" font-size="26">🃏</text><text x="60" y="76" text-anchor="middle" font-family="Nunito,sans-serif" font-weight="800" font-size="8.5" fill="#5a3a1a">telt als elk plaatje</text>' : shape}
+    <circle cx="60" cy="122" r="33" fill="url(#wsMed)" stroke="#b08a3e" stroke-width="2.5"/><circle cx="60" cy="122" r="29" fill="none" stroke="#5a3a1a" stroke-width=".8" opacity=".5"/>
+    <g transform="translate(34 96) scale(.52)">${ICON[c.k]}</g>
+    <path d="M34 152 H86 L82 161 H38 Z" fill="#5a3a1a"/><text x="60" y="156.8" text-anchor="middle" dominant-baseline="central" font-family="Nunito,sans-serif" font-weight="900" font-size="8.5" fill="#fdf6e3" letter-spacing=".6">${KNAME[c.k].toUpperCase()}</text>
+  </svg>`;
+}
 const PIPS = { 1: [[50, 50]], 2: [[28, 28], [72, 72]], 3: [[26, 26], [50, 50], [74, 74]], 4: [[28, 28], [72, 28], [28, 72], [72, 72]], 5: [[26, 26], [74, 26], [50, 50], [26, 74], [74, 74]], 6: [[28, 24], [72, 24], [28, 50], [72, 50], [28, 76], [72, 76]] };
 const dieSvg = (n) => `<svg viewBox="0 0 100 100"><rect x="5" y="5" width="90" height="90" rx="20"/>${PIPS[n].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="9.5"/>`).join('')}</svg>`;
 
@@ -99,7 +164,7 @@ const CSS = `
 @media (max-height:500px){.ws-def{padding:6px 10px;bottom:4px}.ws-def p{font-size:13px;margin:0 0 4px}.ws-def small{display:none}.ws-def .ws-btn{min-height:38px;padding:4px 16px}.ws-die{width:32px;height:32px}.ws-roll{top:4px;padding:6px 10px;gap:3px}}
 .ws-newcard{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;z-index:5;background:rgba(5,15,30,.45)}
 .ws-newcard .ws-card{max-width:340px;text-align:center;animation:wsCardIn .6s ease-out}
-.ws-newcard .ws-c{margin:6px auto;width:130px;font-size:14px;animation:wsFlip .8s ease-out}
+.ws-newcard .ws-c{margin:6px auto;width:150px;animation:wsFlip .8s ease-out}
 @keyframes wsCardIn{from{transform:translateY(40px) scale(.8);opacity:0}}
 @keyframes wsFlip{0%{transform:rotateY(90deg)}60%{transform:rotateY(-10deg)}100%{transform:rotateY(0)}}
 .ws-ov{position:absolute;inset:0;background:rgba(5,15,30,.72);display:flex;align-items:center;justify-content:center;z-index:5;padding:12px}
@@ -117,9 +182,8 @@ const CSS = `
 .ws-row{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin:10px 0}
 .ws-row .ws-btn.on{background:#14263d;color:#fff}
 .ws-cards{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin:10px 0}
-.ws-c{width:96px;border-radius:14px;background:#fff;border:3px solid #d9cba9;padding:6px 4px;text-align:center;font:800 12px Nunito,sans-serif;color:#14263d}
-.ws-c.on{border-color:#2fb24a;background:#e9ffe9;transform:translateY(-4px)}
-.ws-c b{display:block;font-size:14px}
+.ws-c{border-radius:12px;line-height:0;cursor:pointer;transition:transform .15s;filter:drop-shadow(0 3px 4px rgba(0,0,0,.25))}
+.ws-c.on{transform:translateY(-8px);filter:drop-shadow(0 0 0 #2fb24a) drop-shadow(0 0 5px #2fb24a) drop-shadow(0 6px 6px rgba(0,0,0,.3))}
 .ws-amt{display:flex;align-items:center;gap:10px;justify-content:center;margin:8px 0}
 .ws-amt span{font:900 34px Nunito,sans-serif;min-width:70px;text-align:center}
 `;
@@ -514,7 +578,7 @@ export function mount(root) {
       else if (!g.target) msg.innerHTML = `Vanuit <b>${esc(BY[g.sel].name)}</b> (${g.armies[g.sel]}). Tik op een knipperend gebied om aan te vallen.`;
       else {
         msg.innerHTML = `<b>${esc(BY[g.sel].name)}</b> (${g.armies[g.sel]}) valt <b>${esc(BY[g.target].name)}</b> (${g.armies[g.target]}) aan.`;
-        bar.append(btn('🎲 Gooi', 'warn', () => attackOnce()), btn('⚔️ Doorvechten', 'warn', () => attackAll()));
+        bar.append(btn('🎲 Gooi', 'warn', () => attackOnce()));
       }
       if (g.conquered && !g.target) msg.innerHTML += ' <br>🃏 Je krijgt een kaartje aan het eind van je beurt.';
       bar.appendChild(btn('Klaar met aanvallen ▶', 'go', () => { g.phase = 'move'; g.sel = null; g.target = null; save(); render(); }));
@@ -664,7 +728,7 @@ export function mount(root) {
   function showCard(c) {
     const ov = document.createElement('div'); ov.className = 'ws-newcard';
     ov.innerHTML = `<div class="ws-card"><h2>🃏 Nieuw kaartje!</h2><p>Je hebt deze beurt een gebied veroverd, dus je krijgt een kaartje.</p>
-      <div class="ws-c on">${cardSvg(c.k, 90)}<b>${KNAME[c.k]}</b>${c.a ? esc(BY[c.a].name) : '&nbsp;'}</div>
+      <div class="ws-c on">${cardSvg(c, 150)}</div>
       <p style="font-size:14px">3 dezelfde of 3 verschillende kaartjes ruil je later in voor extra legers.</p></div>`;
     el.appendChild(ov); sfx.win?.();
     const close = () => ov.remove(); ov.addEventListener('click', close); later(close, T(3200) + 300);
@@ -680,15 +744,6 @@ export function mount(root) {
     render();
   }
   let busy = false;
-  async function attackAll() {
-    busy = true;
-    while (alive && g.armies[g.sel] >= 2 && g.owner[g.target] !== g.cur) {
-      const r = battle(g, g.sel, g.target); await rollDice(r, g.cur, g.owner[g.target], 500); render();
-      if (r.won) { busy = false; conquered(r); render(); return; }
-      await wait(500);
-    }
-    busy = false; g.target = null; if (g.armies[g.sel] < 2) g.sel = null; render();
-  }
   function conquered(r) {
     sfx.win ? sfx.pop?.() : tone(880, 0.15);
     if (r.out != null) banner(`${g.players[r.out].name} is uitgeschakeld!`);
@@ -771,7 +826,7 @@ export function mount(root) {
     const draw = () => {
       if (!canTrade()) {
         ov.innerHTML = `<div class="ws-card"><h2>🃏 Jouw kaartjes</h2>
-          ${p.cards.length ? `<div class="ws-cards">${p.cards.map((c) => `<div class="ws-c">${cardSvg(c.k)}<b>${KNAME[c.k]}</b>${c.a ? esc(BY[c.a].name) : '&nbsp;'}</div>`).join('')}</div>` : '<p style="text-align:center">Je hebt nog geen kaartjes. Verover in je beurt een gebied, dan krijg je er aan het eind een.</p>'}
+          ${p.cards.length ? `<div class="ws-cards">${p.cards.map((c) => `<div class="ws-c">${cardSvg(c)}</div>`).join('')}</div>` : '<p style="text-align:center">Je hebt nog geen kaartjes. Verover in je beurt een gebied, dan krijg je er aan het eind een.</p>'}
           <p>Inwisselen kan aan het begin van je eigen beurt, als je je nieuwe legers neerzet: <b>3 soldaten = 4</b>, <b>3 ruiters = 6</b>, <b>3 kanonnen = 8</b>, <b>van elk één = 10</b>.</p>
           <div class="ws-row"><button class="ws-btn go" data-x>Sluiten</button></div></div>`;
         ov.querySelector('[data-x]').addEventListener('click', () => ov.remove());
@@ -781,7 +836,7 @@ export function mount(root) {
       ov.innerHTML = `<div class="ws-card"><h2>🃏 Jouw kaartjes</h2>
         <p>Kies 3 kaartjes: <b>3 soldaten = 4</b>, <b>3 ruiters = 6</b>, <b>3 kanonnen = 8</b>, <b>van elk één = 10</b> legers. Een joker telt als elk plaatje. Heb je een gebied van een kaartje? Dan krijg je daar 2 extra.</p>
         ${must ? '<p style="color:#c2410c"><b>Je hebt 5 of meer kaartjes: je moet er nu 3 inwisselen.</b></p>' : ''}
-        <div class="ws-cards">${p.cards.map((c, i) => `<div class="ws-c ${pick.includes(i) ? 'on' : ''}" data-i="${i}">${cardSvg(c.k)}<b>${KNAME[c.k]}</b>${c.a ? esc(BY[c.a].name) : '&nbsp;'}</div>`).join('')}</div>
+        <div class="ws-cards">${p.cards.map((c, i) => `<div class="ws-c ${pick.includes(i) ? 'on' : ''}" data-i="${i}">${cardSvg(c)}</div>`).join('')}</div>
         <div class="ws-row"><button class="ws-btn go" data-t ${v ? '' : 'disabled'}>Inwisselen${v ? ` voor ${v}` : ''}</button>${must ? '' : '<button class="ws-btn" data-x>Later</button>'}</div></div>`;
       ov.querySelectorAll('[data-i]').forEach((c) => c.addEventListener('click', () => { const i = +c.dataset.i; pick = pick.includes(i) ? pick.filter((x) => x !== i) : pick.length < 3 ? [...pick, i] : pick; sfx.tap?.(); draw(); }));
       ov.querySelector('[data-t]').addEventListener('click', () => {
