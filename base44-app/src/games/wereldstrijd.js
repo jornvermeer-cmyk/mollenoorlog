@@ -94,12 +94,6 @@ function cardSvg(c, w = 96) {
     <path d="M34 152 H86 L82 161 H38 Z" fill="#5a3a1a"/><text x="60" y="156.8" text-anchor="middle" dominant-baseline="central" font-family="Nunito,sans-serif" font-weight="900" font-size="8.5" fill="#fdf6e3" letter-spacing=".6">${KNAME[c.k].toUpperCase()}</text>
   </svg>`;
 }
-// ---------- the board pieces: little figures in the player's colour, like on a real board ----------
-const FIG = {
-  soldaat: '<path class="f" d="M-3.4 -1 L3.4 -1 L4.2 5.6 L0.9 5.6 L0 1.6 L-0.9 5.6 L-4.2 5.6 Z"/><path class="f" d="M-4.2 -8.2 Q0 -9.8 4.2 -8.2 L3.8 -0.4 L-3.8 -0.4 Z"/><circle class="f" cy="-10.8" r="2.7"/><path class="f" d="M-2.9 -12.4 L-2.5 -17 L2.5 -17 L2.9 -12.4 Z"/><path class="m" d="M5.6 -16 L5.6 4" stroke-width="1.3"/><path class="l" d="M3.6 -7.2 L5.4 -3.4" stroke-width="1.9"/>',
-  ruiter: '<path class="l" d="M-6 0 L-6.6 5.6 M-3.4 0 L-3 5.6 M4 0 L3.4 5.6 M6.4 -1.2 L7.6 5.6" stroke-width="1.7"/><path class="l" d="M-8.2 -3.4 Q-11.5 -2 -10.8 2.4" stroke-width="1.5"/><path class="f" d="M-8.4 -2 Q-8.4 -5.8 -3 -5.8 L4 -5.8 Q6 -9.4 8.2 -12 L10.9 -10.2 L9.3 -7 Q8.8 -4 7.7 -1.4 Q6 0.7 3 0.7 L-5.2 0.7 Q-8.4 0.7 -8.4 -2 Z"/><path class="f" d="M-2.6 -5.6 L-1.6 -11.4 L2.1 -11.4 L2.7 -5.6 Z"/><circle class="f" cx=".3" cy="-13.4" r="2.1"/><path class="m" d="M2 -10.4 L7 -17" stroke-width="1"/>',
-  kanon: '<path class="f" d="M-3 0 L-10.5 5.2 L-8.4 6 L0 1.6 Z"/><path class="f" d="M-9.4 -2.4 L7 -7.8 Q9.2 -8.3 9.7 -6.6 L9.9 -5.7 Q9.9 -4.4 8.4 -4 L-7.8 1.2 Z"/><circle class="l" cy="1.6" r="4.3" stroke-width="1.7"/><path class="l" d="M0 -2.7 V5.9 M-4.3 1.6 H4.3" stroke-width=".9"/><circle class="f" cy="1.6" r="1.1"/>',
-};
 // a darker version of a colour (for the watercolour edge of an area)
 function shade(hex, f) {
   const n = parseInt(hex.slice(1), 16);
@@ -149,11 +143,9 @@ const CSS = `
 .ws-map .ar.can{stroke:#fff;stroke-width:1.8;animation:wsglow .7s infinite alternate}
 @keyframes wsglow{from{stroke-opacity:1}to{stroke-opacity:.2}}
 .ws-map .sea{stroke:#3b2412;stroke-width:1;stroke-dasharray:3 3;fill:none;opacity:.7}
-.ws-map .bd .base{stroke:#fff;stroke-width:1.1}
-.ws-map .bd .fig .f{fill:currentColor;stroke:rgba(25,12,0,.7);stroke-width:.8;stroke-linejoin:round}.ws-map .bd .fig .l{fill:none;stroke:currentColor;stroke-linecap:round}
-.ws-map .bd .fig .m{fill:none;stroke:#e8e2d0;stroke-linecap:round}.ws-map .bd .fig{filter:drop-shadow(0 .6px 0 rgba(0,0,0,.45))}
-.ws-map .bd .tg{fill:#fffaf0;stroke:currentColor;stroke-width:1.6}.ws-map .bd text{font:900 8px Nunito,sans-serif;fill:#2a1a0a;text-anchor:middle;dominant-baseline:central;pointer-events:none}
-.ws-map .bd.sel .tg{stroke:#e2b33c;stroke-width:2.4}
+.ws-map .bd .base{stroke:#f6ecd4;stroke-width:1.5}
+.ws-map .bd .gl{fill:url(#wsGloss);pointer-events:none}
+.ws-map .bd text{font:900 9px Nunito,sans-serif;fill:#fff;text-anchor:middle;dominant-baseline:central;pointer-events:none;paint-order:stroke;stroke:rgba(0,0,0,.35);stroke-width:1.6px}
 .ws-map .edge{pointer-events:none}.ws-map .edge path{fill:none;stroke-width:2.6;stroke-opacity:.55;stroke-linejoin:round}
 .ws-map .paper{pointer-events:none}.ws-map .paper path{fill:url(#wsPaper)}
 .ws-map .cnames text{font-family:Georgia,'Times New Roman',serif;font-style:italic;font-weight:700;letter-spacing:.18em;fill:#3b2412;fill-opacity:.42;text-anchor:middle;pointer-events:none}
@@ -177,7 +169,7 @@ const CSS = `
 .ws-map .rose{opacity:.8}.ws-map .rose .r1{fill:none;stroke:#e9d8a6;stroke-width:1}.ws-map .rose .r2{fill:none;stroke:#e9d8a6;stroke-width:.6;stroke-dasharray:1.5 2}
 .ws-map .rose .p1{fill:#f3e6c4}.ws-map .rose .p2{fill:#8b5a2b}.ws-map .rose .p3{stroke:#e9d8a6;stroke-width:1.2}.ws-map .rose .c{fill:#3b2412;stroke:#f3e6c4}.ws-map .rose .n{font:900 11px Nunito,sans-serif;fill:#e9d8a6;text-anchor:middle}
 .ws-map .bd.pop{animation:wsPop .45s ease-out;transform-box:fill-box;transform-origin:center}@keyframes wsPop{0%{transform:scale(2.2);opacity:0}60%{transform:scale(.9);opacity:1}100%{transform:scale(1)}}
-.ws-map .bd.sel .base{stroke:#e2b33c;stroke-width:2.2}
+.ws-map .bd.sel .base{stroke:#e2b33c;stroke-width:2.6}
 .ws-map .lbl{font:800 5.2px Nunito,sans-serif;fill:#fffaf0;fill-opacity:.95;text-anchor:middle;pointer-events:none;paint-order:stroke;stroke:rgba(0,0,0,.45);stroke-width:1.4px}
 .ws-map:not(.zoomed) .lbl.sm{display:none}
 .ws-zoom{position:absolute;right:8px;top:8px;display:flex;flex-direction:column;gap:6px}
@@ -555,7 +547,7 @@ export function mount(root) {
       <g class="leg"><rect class="box" x="${LEG.x}" y="${LEG.y}" width="${LEG.w}" height="${30 + CONT.length * LEG.row}" rx="6"/><rect class="box2" x="${LEG.x + 4}" y="${LEG.y + 4}" width="${LEG.w - 8}" height="${22 + CONT.length * LEG.row}" rx="4"/><text class="t" x="${LEG.x + 12}" y="${LEG.y + 15}">Werelddelen · extra legers</text>
         ${CONT.map((c, i) => { const y = LEG.y + 30 + i * LEG.row + LEG.row / 2; return `<rect class="own" data-c="${c.id}" x="${LEG.x + 6}" y="${y - LEG.row / 2 + 2}" width="${LEG.w - 12}" height="${LEG.row - 4}" rx="6" stroke="transparent"/><rect class="sw" x="${LEG.x + 12}" y="${y - 6}" width="12" height="12" rx="3" fill="${c.color}"/><text class="n" x="${LEG.x + 30}" y="${y}">${c.name}</text><text class="b" x="${LEG.x + 130}" y="${y}">+${c.bonus}</text><text class="s" data-c="${c.id}" x="${LEG.x + LEG.w - 12}" y="${y}"></text>`; }).join('')}</g>
       <g class="arrows" style="pointer-events:none"></g>
-      <g class="bds">${AREAS.map((a) => `<g class="bd" data-id="${a.id}"><ellipse class="sh" cx="${a.x + 1}" cy="${a.y + 7}" rx="10" ry="3.8"/><ellipse class="base" cx="${a.x}" cy="${a.y + 6}" rx="8.6" ry="3.4"/><g class="fig" transform="translate(${a.x} ${a.y})"></g><circle class="tg" cx="${a.x + 8.4}" cy="${a.y + 1.5}" r="6"/><text x="${a.x + 8.4}" y="${a.y + 1.9}"></text></g>`).join('')}</g>
+      <g class="bds">${AREAS.map((a) => `<g class="bd" data-id="${a.id}"><ellipse class="sh" cx="${a.x + 0.8}" cy="${a.y + 2.2}" rx="9.4" ry="8.6"/><circle class="base" cx="${a.x}" cy="${a.y}" r="9"/><circle class="gl" cx="${a.x}" cy="${a.y}" r="8.2"/><text x="${a.x}" y="${a.y + 0.5}"></text></g>`).join('')}</g>
     <g class="fx" style="pointer-events:none"></g>
     </svg><div class="ws-zoom"><button data-z="in">+</button><button data-z="out">−</button></div>
     </div><div class="ws-bar"></div>`;
@@ -620,9 +612,7 @@ export function mount(root) {
       const c = hidden ? '#c9d3de' : col(g.owner[a.id]);
       bd.style.display = hidden ? 'none' : '';
       p.style.fill = hidden ? c : view === 'cont' ? CC[a.c] : c; p.classList.toggle('sel', g.sel === a.id || g.target === a.id); p.classList.toggle('can', can.has(a.id));
-      bd.querySelector('.base').style.fill = c; bd.style.color = c;
-      const fig = bd.querySelector('.fig'), k = g.armies[a.id] >= 10 ? 'kanon' : g.armies[a.id] >= 5 ? 'ruiter' : 'soldaat';
-      if (fig.dataset.k !== k) { fig.dataset.k = k; fig.innerHTML = FIG[k]; }
+      bd.querySelector('.base').style.fill = c;
       svg.querySelector(`.edge [data-e="${a.id}"]`).style.stroke = hidden ? 'transparent' : shade(c, 0.62);
       if (!hidden && g.phase !== 'deal' && seen[a.id] != null && seen[a.id] !== g.owner[a.id]) taken(a.id, p, c);
       seen[a.id] = hidden ? null : g.owner[a.id]; bd.querySelector('text').textContent = g.armies[a.id]; bd.classList.toggle('sel', g.sel === a.id || g.target === a.id);
@@ -662,7 +652,7 @@ export function mount(root) {
     const bd = svg.querySelector(`.bd[data-id="${id}"]`); bd.classList.remove('pop'); void bd.getBBox(); bd.classList.add('pop');
     ring(id, color, true); setTimeout(() => ring(id, '#fff'), 180);
     const a = BY[id], fx = svg.querySelector('.fx'), f = document.createElementNS('http://www.w3.org/2000/svg', 'g');
-    f.setAttribute('class', 'flag'); f.setAttribute('transform', `translate(${a.x - 9} ${a.y + 6})`);
+    f.setAttribute('class', 'flag'); f.setAttribute('transform', `translate(${a.x + 7} ${a.y - 4})`);
     f.innerHTML = `<g class="fl"><path d="M0 0 V-24" stroke="#3b2412" stroke-width="1.4"/><circle cy="-24.5" r="1.3" fill="#e2b33c"/><path d="M0.6 -23.5 Q6 -26 12 -22.5 Q8 -19 12 -15.5 Q6 -18 0.6 -15.5 Z" fill="${color}" stroke="#3b2412" stroke-width=".7"/></g>`;
     fx.appendChild(f); setTimeout(() => f.remove(), 2300);
   }
