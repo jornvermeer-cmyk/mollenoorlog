@@ -99,7 +99,7 @@ const dieSvg = (n) => `<svg viewBox="0 0 100 100"><rect x="5" y="5" width="90" h
 
 const CSS = `
 .ws{position:absolute;inset:0;display:flex;flex-direction:column;background:#0f2f4f;font-family:Nunito,system-ui,sans-serif;color:#fff;user-select:none;-webkit-user-select:none;touch-action:none;overflow:hidden}
-.ws-top{flex:0 0 auto;display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:6px 8px;background:#0b2238}
+.ws-top{flex:0 0 auto;display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:6px 8px;background:#0b2238;background:linear-gradient(#16416a,#0b2238);border-bottom:2px solid rgba(233,216,166,.4)}
 .ws-pls{display:flex;flex-wrap:wrap;gap:6px}
 @media (max-width:700px){.ws-top{gap:4px;padding:4px 6px}.ws-pls{gap:4px}.ws-pl{font-size:12.5px;padding:3px 7px;gap:4px}.ws-pl i{width:11px;height:11px}.ws-pl .ln,.ws-tb .ln{display:none}.ws-tb{gap:4px}.ws-tb .ws-btn{min-height:34px;padding:4px 10px;font-size:14px}}
 @media (min-width:701px){.ws-pl .sn{display:none}}
@@ -116,17 +116,31 @@ const CSS = `
 .ws-btn.go{background:#2fb24a;color:#fff}.ws-btn.warn{background:#ff7a59;color:#fff}.ws-btn.dim{background:#c7d0dc}
 .ws-btn:disabled{opacity:.45}
 .ws-sm{min-height:38px;padding:6px 12px;font-size:15px}
-.ws-mapw{flex:1 1 auto;position:relative;min-height:0;background:radial-gradient(circle at 50% 40%,#2a6d9e,#123c63)}
+.ws-mapw{flex:1 1 auto;position:relative;min-height:0;background:#0f3a63}
 .ws-map{width:100%;height:100%;display:block}
 .ws-map .ar{stroke:#fff;stroke-width:.7;stroke-linejoin:round;transition:fill .25s}
 .ws-map .ar.sel{stroke:#ffd23f;stroke-width:2.4}
 .ws-map .ar.can{stroke:#fff;stroke-width:1.8;animation:wsglow .7s infinite alternate}
 @keyframes wsglow{from{stroke-opacity:1}to{stroke-opacity:.2}}
 .ws-map .sea{stroke:#cfe7ff;stroke-width:1;stroke-dasharray:3 3;fill:none;opacity:.7}
-.ws-map .bd circle{stroke:#fff;stroke-width:1.6;filter:drop-shadow(0 0 1.2px rgba(0,0,0,.7))}
+.ws-map .bd .base{stroke:#fff;stroke-width:1.5}
+.ws-map .bd .gl{fill:url(#wsGloss);pointer-events:none}.ws-map .bd .sh{fill:rgba(0,0,0,.4)}
+.ws-map .bd text{paint-order:stroke;stroke:rgba(0,0,0,.35);stroke-width:1.6px}
+.ws-map .bd.hit{animation:wsHit .45s;transform-box:fill-box;transform-origin:center}@keyframes wsHit{0%,100%{transform:none}20%{transform:translate(-1.6px,0) rotate(-6deg)}40%{transform:translate(1.6px,0) rotate(6deg)}60%{transform:translate(-1px,0)}80%{transform:translate(1px,0)}}
+.ws-map .ar.took{animation:wsTake .9s ease-out}@keyframes wsTake{0%{filter:brightness(2.4) saturate(.4)}100%{filter:none}}
+.ws-map .fx .ring{fill:none;stroke-width:2.5;animation:wsRing 1s ease-out forwards;transform-box:fill-box;transform-origin:center}.ws-map .fx .ring.big{stroke-width:3.5}
+@keyframes wsRing{0%{transform:scale(1);opacity:.95}100%{transform:scale(3.6);opacity:0}}
+.ws-map .ocean{pointer-events:none}.ws-map .waves{stroke:#fff;stroke-opacity:.07;stroke-width:1.1;fill:none}
+.ws-map .waves path{fill:none}#wsWave path{fill:none;stroke:#fff;stroke-opacity:.09;stroke-width:1.1;stroke-linecap:round}
+.ws-map .grid path{stroke:#bfe0ff;stroke-opacity:.08;stroke-width:.6;stroke-dasharray:2 4}
+.ws-map .halo path{fill:none;stroke:#7fc4ea;stroke-opacity:.35;stroke-width:7;stroke-linejoin:round}
+.ws-map .shadow path{fill:#06182b;fill-opacity:.55;stroke:#06182b;stroke-opacity:.55;stroke-width:1.5;stroke-linejoin:round}
+.ws-map .bevel{pointer-events:none}.ws-map .bevel path{fill:url(#wsBevel)}
+.ws-map .rose{opacity:.55}.ws-map .rose .r1{fill:none;stroke:#e9d8a6;stroke-width:1}.ws-map .rose .r2{fill:none;stroke:#e9d8a6;stroke-width:.6;stroke-dasharray:1.5 2}
+.ws-map .rose .p1{fill:#e9d8a6}.ws-map .rose .p2{fill:#a3895a}.ws-map .rose .p3{stroke:#e9d8a6;stroke-width:1.2}.ws-map .rose .c{fill:#0f3a63;stroke:#e9d8a6}.ws-map .rose .n{font:900 11px Nunito,sans-serif;fill:#e9d8a6;text-anchor:middle}
 .ws-map .bd.pop{animation:wsPop .45s ease-out;transform-box:fill-box;transform-origin:center}@keyframes wsPop{0%{transform:scale(2.2);opacity:0}60%{transform:scale(.9);opacity:1}100%{transform:scale(1)}}
 .ws-map .bd text{font:900 9px Nunito,sans-serif;fill:#fff;text-anchor:middle;dominant-baseline:central;pointer-events:none}
-.ws-map .bd.sel circle{stroke:#ffd23f;stroke-width:2.6}
+.ws-map .bd.sel .base{stroke:#ffd23f;stroke-width:2.6}
 .ws-map .lbl{font:800 5.2px Nunito,sans-serif;fill:#fff;fill-opacity:.85;text-anchor:middle;pointer-events:none;paint-order:stroke;stroke:rgba(0,0,0,.45);stroke-width:1.4px}
 .ws-map:not(.zoomed) .lbl.sm{display:none}
 .ws-zoom{position:absolute;right:8px;top:8px;display:flex;flex-direction:column;gap:6px}
@@ -140,7 +154,7 @@ const CSS = `
 .ws-tb .ws-btn{white-space:nowrap}
 @media (max-width:900px){.ws-vl{display:none}}
 @media (max-height:450px){.ws-ct{font-size:11.5px;padding:2px 6px}.ws-ct small{font-size:10.5px}.ws-conts{padding-top:3px}}
-.ws-bar{flex:0 0 auto;display:grid;grid-template-columns:auto 1fr auto;grid-template-areas:'left msg next';align-items:center;gap:8px;padding:8px 10px calc(8px + env(safe-area-inset-bottom));background:#0b2238;min-height:64px}
+.ws-bar{flex:0 0 auto;display:grid;grid-template-columns:auto 1fr auto;grid-template-areas:'left msg next';align-items:center;gap:8px;padding:8px 10px calc(8px + env(safe-area-inset-bottom));background:linear-gradient(#0b2238,#081a2c);border-top:2px solid rgba(233,216,166,.4);min-height:64px}
 .ws-msg{grid-area:msg;font:800 16px/1.25 Nunito,sans-serif}
 .ws-left{grid-area:left;display:flex;gap:8px;align-items:center;flex-wrap:wrap}.ws-left .ws-amt{margin:0}
 .ws-next{grid-area:next;min-width:200px;display:flex;justify-content:flex-end}.ws-next .ws-btn{width:200px;min-height:52px}
@@ -469,14 +483,30 @@ export function mount(root) {
   let view = store.get('ws-view', 'cont') === 'pl' ? 'pl' : 'cont';
   function play() {
     el.innerHTML = `<div class="ws-top"></div><div class="ws-mapw"><svg class="ws-map" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet">
+      <defs>
+        <radialGradient id="wsOcean" cx=".5" cy=".42" r=".75"><stop offset="0" stop-color="#2f7bb0"/><stop offset=".6" stop-color="#1d5d8f"/><stop offset="1" stop-color="#0f3a63"/></radialGradient>
+        <pattern id="wsWave" width="46" height="26" patternUnits="userSpaceOnUse"><path d="M3 8 q5.5 -4 11 0 t11 0" /><path d="M26 20 q5.5 -4 11 0 t11 0"/></pattern>
+        <linearGradient id="wsBevel" x1="0" y1="0" x2=".7" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".32"/><stop offset=".45" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".22"/></linearGradient>
+        <radialGradient id="wsGloss" cx=".35" cy=".3" r=".7"><stop offset="0" stop-color="#fff" stop-opacity=".75"/><stop offset=".35" stop-color="#fff" stop-opacity=".12"/><stop offset=".7" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".35"/></radialGradient>
+      </defs>
+      <g class="ocean"><rect x="-200" y="-200" width="${W + 400}" height="${H + 400}" fill="url(#wsOcean)"/><rect x="-200" y="-200" width="${W + 400}" height="${H + 400}" fill="url(#wsWave)" class="waves"/>
+        <g class="grid">${Array.from({ length: 14 }, (_, i) => `<path d="M${i * 70 - 4} -10 V${H + 10}"/>`).join('')}${Array.from({ length: 8 }, (_, i) => `<path d="M-10 ${i * 70 + 12} H${W + 10}"/>`).join('')}</g>
+        <g class="rose" transform="translate(150 405)"><circle r="34" class="r1"/><circle r="27" class="r2"/>
+          <path d="M0 -40 L6 -6 L0 0 L-6 -6 Z M0 40 L6 6 L0 0 L-6 6 Z M-40 0 L-6 -6 L0 0 L-6 6 Z M40 0 L6 -6 L0 0 L6 6 Z" class="p1"/>
+          <path d="M0 -40 L-6 -6 L0 0 Z M0 40 L-6 6 L0 0 Z M-40 0 L-6 6 L0 0 Z M40 0 L6 -6 L0 0 Z" class="p2"/>
+          <path d="M-20 -20 L-3 -3 L0 0 Z M20 20 L3 3 Z M20 -20 L3 -3 Z M-20 20 L-3 3 Z" class="p3"/><circle r="3.2" class="c"/><text y="-45" class="n">N</text></g>
+        <g class="halo">${CONT.map((c) => `<path d="${OUTLINE[c.id]}"/>`).join('')}</g>
+        <g class="shadow" transform="translate(1.6 2.4)">${CONT.map((c) => `<path d="${OUTLINE[c.id]}"/>`).join('')}</g>
+      </g>
       <g class="seas">${SEA.map(([a, b]) => { const A = BY[a], B = BY[b]; if (a === 'ala' && b === 'vro') return `<path class="sea" d="M${A.x} ${A.y} L-4 ${A.y - 6}"/><path class="sea" d="M${B.x} ${B.y} L${W + 4} ${B.y - 10}"/>`; return `<path class="sea" d="M${A.x} ${A.y} L${B.x} ${B.y}"/>`; }).join('')}</g>
       <g class="ars">${AREAS.map((a) => `<path class="ar" data-id="${a.id}" d="${a.d}"/>`).join('')}</g>
+      <g class="bevel">${AREAS.map((a) => `<path d="${a.d}"/>`).join('')}</g>
       <g class="outl">${CONT.map((c) => `<path d="${OUTLINE[c.id]}"/>`).join('')}</g>
       <g class="lbls">${AREAS.map((a) => `<text class="lbl ${a.c === 'eu' || ['jko', 'mam'].includes(a.id) ? 'sm' : ''}" x="${a.x}" y="${a.y + 15}">${esc(a.name)}</text>`).join('')}</g>
       <g class="leg"><rect class="box" x="${LEG.x}" y="${LEG.y}" width="${LEG.w}" height="${30 + CONT.length * LEG.row}" rx="10"/><text class="t" x="${LEG.x + 12}" y="${LEG.y + 15}">Werelddelen · extra legers</text>
         ${CONT.map((c, i) => { const y = LEG.y + 30 + i * LEG.row + LEG.row / 2; return `<rect class="own" data-c="${c.id}" x="${LEG.x + 6}" y="${y - LEG.row / 2 + 2}" width="${LEG.w - 12}" height="${LEG.row - 4}" rx="6" stroke="transparent"/><rect class="sw" x="${LEG.x + 12}" y="${y - 6}" width="12" height="12" rx="3" fill="${c.color}"/><text class="n" x="${LEG.x + 30}" y="${y}">${c.name}</text><text class="b" x="${LEG.x + 130}" y="${y}">+${c.bonus}</text><text class="s" data-c="${c.id}" x="${LEG.x + LEG.w - 12}" y="${y}"></text>`; }).join('')}</g>
-      <g class="bds">${AREAS.map((a) => `<g class="bd" data-id="${a.id}"><circle cx="${a.x}" cy="${a.y}" r="9"/><text x="${a.x}" y="${a.y + 0.5}"></text></g>`).join('')}</g>
-    <g class="arrows" style="pointer-events:none"></g>
+      <g class="bds">${AREAS.map((a) => `<g class="bd" data-id="${a.id}"><ellipse class="sh" cx="${a.x + 0.8}" cy="${a.y + 2.2}" rx="9.4" ry="8.6"/><circle class="base" cx="${a.x}" cy="${a.y}" r="9"/><circle class="gl" cx="${a.x}" cy="${a.y}" r="8.2"/><text x="${a.x}" y="${a.y + 0.5}"></text></g>`).join('')}</g>
+    <g class="arrows" style="pointer-events:none"></g><g class="fx" style="pointer-events:none"></g>
     </svg><div class="ws-zoom"><button data-z="in">+</button><button data-z="out">−</button></div>
     </div><div class="ws-bar"></div>`;
     svg = el.querySelector('svg'); mapw = el.querySelector('.ws-mapw'); bar = el.querySelector('.ws-bar'); top = el.querySelector('.ws-top');
@@ -533,13 +563,16 @@ export function mount(root) {
       if (g.phase === 'attack' && g.sel && !g.pending) enemyN(g, g.sel).forEach((n) => can.add(n));
       if (g.phase === 'move' && g.sel) reachable(g, g.sel).forEach((n) => can.add(n));
     }
+    if (seenGame !== g) { seenGame = g; for (const k in seen) delete seen[k]; }
     for (const a of AREAS) {
       const p = svg.querySelector(`.ar[data-id="${a.id}"]`), bd = svg.querySelector(`.bd[data-id="${a.id}"]`);
       const hidden = g.phase === 'deal' && g.dealOrder.indexOf(a.id) >= (g.dealt || 0);
       const c = hidden ? '#c9d3de' : col(g.owner[a.id]);
       bd.style.display = hidden ? 'none' : '';
       p.style.fill = hidden ? c : view === 'cont' ? CC[a.c] : c; p.classList.toggle('sel', g.sel === a.id || g.target === a.id); p.classList.toggle('can', can.has(a.id));
-      bd.querySelector('circle').style.fill = c; bd.querySelector('text').textContent = g.armies[a.id]; bd.classList.toggle('sel', g.sel === a.id || g.target === a.id);
+      bd.querySelector('.base').style.fill = c;
+      if (!hidden && g.phase !== 'deal' && seen[a.id] != null && seen[a.id] !== g.owner[a.id]) taken(a.id, p, c);
+      seen[a.id] = hidden ? null : g.owner[a.id]; bd.querySelector('text').textContent = g.armies[a.id]; bd.classList.toggle('sel', g.sel === a.id || g.target === a.id);
     }
     const myCards = me() >= 0 ? g.players[me()].cards.length : 0, canTrade = me() === cur && g.phase === 'place' && myCards >= 3;
     top.innerHTML = `<div class="ws-pls">${g.players.map((p, i) => `<div class="ws-pl ${i === cur ? 'now' : ''} ${p.out ? 'out' : ''}"><i style="background:${p.color}"></i>${p.ai ? '🤖 ' : ''}${esc(p.name)} <small>${areasOf(g, i).length}🗺️ ${p.cards.length ? p.cards.length + '🃏' : ''}</small></div>`).join('')}</div>`
@@ -560,6 +593,25 @@ export function mount(root) {
     renderBar();
   }
   const btn = (label, cls, fn, dis = false) => { const b = document.createElement('button'); b.className = 'ws-btn ' + cls; b.innerHTML = label; b.disabled = dis; b.addEventListener('click', () => { if (!busy) { S.tick(); fn(); } }); return b; };
+  // ---------- little animations on the board ----------
+  const seen = {}; let seenGame = null;
+  function ring(id, color, big = false) {
+    const a = BY[id], fx = svg?.querySelector('.fx'); if (!fx) return;
+    const c = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+    c.setAttribute('cx', a.x); c.setAttribute('cy', a.y); c.setAttribute('r', 9); c.setAttribute('class', big ? 'ring big' : 'ring'); c.style.stroke = color;
+    fx.appendChild(c); setTimeout(() => c.remove(), 1100);
+  }
+  // an area changes owner: it lights up, the piece pops and a ring goes out in the new colour
+  function taken(id, path, color) {
+    path.classList.remove('took'); void path.getBBox(); path.classList.add('took');
+    const bd = svg.querySelector(`.bd[data-id="${id}"]`); bd.classList.remove('pop'); void bd.getBBox(); bd.classList.add('pop');
+    ring(id, color, true); setTimeout(() => ring(id, '#fff'), 180);
+  }
+  // a piece that loses armies shakes
+  function hit(id) {
+    if (!id) return; const bd = svg?.querySelector(`.bd[data-id="${id}"]`); if (!bd) return;
+    bd.classList.remove('hit'); void bd.getBBox(); bd.classList.add('hit');
+  }
   // after a step changes, the "next step" button waits a moment, so a quick double tap cannot skip a step
   let lastPh = null, phT = 0;
   function lockFor(b) {
@@ -716,6 +768,7 @@ export function mount(root) {
         A.slice(m).forEach((x) => x.classList.add('extra')); D.slice(m).forEach((x) => x.classList.add('extra'));
         box.querySelector('.res').innerHTML = [r.ld ? `${esc(g.players[dp].name)} verliest ${r.ld}` : '', r.la ? `${esc(g.players[ap].name)} verliest ${r.la}` : ''].filter(Boolean).join(' · ') + (r.won ? ' · <b style="color:#ffd23f">Veroverd!</b>' : '');
         S.land(aDone ? r.d.length : r.a.length + r.d.length);
+        setTimeout(() => { if (!alive) return; if (r.ld) hit(g.target); if (r.la) hit(g.sel); }, 230);
         setTimeout(() => { if (!alive) return; if (r.ld) S.clash(r.ld); if (r.la) S.block(r.la); if (r.won) setTimeout(() => alive && S.boom(r.out != null), 260); }, 230);
         rollT = setTimeout(() => box.remove(), T(2600) + 400);
         done();
