@@ -1,3 +1,4 @@
+// Spoorsprinter: drawn scenery per place (sky, skyline, trees, cacti, pines, lamps), shaded wagons, ramps and a runner with an outline; records stay under the same keys.
 import { createFileRoute } from "@tanstack/react-router";
 import { GameShell } from "@/components/GameShell";
 import { mount } from "@/games/spoorsprinter";
