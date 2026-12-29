@@ -161,6 +161,7 @@ const CSS = `
 .ws-def{position:absolute;left:50%;bottom:10px;transform:translateX(-50%);background:#fff8e6;color:#14263d;border-radius:18px;padding:12px 16px;z-index:4;box-shadow:0 8px 30px rgba(0,0,0,.5);text-align:center;width:min(94%,480px)}
 .ws-def p{margin:2px 0 8px;font:800 16px/1.3 Nunito,sans-serif}.ws-def small{display:block;font:700 13px Nunito,sans-serif;color:#7a6a52;margin-top:6px}
 .ws-def .ws-row{margin:4px 0}
+.ws-defa{display:flex;justify-content:center;gap:6px;margin:0 0 6px}
 @media (max-height:500px){.ws-def{padding:6px 10px;bottom:4px}.ws-def p{font-size:13px;margin:0 0 4px}.ws-def small{display:none}.ws-def .ws-btn{min-height:38px;padding:4px 16px}.ws-die{width:32px;height:32px}.ws-roll{top:4px;padding:6px 10px;gap:3px}}
 .ws-newcard{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;z-index:5;background:rgba(5,15,30,.45)}
 .ws-newcard .ws-card{max-width:340px;text-align:center;animation:wsCardIn .6s ease-out}
@@ -285,9 +286,10 @@ function trade(g, pi, idx) {
   return v + (own ? 2 : 0);
 }
 // nd: how many dice the defender rolls (1 or 2; at most their armies)
-function battle(g, from, to, ndWish = 2) {
+// preA: the attacker's dice, when they were already rolled (the defender chooses after seeing them)
+function battle(g, from, to, ndWish = 2, preA = null) {
   const na = Math.min(3, g.armies[from] - 1), nd = Math.max(1, Math.min(ndWish, 2, g.armies[to]));
-  const a = roll(na), d = roll(nd);
+  const a = preA || roll(na), d = roll(nd);
   let la = 0, ld = 0;
   for (let i = 0; i < Math.min(na, nd); i++) { if (a[i] > d[i]) ld++; else la++; }
   g.armies[from] -= la; g.armies[to] -= ld;
@@ -651,13 +653,14 @@ export function mount(root) {
   const T = (ms) => (window.__wsTest ? 0 : fast ? ms / 3 : ms);
   // the dice really roll: they tumble for a moment, then land; losing dice fade
   let rollEl = null, rollT = 0;
-  function rollDice(r, ap, dp, spinMs = 900) {
+  function rollDice(r, ap, dp, spinMs = 900, aDone = false) {
     rollEl?.remove(); clearTimeout(rollT);
     const box = document.createElement('div'); box.className = 'ws-roll'; rollEl = box;
     const side = (pi, n, cls) => `<div class="side"><span style="color:${col(pi)}">${esc(g.players[pi].name)}</span><div class="dd ${cls}">${Array.from({ length: n }, () => `<span class="ws-die spin" style="--c:${col(pi)}">${dieSvg(1 + Math.floor(Math.random() * 6))}</span>`).join('')}</div></div>`;
     box.innerHTML = `<div class="sides">${side(ap, r.a.length, 'a')}<span class="vs">⚔️</span>${side(dp, r.d.length, 'd')}</div><div class="res">🎲 Rollen…</div>`;
     mapw.appendChild(box);
-    const dice = [...box.querySelectorAll('.ws-die')];
+    if (aDone) box.querySelectorAll('.a .ws-die').forEach((x, i) => { x.innerHTML = dieSvg(r.a[i]); x.classList.remove('spin'); });
+    const dice = [...box.querySelectorAll(aDone ? '.d .ws-die' : '.ws-die')];
     return new Promise((done) => {
       const ms = T(spinMs);
       const tick = setInterval(() => { for (const d of dice) d.innerHTML = dieSvg(1 + Math.floor(Math.random() * 6)); tone(180 + Math.random() * 120, 0.02, 'square', 0.02); }, 80);
@@ -718,15 +721,24 @@ export function mount(root) {
   }
   const hideArrow = () => { const l = svg?.querySelector('.arrows'); if (l) l.innerHTML = ''; };
   // when the computer attacks you: you choose how many dice you defend with
-  function askDefend(ap, from, to) {
+  // the attacker rolls first; then you see the dice and choose how many you defend with
+  function askDefend(ap, from, to, pa) {
     return new Promise((done) => {
       const box = document.createElement('div'); box.className = 'ws-def';
-      const na = Math.min(3, g.armies[from] - 1);
-      box.innerHTML = `<p>⚔️ <b style="color:${col(ap)}">${esc(g.players[ap].name)}</b> valt <b>${esc(BY[to].name)}</b> aan vanuit ${esc(BY[from].name)} met ${na} ${na === 1 ? 'dobbelsteen' : 'dobbelstenen'}!<br>Jij hebt daar ${g.armies[to]} legers. Met hoeveel dobbelstenen verdedig je?</p>
+      const dice = pa.map(() => `<span class="ws-die spin" style="--c:${col(ap)}">${dieSvg(1)}</span>`).join('');
+      box.innerHTML = `<p>⚔️ <b style="color:${col(ap)}">${esc(g.players[ap].name)}</b> valt <b>${esc(BY[to].name)}</b> aan vanuit ${esc(BY[from].name)} en gooit:</p>
+        <div class="ws-defa">${dice}</div><div class="ws-defq" style="visibility:hidden"><p>Jij hebt daar ${g.armies[to]} legers. Met hoeveel dobbelstenen verdedig je?</p>
         <div class="ws-row"><button class="ws-btn" data-nd="1">🎲 1</button><button class="ws-btn go" data-nd="2">🎲🎲 2</button></div>
-        <small>Met 2 kun je 2 legers winnen, maar ook 2 verliezen. Bij gelijk wint de verdediger.</small>`;
+        <small>Jouw hoogste steen tegen de hoogste van de aanvaller. Bij gelijk wint de verdediger.</small></div>`;
       mapw.appendChild(box); tone(520, 0.12, 'triangle', 0.08);
-      box.querySelectorAll('[data-nd]').forEach((b) => b.addEventListener('click', () => { sfx.tap?.(); box.remove(); done(+b.dataset.nd); }));
+      const D = [...box.querySelectorAll('.ws-defa .ws-die')];
+      const tick = setInterval(() => { for (const d of D) d.innerHTML = dieSvg(1 + Math.floor(Math.random() * 6)); }, 80);
+      later(() => {
+        clearInterval(tick);
+        pa.forEach((v, i) => { D[i].innerHTML = dieSvg(v); D[i].classList.remove('spin'); });
+        box.querySelector('.ws-defq').style.visibility = '';
+        box.querySelectorAll('[data-nd]').forEach((b) => b.addEventListener('click', () => { sfx.tap?.(); box.remove(); done(+b.dataset.nd); }));
+      }, T(800) || 1);
     });
   }
   // the card you get at the end of a turn in which you conquered an area
@@ -884,11 +896,11 @@ export function mount(root) {
       await zoomPair(pr.from, pr.to); await wait(500);
       let ended = false;
       while (alive && g.armies[pr.from] >= 2 && g.owner[pr.to] !== pi && g.armies[pr.from] > g.armies[pr.to] - 1) {
-        let nd = Math.min(2, g.armies[pr.to]);
-        if (human && nd > 1 && !window.__wsAutoDefend) nd = await askDefend(pi, pr.from, pr.to);
+        let nd = Math.min(2, g.armies[pr.to]), pa = null;
+        if (human && nd > 1 && !window.__wsAutoDefend) { pa = roll(Math.min(3, g.armies[pr.from] - 1)); nd = await askDefend(pi, pr.from, pr.to, pa); }
         if (!alive || !g || g.phase === 'over') return;
-        const r = battle(g, pr.from, pr.to, nd);
-        await rollDice(r, pi, dp); render(); await wait(1100);
+        const r = battle(g, pr.from, pr.to, nd, pa);
+        await rollDice(r, pi, dp, 900, !!pa); render(); await wait(1100);
         if (r.won) {
           if (r.out != null) banner(`${g.players[r.out].name} is uitgeschakeld!`);
           const w = winner(g); if (w != null) { moveIn(g, g.pending.max); busy = false; hideArrow(); gameOver(w); return; }
