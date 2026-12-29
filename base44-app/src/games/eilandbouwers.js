@@ -597,13 +597,13 @@ export function mount(root) {
     if (g.players[pi].ai) { await wait(500); hi = X.aiStorm(g, pi); }
     else { renderBar(knight ? '🛡️ Tik op het veld waar de storm heen moet.' : '⛈️ <b>Jij mag de storm verplaatsen.</b> Tik op een veld.'); hi = await ask('storm'); }
     if (my !== gen) return;
-    g.storm = hi; placeStorm(); S.storm();
+    g.storm = hi; X.noteStorm(g, hi, pi); placeStorm(); S.storm();
     await wait(900); if (my !== gen) return;
     const vs = X.victims(g, pi, hi);
     let from = null;
     if (vs.length === 1) from = vs[0];
     else if (vs.length > 1) {
-      if (g.players[pi].ai) from = vs.sort((a, b) => X.points(g, b, false) - X.points(g, a, false))[0];
+      if (g.players[pi].ai) from = X.aiVictim(g, vs);
       else from = await new Promise((res) => dialog(`<h2>Van wie pak je iets?</h2><div class="eb-row">${vs.map((i) => `<button class="eb-btn" data-p="${i}" style="border-color:${col(i)}"><span style="color:${col(i)}">●</span> ${nm(i)} (🂠${X.total(g.players[i])})</button>`).join('')}</div>`, (d, close) => d.querySelectorAll('[data-p]').forEach((b) => b.addEventListener('click', () => { close(); res(+b.dataset.p); })), false));
     }
     if (my !== gen) return;

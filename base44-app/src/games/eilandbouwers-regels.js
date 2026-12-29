@@ -303,19 +303,38 @@ export function aiDiscard(g, pi, n) {
   }
   return out;
 }
+// where does a computer put the storm? Every rival counts the same, except a clear leader (counts double).
+// Whoever was hit by one of the last storms counts less, so the storm does not keep landing on the same player.
 export function aiStorm(g, pi) {
-  const lead = g.players.map((_, i) => i).filter((i) => i !== pi).sort((a, b) => points(g, b, false) - points(g, a, false));
+  const pts = g.players.map((_, i) => points(g, i, false));
+  const rivals = g.players.map((_, i) => i).filter((i) => i !== pi);
+  const top = Math.max(...rivals.map((i) => pts[i]));
+  const leaders = rivals.filter((i) => pts[i] === top);
+  const recent = g.stormHits || [];
+  const weight = (p) => (leaders.length === 1 && leaders[0] === p && top >= 4 ? 2 : 1) * (recent.includes(p) ? 0.35 : 1);
   let best = null;
   HEX.forEach((h, hi) => {
     if (hi === g.storm) return;
     let s = 0, mine = false;
-    for (const v of h.v) { const b = g.bv[v]; if (!b) continue; if (b.p === pi) mine = true; else s += (b.city ? 2 : 1) * (1 + (b.p === lead[0] ? 1 : 0)); }
+    for (const v of h.v) { const b = g.bv[v]; if (!b) continue; if (b.p === pi) mine = true; else s += (b.city ? 2 : 1) * weight(b.p); }
     if (mine) s -= 10;
     s *= (PIP[g.nums[hi]] || 0) + 0.5;
+    s *= 0.8 + Math.random() * 0.4;
     if (g.level === 0) s += Math.random() * 10;
     if (!best || s > best.s) best = { s, hi };
   });
   return best.hi;
+}
+// remember who the storm hit (the last 2 storms)
+export function noteStorm(g, hi, pi) {
+  const hit = [...new Set(HEX[hi].v.map((v) => g.bv[v]?.p).filter((p) => p != null && p !== pi))];
+  g.stormHits = [...hit, ...(g.stormHits || [])].slice(0, 3);
+}
+// whom does a computer take a good from: the one with the most points, a tie is decided by chance
+export function aiVictim(g, vs) {
+  const pts = vs.map((i) => points(g, i, false)), top = Math.max(...pts);
+  const c = vs.filter((_, k) => pts[k] === top);
+  return c[Math.floor(Math.random() * c.length)];
 }
 // does the computer accept your offer? give: what you give, get: what you want from it
 export function aiAccepts(g, pi, human, give, get) {
