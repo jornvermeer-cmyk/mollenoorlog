@@ -1,7 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { Mole } from "@/components/Brand";
 import {
-  WorldArt, TowerArt, CardsArt, FruitArt, DokuArt, TubesArt, PenguinArt, MinerArt, MarbleArt, BowArt, SledArt, TossArt, WallArt, HeadsArt, MotoArt, BallArt, PlayArt, LearnArt, PinballArt, BoomerArt, StapelArt, MergeArt, SnakeArt, RunnerArt, MarshDuckArt, BeeArt, SwitchArt, BlocksArt, TileArt, MemoryArt, CardsSolArt, DominoArt, LudoArt, DroneArt, GuessArt, ArenaArt, SweetsArt,
+  WorldArt, IslandArt, TowerArt, CardsArt, FruitArt, DokuArt, TubesArt, PenguinArt, MinerArt, MarbleArt, BowArt, SledArt, TossArt, WallArt, HeadsArt, MotoArt, BallArt, PlayArt, LearnArt, PinballArt, BoomerArt, StapelArt, MergeArt, SnakeArt, RunnerArt, MarshDuckArt, BeeArt, SwitchArt, BlocksArt, TileArt, MemoryArt, CardsSolArt, DominoArt, LudoArt, DroneArt, GuessArt, ArenaArt, SweetsArt,
 } from "@/components/GameArt";
 import { useEffect, useState } from "react";
 import { parental } from "@/games/common";
@@ -34,6 +34,7 @@ const GAMES = [
   { to: "/fruitdrie", cat: "puzzel", name: "Appeltje Eitje", text: "Tik het fruit naar het bakje. Drie dezelfde verdwijnen. Maak het bord leeg voor het bakje vol is!", bg: "from-[#5aa1e6] to-[#1f4a80]", Art: TileArt },
   { to: "/memory", cat: "bord", name: "Memory", text: "Zoek de paren! Elk level een ander thema: dieren, bloemen, pizza en ijs, voertuigen en meer. Alleen of samen.", bg: "from-[#ffb3cc] to-[#d63f8c]", Art: MemoryArt },
   { to: "/wereldstrijd", cat: "bord", name: "World Domination", text: "Verover de wereld! Zet je legers neer, gooi de dobbelstenen en pak hele werelddelen. Wissel kaartjes in voor extra legers. Met 2 tot 6 spelers of tegen de computer.", bg: "from-[#7cc4f5] to-[#1f4f8a]", Art: WorldArt },
+  { to: "/eilandbouwers", cat: "bord", name: "Eilandbouwers", text: "Bouw het mooiste eiland! Gooi de dobbelstenen, verzamel hout, klei, wol, graan en erts en bouw paden, dorpen en steden. Ruil slim en pas op voor de storm. Tegen 1 tot 3 computers.", bg: "from-[#e8cf6a] to-[#2f6f8a]", Art: IslandArt },
   { to: "/pionnenrace", cat: "bord", name: "Mens Erger Je Wel", text: "Gooi zes om te beginnen en race je pionnen rond. Spring op een ander en hij moet terug! Met 1 tot 4 kinderen.", bg: "from-[#ffe3a8] to-[#d99a2b]", Art: LudoArt },
   { to: "/domino", cat: "bord", name: "Domino", text: "Leg de stenen met hetzelfde aantal stipjes tegen elkaar. Wie is het eerst door zijn stenen heen?", bg: "from-[#5cc08a] to-[#1d5c3d]", Art: DominoArt },
   { to: "/patience", cat: "bord", name: "Patience", text: "Het bekende kaartspel. Leg alle kaarten op volgorde, van aas tot heer.", bg: "from-[#3fae6c] to-[#14572f]", Art: CardsSolArt },

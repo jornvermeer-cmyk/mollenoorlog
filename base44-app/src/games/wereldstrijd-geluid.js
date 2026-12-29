@@ -155,12 +155,20 @@ export function trade(ac, out, t) {
   for (let i = 0; i < 5; i++) { const x = t + 0.35 + i * 0.07; for (const f of [2100, 3150, 4200]) osc(ac, out, x, { f: f * (1 + i * 0.03), dur: 0.12, vol: 0.05 }); }
   fanfare(ac, out, t + 0.75);
 }
+// a storm blows in: a gust of wind and far thunder
+export function storm(ac, out, t) {
+  burst(ac, out, t, { dur: 1.4, vol: 0.35, type: 'bandpass', f: 400, f2: 1400, q: 0.9, a: 0.4 });
+  burst(ac, out, t + 0.5, { dur: 1.2, vol: 0.5, type: 'lowpass', f: 300, f2: 60, q: 0.5, a: 0.08 });
+  osc(ac, out, t + 0.55, { f: 55, f2: 35, dur: 1, vol: 0.35, a: 0.1 });
+}
+// coins: something is bought
+export function coins(ac, out, t) { for (let i = 0; i < 4; i++) { const x = t + i * 0.06; for (const f of [2100, 3150, 4200]) osc(ac, out, x, { f: f * (1 + i * 0.04), dur: 0.1, vol: 0.05 }); } }
 // the hold button filling up
 export function charge(ac, out, t, ms = 650) { osc(ac, out, t, { type: 'triangle', f: 220, f2: 440, dur: ms / 1000, vol: 0.06, a: 0.05 }); }
 
 // a player that sounds in the game: S.place(), S.shake(900) ...
 export function player(getAc) {
-  const all = { place, tick, nope, shake, land, drums, clash, block, boom, yourTurn, enemyTurn, alarm, fanfare, victory, defeat, card, trade, charge };
+  const all = { place, tick, nope, shake, land, drums, clash, block, boom, yourTurn, enemyTurn, alarm, fanfare, victory, defeat, card, trade, charge, storm, coins };
   const S = {};
   const fixed = new Set(['yourTurn', 'enemyTurn', 'alarm', 'fanfare', 'victory', 'defeat', 'trade']); // melodies stay in tune
   for (const [k, fn] of Object.entries(all)) S[k] = (...a) => {

@@ -658,6 +658,22 @@ export function PinballArt() {
   );
 }
 
+export function IslandArt() {
+  const hx = (x, y, c) => <path key={x + "," + y} d={`M${x} ${y - 20} L${x + 17} ${y - 10} L${x + 17} ${y + 10} L${x} ${y + 20} L${x - 17} ${y + 10} L${x - 17} ${y - 10}Z`} fill={c} stroke={O} strokeWidth="2.5" />;
+  return (
+    <Svg>
+      <Shadow rx={64} />
+      <ellipse cx="80" cy="62" rx="70" ry="50" fill="#6f98ad" stroke={O} strokeWidth="3" />
+      {hx(63, 32, "#6f9a55")}{hx(97, 32, "#e8cf6a")}{hx(46, 62, "#c98656")}{hx(80, 62, "#b5d27a")}{hx(114, 62, "#a3a8b0")}{hx(63, 92, "#e8cf6a")}{hx(97, 92, "#6f9a55")}
+      <circle cx="80" cy="66" r="9" fill="#f6ecd4" stroke={O} strokeWidth="2" /><text x="80" y="70.5" textAnchor="middle" fontSize="12" fontWeight="900" fill="#b3261e">8</text>
+      <path d="M57 28 l6 -12 l6 12z M91 30 q6 -10 12 0" fill="#2f5d2a" stroke={O} strokeWidth="1.5" />
+      <path d="M63 47 V40 L70 34 L77 40 V47Z" fill="#e63946" stroke={O} strokeWidth="2.2" />
+      <path d="M93 84 V75 L99 69 L105 75 V77 H112 V84Z" fill="#2f6fe0" stroke={O} strokeWidth="2.2" />
+      <path d="M77 47 L97 47" stroke={O} strokeWidth="7" strokeLinecap="round" /><path d="M77 47 L97 47" stroke="#e63946" strokeWidth="4" strokeLinecap="round" />
+      <g transform="translate(136 90) rotate(12)"><rect x="-13" y="-13" width="26" height="26" rx="6" fill="#f6ecd4" stroke={O} strokeWidth="3" />{[[-5, -5], [5, 5]].map(([x, y]) => <circle key={x} cx={x} cy={y} r="3" fill={O} />)}</g>
+    </Svg>
+  );
+}
 export function WorldArt() {
   return (
     <Svg>
