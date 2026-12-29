@@ -483,7 +483,7 @@ export function mount(root) {
     // a game saved on an older map (other areas) cannot be continued
     if (old && (Object.keys(old.owner || {}).length !== AREAS.length || !AREAS.every((a) => a.id in old.owner))) { old = null; store.set(SAVE, null); }
     el.innerHTML = `<div class="ws-setup"><div class="ws-card">
-      <h2>🌍 World Domination</h2>
+      <h2>🌍 WW3</h2>
       <p style="text-align:center">Verover de wereld! Pak hele werelddelen voor extra legers en wissel kaartjes in.</p>
       ${old ? '<div class="ws-row"><button class="ws-btn go" data-cont>▶ Verder met het vorige spel</button></div>' : ''}
       <p><b>Jouw kleur</b></p>

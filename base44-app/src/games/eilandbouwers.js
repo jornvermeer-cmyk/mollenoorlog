@@ -173,7 +173,7 @@ export function mount(root) {
     const old = store.get(SAVE, null);
     const wins = store.get('eb-wins', 0);
     el.innerHTML = `<div class="eb-setup eb-wood"><div class="eb-card">
-      <h2>🏝️ Eilandbouwers</h2>
+      <h2>🏝️ De Kolonist</h2>
       <p style="text-align:center">Gooi de dobbelstenen, verzamel hout, klei, wol, graan en erts en bouw paden, dorpen en steden. Wie het eerst ${opt.goal} punten heeft, wint!</p>
       ${old ? '<div class="eb-row"><button class="eb-btn go" data-cont>▶ Verder met het vorige spel</button></div>' : ''}
       <p><b>Jouw kleur</b></p>
