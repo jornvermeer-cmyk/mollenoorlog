@@ -1,0 +1,21 @@
+{
+  // Anonymous usage count: one record per device per day the app is opened, plus one when it is
+  // put on the home screen or opened from there for the first time. No names, no profiles:
+  // only a random code that the device makes itself. Anyone can add a record; only the admin can read them.
+  "name": "AppVisit",
+  "type": "object",
+  "properties": {
+    "did": { "type": "string", "description": "Random code of the device (made on the device, not personal)" },
+    "kind": { "type": "string", "enum": ["dag", "beginscherm", "installatie"], "description": "dag = opened that day; beginscherm = first time opened from the home screen; installatie = the browser reported an install" },
+    "app": { "type": "boolean", "description": "True when opened as an app from the home screen" },
+    "toestel": { "type": "string", "enum": ["telefoon", "tablet", "computer"], "description": "Kind of device" },
+    "os": { "type": "string", "enum": ["ios", "android", "anders"], "description": "Kind of system" }
+  },
+  "required": ["did", "kind"],
+  "rls": {
+    "read": { "user_condition": { "role": "admin" } },
+    "create": {},
+    "update": { "user_condition": { "role": "admin" } },
+    "delete": { "user_condition": { "role": "admin" } }
+  }
+}

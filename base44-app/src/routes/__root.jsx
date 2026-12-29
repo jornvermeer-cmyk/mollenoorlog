@@ -6,6 +6,7 @@ import { Toaster } from "@/components/ui/sonner";
 import { AuthProvider } from "@/lib/AuthContext";
 import { Base44Scripts } from "base44:document";
 import appCss from "@/index.css?url";
+import { countUsage } from "@/lib/usage";
 
 export const Route = createRootRoute({
   // Per-page <title>/meta come from each route's head(); this is the shared base.
@@ -44,6 +45,8 @@ function RootComponent() {
     window.addEventListener("vite:preloadError", onFail);
     return () => window.removeEventListener("vite:preloadError", onFail);
   }, []);
+  // anonymous count of devices and home-screen installs
+  useEffect(() => countUsage(), []);
   return (
     <AuthProvider>
       <Outlet />
