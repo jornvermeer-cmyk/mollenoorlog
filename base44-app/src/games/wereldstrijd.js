@@ -152,6 +152,8 @@ const CSS = `
 .ws-ct em{font-style:normal;color:#ffd23f;font-weight:900}.ws-ct small{font-weight:800;color:#a9bfd6;font-size:11.5px}
 .ws-ct.whole{border-color:var(--o)}.ws-ct.whole small{color:#fff}
 .ws-tb .ws-btn{white-space:nowrap}
+@media (max-width:900px){.ws-top{display:grid;grid-template-columns:1fr auto;align-items:start}.ws-pls{flex-direction:column;align-items:stretch;justify-self:start}
+.ws-tb{margin-left:0;display:grid;grid-template-columns:auto auto;align-content:start;justify-content:end}.ws-tb>:last-child:nth-child(odd){grid-column:span 2}}
 @media (max-width:900px){.ws-vl{display:none}}
 @media (max-height:450px){.ws-ct{font-size:11.5px;padding:2px 6px}.ws-ct small{font-size:10.5px}.ws-conts{padding-top:3px}}
 .ws-bar{flex:0 0 auto;display:grid;grid-template-columns:auto 1fr auto;grid-template-areas:'left msg next';align-items:center;gap:8px;padding:8px 10px calc(8px + env(safe-area-inset-bottom));background:linear-gradient(#0b2238,#081a2c);border-top:2px solid rgba(233,216,166,.4);min-height:64px}
