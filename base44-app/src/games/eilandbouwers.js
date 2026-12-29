@@ -25,7 +25,10 @@ const ART = {
 const STORM = '<g class="cloud"><path d="M-20 4 q-10 0 -10 -9 q0 -9 10 -9 q3 -12 16 -10 q10 -9 21 0 q12 -1 13 10 q8 2 7 10 q-1 8 -9 8z"/><path class="bolt" d="M-2 5 l-7 13 h7 l-5 12 l14 -17 h-7 l5 -8z"/></g>';
 
 const CSS = `
-.eb{position:absolute;inset:0;display:flex;flex-direction:column;background:#3a2414;font-family:Nunito,system-ui,sans-serif;color:#fff;user-select:none;-webkit-user-select:none;touch-action:manipulation;overflow:hidden}
+.eb{position:absolute;inset:0;display:flex;flex-direction:column;background:#3a2414;font-family:Nunito,system-ui,sans-serif;color:#fff;user-select:none;-webkit-user-select:none;touch-action:none;overflow:hidden}
+.eb-map{touch-action:none}
+.eb-zoom{position:absolute;right:8px;top:8px;display:flex;flex-direction:column;gap:6px;z-index:3}
+.eb-zoom button{width:44px;height:44px;border-radius:12px;border:2px solid #6b4a24;background:#f6ecd4;font:900 22px Nunito,sans-serif;color:#3b2412;box-shadow:0 2px 0 rgba(0,0,0,.35)}
 .eb-wood{background:repeating-linear-gradient(90deg,#5a3a1e 0 14px,#4d3119 14px 20px,#61401f 20px 33px,#55361b 33px 41px)}
 .eb-top{display:flex;align-items:center;gap:8px;padding:6px 8px;border-bottom:2px solid #b87333;flex-wrap:wrap}
 .eb-pls{display:flex;gap:6px;flex-wrap:wrap;flex:1}
@@ -152,6 +155,9 @@ export function mount(root) {
   const el = document.createElement('div');
   el.className = 'eb';
   root.appendChild(el);
+  const noZoom = (e) => e.preventDefault();
+  el.addEventListener('gesturestart', noZoom); el.addEventListener('gesturechange', noZoom);
+  el.addEventListener('touchmove', (e) => { if (e.touches.length > 1) e.preventDefault(); }, { passive: false });
   let alive = true, g = null, gen = 0, fast = store.get('eb-fast', false), timers = [];
   const AMB = ambience(audio); let ambOn = store.get('eb-amb', true);
   const ambSync = () => { if (ambOn && audio() && alive) AMB.start(); else AMB.stop(); };
@@ -238,13 +244,52 @@ export function mount(root) {
       <g class="stormg"></g>
       <g class="spots"></g>
       <g class="fx" style="pointer-events:none"></g>
-    </svg></div><div class="eb-bar eb-wood"><div class="eb-hand"></div><div class="eb-next"></div><div class="eb-msg"></div><div class="eb-act"></div></div>`;
+    </svg><div class="eb-zoom"><button data-z="in" aria-label="Inzoomen">+</button><button data-z="out" aria-label="Uitzoomen">−</button></div></div><div class="eb-bar eb-wood"><div class="eb-hand"></div><div class="eb-next"></div><div class="eb-msg"></div><div class="eb-act"></div></div>`;
     svg = el.querySelector('svg'); mapw = el.querySelector('.eb-mapw'); bar = el.querySelector('.eb-bar'); top = el.querySelector('.eb-top');
     for (const k of ['roads', 'blds', 'stormg', 'spots', 'fx']) layer[k] = svg.querySelector('.' + k);
     layer.stormg.innerHTML = STORM;
-    svg.addEventListener('click', onMapClick);
+    // only the board zooms: pinch or the +/- buttons; a tap without moving picks a spot
+    svg.addEventListener('click', (e) => { if (e.detail === 0) onMapClick(e); });
+    vb = { ...VBX }; setVB(); setupGestures();
+    el.querySelectorAll('[data-z]').forEach((b) => b.addEventListener('click', () => { S.tick(); zoomBy(b.dataset.z === 'in' ? 0.7 : 1 / 0.7); }));
     renderTop(); render(); placeStorm(true);
     if (g.phase === 'setup') runSetup(); else runGame();
+  }
+  let vb = { ...VBX };
+  const setVB = () => { vb.w = Math.min(VBX.w, Math.max(VBX.w / 3, vb.w)); vb.h = (vb.w * VBX.h) / VBX.w; vb.x = Math.max(VBX.x, Math.min(VBX.x + VBX.w - vb.w, vb.x)); vb.y = Math.max(VBX.y, Math.min(VBX.y + VBX.h - vb.h, vb.y)); svg.setAttribute('viewBox', `${vb.x} ${vb.y} ${vb.w} ${vb.h}`); };
+  function zoomBy(f, cx = vb.x + vb.w / 2, cy = vb.y + vb.h / 2) { const nw = Math.min(VBX.w, Math.max(VBX.w / 3, vb.w * f)), k = nw / vb.w; vb.x = cx - (cx - vb.x) * k; vb.y = cy - (cy - vb.y) * k; vb.w = nw; setVB(); }
+  const toSvg = (cx, cy) => { const r = svg.getBoundingClientRect(), s = Math.max(vb.w / r.width, vb.h / r.height); const ox = (r.width - vb.w / s) / 2, oy = (r.height - vb.h / s) / 2; return [vb.x + (cx - r.left - ox) * s, vb.y + (cy - r.top - oy) * s, s]; };
+  function setupGestures() {
+    const pts = new Map(); let gest = null;
+    const dist = () => { const [a, b] = [...pts.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
+    const mid = () => { const [a, b] = [...pts.values()]; return [(a.x + b.x) / 2, (a.y + b.y) / 2]; };
+    svg.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      try { svg.setPointerCapture(e.pointerId); } catch { /* */ }
+      pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (pts.size === 2) { const [mx, my] = mid(); gest = { pinch: true, d0: dist(), w0: vb.w, c: toSvg(mx, my) }; }
+      else if (pts.size === 1) gest = { pinch: false, sx: e.clientX, sy: e.clientY, moved: false, target: e.target, vx: vb.x, vy: vb.y };
+    });
+    svg.addEventListener('pointermove', (e) => {
+      if (!pts.has(e.pointerId) || !gest) return;
+      pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (gest.pinch && pts.size === 2) {
+        const [mx, my] = mid(); vb.w = Math.min(VBX.w, Math.max(VBX.w / 3, (gest.w0 * gest.d0) / dist())); vb.h = (vb.w * VBX.h) / VBX.w;
+        const [sx, sy] = toSvg(mx, my); vb.x += gest.c[0] - sx; vb.y += gest.c[1] - sy; setVB();
+      } else if (!gest.pinch) {
+        const dx = e.clientX - gest.sx, dy = e.clientY - gest.sy;
+        if (Math.hypot(dx, dy) > 10) gest.moved = true;
+        if (gest.moved && vb.w < VBX.w) { const s = toSvg(0, 0)[2]; vb.x = gest.vx - dx * s; vb.y = gest.vy - dy * s; setVB(); }
+      }
+    });
+    const up = (e) => {
+      if (!pts.has(e.pointerId)) return;
+      pts.delete(e.pointerId);
+      if (gest && !gest.pinch && !gest.moved && pts.size === 0) onMapClick({ target: gest.target });
+      if (!pts.size) gest = null;
+    };
+    svg.addEventListener('pointerup', up); svg.addEventListener('pointercancel', up);
+    svg.addEventListener('wheel', (e) => { e.preventDefault(); const [x, y] = toSvg(e.clientX, e.clientY); zoomBy(e.deltaY > 0 ? 1.15 : 1 / 1.15, x, y); }, { passive: false });
   }
   function placeStorm(now) {
     const h = HEX[g.storm];
