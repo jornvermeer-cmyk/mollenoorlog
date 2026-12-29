@@ -138,8 +138,15 @@ const CSS = `
 .ws-tb .ws-btn{white-space:nowrap}
 @media (max-width:900px){.ws-vl{display:none}}
 @media (max-height:450px){.ws-ct{font-size:11.5px;padding:2px 6px}.ws-ct small{font-size:10.5px}.ws-conts{padding-top:3px}}
-.ws-bar{flex:0 0 auto;display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 10px calc(8px + env(safe-area-inset-bottom));background:#0b2238;min-height:64px}
-.ws-msg{flex:1 1 200px;font:800 16px/1.25 Nunito,sans-serif}
+.ws-bar{flex:0 0 auto;display:grid;grid-template-columns:auto 1fr auto;grid-template-areas:'left msg next';align-items:center;gap:8px;padding:8px 10px calc(8px + env(safe-area-inset-bottom));background:#0b2238;min-height:64px}
+.ws-msg{grid-area:msg;font:800 16px/1.25 Nunito,sans-serif}
+.ws-left{grid-area:left;display:flex;gap:8px;align-items:center;flex-wrap:wrap}.ws-left .ws-amt{margin:0}
+.ws-next{grid-area:next;min-width:200px;display:flex;justify-content:flex-end}.ws-next .ws-btn{width:200px;min-height:52px}
+@media (max-width:700px){.ws-bar{grid-template-columns:1fr auto;grid-template-areas:'msg msg' 'left next'}.ws-next{min-width:170px}.ws-next .ws-btn{width:170px;font-size:15px;padding:6px 8px}}
+.ws-hold{position:relative;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;display:flex;flex-direction:column;align-items:center;line-height:1.1}
+.ws-hold span,.ws-hold small{position:relative}.ws-hold small{font-size:11px;opacity:.85;font-weight:800}
+.ws-hold .fill{position:absolute;inset:0;background:rgba(255,255,255,.4);transform:scaleX(0);transform-origin:left}
+.ws-hold.on .fill{transform:scaleX(1);transition:transform .65s linear}
 .ws-msg b{color:#ffd23f}
 .ws-dice{position:absolute;left:50%;top:10px;transform:translateX(-50%);background:rgba(10,25,45,.92);border-radius:16px;padding:8px 14px;display:flex;gap:14px;align-items:center;font:900 15px Nunito,sans-serif;pointer-events:none;box-shadow:0 6px 20px rgba(0,0,0,.4)}
 .ws-dice .d{font-size:40px;line-height:1}.ws-dice .a{color:#ff8a8a}.ws-dice .v{color:#fff}
@@ -551,16 +558,48 @@ export function mount(root) {
     renderBar();
   }
   const btn = (label, cls, fn, dis = false) => { const b = document.createElement('button'); b.className = 'ws-btn ' + cls; b.innerHTML = label; b.disabled = dis; b.addEventListener('click', () => { if (!busy) { sfx.tap?.(); fn(); } }); return b; };
+  // after a step changes, the "next step" button waits a moment, so a quick double tap cannot skip a step
+  let lastPh = null, phT = 0;
+  function lockFor(b) {
+    const rest = (window.__wsTest ? 0 : 1000) - (Date.now() - phT);
+    if (rest > 0) { b.disabled = true; later(() => { b.disabled = false; }, rest); }
+    return b;
+  }
+  // a button you hold for a moment (a quick tap does nothing): for the step you cannot take back
+  function holdBtn(label, cls, fn, msg) {
+    const b = document.createElement('button'); b.className = `ws-btn ws-hold ${cls}`;
+    b.innerHTML = `<i class="fill"></i><span>${label}</span><small>houd vast</small>`;
+    let t = null;
+    const stop = (tapped) => {
+      if (!t) return; clearTimeout(t); t = null; b.classList.remove('on');
+      if (tapped) { msg.innerHTML = '✋ <b>Houd de knop even vast</b> om je beurt te beëindigen.'; tone(260, 0.08, 'triangle', 0.05); }
+    };
+    b.addEventListener('pointerdown', (e) => {
+      if (busy || b.disabled) return; e.preventDefault(); b.classList.add('on'); tone(440, 0.05, 'sine', 0.04);
+      t = setTimeout(() => { t = null; b.classList.remove('on'); if (!busy && alive) { sfx.tap?.(); fn(); } }, 650);
+    });
+    b.addEventListener('pointerup', () => stop(true));
+    b.addEventListener('pointerleave', () => stop(false)); b.addEventListener('pointercancel', () => stop(false));
+    b.addEventListener('contextmenu', (e) => e.preventDefault());
+    // a keyboard press (no pointer) still works straight away
+    b.addEventListener('click', (e) => { if (e.detail === 0 && !busy && !b.disabled) fn(); });
+    return b;
+  }
   function renderBar() {
     bar.innerHTML = '';
-    const msg = document.createElement('div'); msg.className = 'ws-msg'; bar.appendChild(msg);
+    // three fixed spots: buttons on the left, the text in the middle, and the "next step" button always on the right
+    const left = document.createElement('div'); left.className = 'ws-left';
+    const msg = document.createElement('div'); msg.className = 'ws-msg';
+    const next = document.createElement('div'); next.className = 'ws-next';
+    bar.append(left, msg, next);
+    const key = `${g.cur}:${g.phase}`; if (key !== lastPh) { lastPh = key; phT = Date.now(); }
     const p = P(), name = `<b style="color:${p.color}">${esc(p.name)}</b>`;
     if (g.phase === 'over') { msg.innerHTML = 'Het spel is voorbij.'; return; }
-    if (g.phase === 'deal') { msg.innerHTML = `🃏 De gebieden worden verdeeld… <b>${g.dealt || 0}</b> van ${AREAS.length}`; bar.appendChild(btn('⏩ Overslaan', '', () => { skipDeal = true; })); return; }
+    if (g.phase === 'deal') { msg.innerHTML = `🃏 De gebieden worden verdeeld… <b>${g.dealt || 0}</b> van ${AREAS.length}`; left.append(btn('⏩ Overslaan', '', () => { skipDeal = true; })); return; }
     if (g.phase === 'setup' && !p.ai) {
       msg.innerHTML = `${name}: zet je <b>${g.left[g.cur]}</b> startlegers neer. Tik op je eigen gebieden.`;
-      if (g.sel && g.owner[g.sel] === g.cur) bar.appendChild(btn(`Alles op ${esc(BY[g.sel].name)}`, '', () => { g.armies[g.sel] += g.left[g.cur]; g.left[g.cur] = 0; setupDone(); }));
-      bar.appendChild(btn('🎲 Verdeel de rest', '', () => { while (g.left[g.cur] > 0) setupPlaceOne(g, g.cur); setupDone(); }));
+      if (g.sel && g.owner[g.sel] === g.cur) left.append(btn(`Alles op ${esc(BY[g.sel].name)}`, '', () => { g.armies[g.sel] += g.left[g.cur]; g.left[g.cur] = 0; setupDone(); }));
+      left.append(btn('🎲 Verdeel de rest', '', () => { while (g.left[g.cur] > 0) setupPlaceOne(g, g.cur); setupDone(); }));
       return;
     }
     if (g.phase === 'setup') { msg.innerHTML = `${name} zet startlegers neer… (nog ${g.left[g.cur]})`; return; }
@@ -571,13 +610,13 @@ export function mount(root) {
       const amt = document.createElement('div'); amt.className = 'ws-amt';
       const show = () => { amt.querySelector('span').textContent = n; };
       amt.append(btn('−', 'ws-sm', () => { n = Math.max(min, n - 1); show(); }), Object.assign(document.createElement('span'), { textContent: n }), btn('+', 'ws-sm', () => { n = Math.min(max, n + 1); show(); }));
-      bar.append(amt, btn('Verplaats', 'go', () => { moveIn(g, n); g.sel = g.pending ? g.sel : g.target; g.target = null; afterConquest(); }));
+      left.append(amt, btn('Verplaats', 'go', () => { moveIn(g, n); g.sel = g.pending ? g.sel : g.target; g.target = null; afterConquest(); }));
       return;
     }
     if (g.phase === 'place') {
       msg.innerHTML = `${name}: zet je <b>${g.reinf}</b> nieuwe legers neer. Tik op je eigen gebieden.`;
-      if (p.cards.length >= 3) bar.appendChild(btn(`🃏 Kaartjes (${p.cards.length})`, p.cards.length >= 5 ? 'warn' : '', cardsDialog));
-      if (g.sel && g.owner[g.sel] === g.cur) bar.appendChild(btn(`Alles op ${esc(BY[g.sel].name)}`, '', () => { g.armies[g.sel] += g.reinf; g.reinf = 0; placed(); }));
+      if (p.cards.length >= 3) left.append(btn(`🃏 Kaartjes (${p.cards.length})`, p.cards.length >= 5 ? 'warn' : '', cardsDialog));
+      if (g.sel && g.owner[g.sel] === g.cur) left.append(btn(`Alles op ${esc(BY[g.sel].name)}`, '', () => { g.armies[g.sel] += g.reinf; g.reinf = 0; placed(); }));
       return;
     }
     if (g.phase === 'attack') {
@@ -585,10 +624,10 @@ export function mount(root) {
       else if (!g.target) msg.innerHTML = `Vanuit <b>${esc(BY[g.sel].name)}</b> (${g.armies[g.sel]}). Tik op een knipperend gebied om aan te vallen.`;
       else {
         msg.innerHTML = `<b>${esc(BY[g.sel].name)}</b> (${g.armies[g.sel]}) valt <b>${esc(BY[g.target].name)}</b> (${g.armies[g.target]}) aan.`;
-        bar.append(btn('🎲 Gooi', 'warn', () => attackOnce()));
+        left.append(btn('🎲 Gooi', 'warn', () => attackOnce()));
       }
       if (g.conquered && !g.target) msg.innerHTML += ' <br>🃏 Je krijgt een kaartje aan het eind van je beurt.';
-      bar.appendChild(btn('Klaar met aanvallen ▶', 'go', () => { g.phase = 'move'; g.sel = null; g.target = null; save(); render(); }));
+      next.append(lockFor(btn('Klaar met aanvallen ▶', 'go', () => { g.phase = 'move'; g.sel = null; g.target = null; save(); render(); })));
       return;
     }
     if (g.phase === 'move') {
@@ -600,9 +639,9 @@ export function mount(root) {
         const amt = document.createElement('div'); amt.className = 'ws-amt';
         const show = () => { amt.querySelector('span').textContent = n; };
         amt.append(btn('−', 'ws-sm', () => { n = Math.max(1, n - 1); show(); }), Object.assign(document.createElement('span'), { textContent: n }), btn('+', 'ws-sm', () => { n = Math.min(max, n + 1); show(); }));
-        bar.append(amt, btn('Verplaats en klaar', 'go', () => { g.armies[g.sel] -= n; g.armies[g.target] += n; finishTurn(); }));
+        left.append(amt, btn('Verplaats en klaar', 'go', () => { g.armies[g.sel] -= n; g.armies[g.target] += n; finishTurn(); }));
       }
-      bar.appendChild(btn('Beurt klaar ✔', g.target ? 'dim' : 'go', finishTurn));
+      next.append(lockFor(holdBtn('Beurt klaar ✔', g.target ? 'dim' : 'go', finishTurn, msg)));
     }
   }
 
