@@ -156,11 +156,11 @@ const CSS = `
 .ws-tb{margin-left:0;display:grid;grid-template-columns:auto auto;align-content:start;justify-content:end}.ws-tb>:last-child:nth-child(odd){grid-column:span 2}}
 @media (max-width:900px){.ws-vl{display:none}}
 @media (max-height:450px){.ws-ct{font-size:11.5px;padding:2px 6px}.ws-ct small{font-size:10.5px}.ws-conts{padding-top:3px}}
-.ws-bar{flex:0 0 auto;display:grid;grid-template-columns:auto 1fr auto;grid-template-areas:'left msg next';align-items:center;gap:8px;padding:8px 10px calc(8px + env(safe-area-inset-bottom));background:linear-gradient(#0b2238,#081a2c);border-top:2px solid rgba(233,216,166,.4);min-height:64px}
+.ws-bar{flex:0 0 auto;display:grid;grid-template-columns:auto 1fr auto;grid-template-areas:'next msg left';align-items:center;gap:8px;padding:8px 10px calc(8px + env(safe-area-inset-bottom));background:linear-gradient(#0b2238,#081a2c);border-top:2px solid rgba(233,216,166,.4);min-height:64px}
 .ws-msg{grid-area:msg;font:800 16px/1.25 Nunito,sans-serif}
-.ws-left{grid-area:left;display:flex;gap:8px;align-items:center;flex-wrap:wrap}.ws-left .ws-amt{margin:0}
-.ws-next{grid-area:next;min-width:200px;display:flex;justify-content:flex-end}.ws-next .ws-btn{width:200px;min-height:52px}
-@media (max-width:700px){.ws-bar{grid-template-columns:1fr auto;grid-template-areas:'msg msg' 'left next'}.ws-next{min-width:170px}.ws-next .ws-btn{width:170px;font-size:15px;padding:6px 8px}}
+.ws-left{grid-area:left;display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:flex-end}.ws-left .ws-amt{margin:0}
+.ws-next{grid-area:next;min-width:200px;display:flex;justify-content:flex-start}.ws-next .ws-btn{width:200px;min-height:52px}
+@media (max-width:700px){.ws-bar{grid-template-columns:1fr auto;grid-template-areas:'msg msg' 'next left'}.ws-next{min-width:170px}.ws-next .ws-btn{width:170px;font-size:15px;padding:6px 8px}}
 .ws-hold{position:relative;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;display:flex;flex-direction:column;align-items:center;line-height:1.1}
 .ws-hold span,.ws-hold small{position:relative}.ws-hold small{font-size:11px;opacity:.85;font-weight:800}
 .ws-hold .fill{position:absolute;inset:0;background:rgba(255,255,255,.4);transform:scaleX(0);transform-origin:left}
@@ -643,7 +643,7 @@ export function mount(root) {
   }
   function renderBar() {
     bar.innerHTML = '';
-    // three fixed spots: buttons on the left, the text in the middle, and the "next step" button always on the right
+    // three fixed spots: the "next step" button always on the left, the text in the middle, and the other buttons (Gooi) on the right
     const left = document.createElement('div'); left.className = 'ws-left';
     const msg = document.createElement('div'); msg.className = 'ws-msg';
     const next = document.createElement('div'); next.className = 'ws-next';
