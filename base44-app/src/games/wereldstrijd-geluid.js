@@ -3,6 +3,9 @@
 // Every sound is a function (ac, out, t) so it can also be rendered offline for a preview.
 
 const cache = new WeakMap();
+// every sound is a little different each time: the pitch moves a few percent (set per call by player())
+let PV = 1;
+const pick = (a) => a[Math.floor(Math.random() * a.length)];
 function noise(ac) {
   let c = cache.get(ac);
   if (!c) { c = {}; cache.set(ac, c); }
@@ -39,13 +42,13 @@ function env(ac, out, t, vol, a, d) {
   const g = ac.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + a); g.gain.exponentialRampToValueAtTime(0.0001, t + a + d); g.connect(out); return g;
 }
 function burst(ac, out, t, { dur = 0.05, vol = 0.3, type = 'bandpass', f = 2000, q = 1, f2 = 0, a = 0.002 } = {}) {
-  const s = ac.createBufferSource(); s.buffer = noise(ac); const fl = ac.createBiquadFilter(); fl.type = type; fl.frequency.setValueAtTime(f, t); fl.Q.value = q;
-  if (f2) fl.frequency.exponentialRampToValueAtTime(f2, t + dur);
+  const s = ac.createBufferSource(); s.buffer = noise(ac); const fl = ac.createBiquadFilter(); fl.type = type; fl.frequency.setValueAtTime(f * PV, t); fl.Q.value = q;
+  if (f2) fl.frequency.exponentialRampToValueAtTime(f2 * PV, t + dur);
   s.connect(fl).connect(env(ac, out, t, vol, a, dur)); s.start(t, Math.random() * 1.5); s.stop(t + a + dur + 0.05);
 }
 function osc(ac, out, t, { f = 200, f2 = 0, type = 'sine', dur = 0.2, vol = 0.3, a = 0.003, detune = 0 } = {}) {
-  const o = ac.createOscillator(); o.type = type; o.frequency.setValueAtTime(f, t); o.detune.value = detune;
-  if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + dur);
+  const o = ac.createOscillator(); o.type = type; o.frequency.setValueAtTime(f * PV, t); o.detune.value = detune;
+  if (f2) o.frequency.exponentialRampToValueAtTime(f2 * PV, t + dur);
   o.connect(env(ac, out, t, vol, a, dur)); o.start(t); o.stop(t + a + dur + 0.05);
 }
 
@@ -76,7 +79,7 @@ export function land(ac, out, t, n = 3) {
 }
 // war drums: dum ... dum-dum
 export function drums(ac, out, t) {
-  for (const [d, v] of [[0, 1], [0.32, 0.7], [0.48, 0.9]]) {
+  for (const [d, v] of pick([[[0, 1], [0.32, 0.7], [0.48, 0.9]], [[0, 1], [0.16, 0.6], [0.32, 0.95]], [[0, 0.9], [0.24, 0.6], [0.36, 0.6], [0.52, 1]]])) {
     osc(ac, out, t + d, { f: 105, f2: 48, dur: 0.38, vol: 0.85 * v, a: 0.004 });
     osc(ac, out, t + d, { f: 175, f2: 80, dur: 0.12, vol: 0.25 * v });
     burst(ac, out, t + d, { dur: 0.09, vol: 0.3 * v, type: 'lowpass', f: 900, q: 0.8 });
@@ -125,13 +128,13 @@ function horn(ac, out, t, notes, { vol = 0.22, bright = 2400 } = {}) {
   }
 }
 // your turn: a short horn call
-export const yourTurn = (ac, out, t) => horn(ac, out, t, [[-5, 0, 0.14], [0, 0.16, 0.14], [4, 0.32, 0.36]], { vol: 0.17 });
+export const yourTurn = (ac, out, t) => horn(ac, out, t, pick([[[-5, 0, 0.14], [0, 0.16, 0.14], [4, 0.32, 0.36]], [[0, 0, 0.12], [0, 0.14, 0.12], [7, 0.28, 0.38]], [[-5, 0, 0.14], [4, 0.16, 0.14], [7, 0.32, 0.36]]]), { vol: 0.17 });
 // the computer starts its turn: one low horn
 export const enemyTurn = (ac, out, t) => horn(ac, out, t, [[-14, 0, 0.5]], { vol: 0.14, bright: 900 });
 // you are attacked: alarm horn with a drum
 export function alarm(ac, out, t) { horn(ac, out, t, [[-2, 0, 0.18], [-2, 0.22, 0.18], [3, 0.44, 0.4]], { vol: 0.17 }); osc(ac, out, t, { f: 100, f2: 50, dur: 0.3, vol: 0.5 }); }
 // a short fanfare: area conquered by you, cards traded, armies placed
-export const fanfare = (ac, out, t) => horn(ac, out, t, [[0, 0, 0.1], [4, 0.11, 0.1], [7, 0.22, 0.1], [12, 0.33, 0.45], [7, 0.33, 0.45], [4, 0.33, 0.45]], { vol: 0.13 });
+export const fanfare = (ac, out, t) => horn(ac, out, t, pick([[[0, 0, 0.1], [4, 0.11, 0.1], [7, 0.22, 0.1], [12, 0.33, 0.45], [7, 0.33, 0.45], [4, 0.33, 0.45]], [[7, 0, 0.1], [7, 0.11, 0.1], [12, 0.22, 0.5], [7, 0.22, 0.5], [4, 0.22, 0.5]], [[4, 0, 0.1], [7, 0.11, 0.1], [9, 0.22, 0.1], [12, 0.33, 0.45], [9, 0.33, 0.45]]]), { vol: 0.13 });
 // the big win
 export function victory(ac, out, t) {
   drums(ac, out, t);
@@ -159,6 +162,52 @@ export function charge(ac, out, t, ms = 650) { osc(ac, out, t, { type: 'triangle
 export function player(getAc) {
   const all = { place, tick, nope, shake, land, drums, clash, block, boom, yourTurn, enemyTurn, alarm, fanfare, victory, defeat, card, trade, charge };
   const S = {};
-  for (const [k, fn] of Object.entries(all)) S[k] = (...a) => { const ac = getAc(); if (!ac) return; try { fn(ac, bus(ac), ac.currentTime + 0.01, ...a); } catch { /* ignore */ } };
+  const fixed = new Set(['yourTurn', 'enemyTurn', 'alarm', 'fanfare', 'victory', 'defeat', 'trade']); // melodies stay in tune
+  for (const [k, fn] of Object.entries(all)) S[k] = (...a) => {
+    const ac = getAc(); if (!ac) return;
+    PV = fixed.has(k) ? 1 : 0.93 + Math.random() * 0.14;
+    try { fn(ac, bus(ac), ac.currentTime + 0.01, ...a); } catch { /* ignore */ }
+    PV = 1;
+  };
   return S;
+}
+
+// ---------- background: the sea and the wind, and soft war drums while a computer plays ----------
+// Very quiet, made from one looping noise buffer; stops completely when switched off or muted.
+export function ambience(getAc) {
+  let nodes = null, drumT = null, war = false;
+  function start() {
+    const ac = getAc(); if (!ac || nodes) return;
+    try {
+      const out = bus(ac), all = [];
+      const loop = (f, type, q, vol, lfoHz, lfoAmt) => {
+        const src = ac.createBufferSource(); src.buffer = noise(ac); src.loop = true;
+        const fl = ac.createBiquadFilter(); fl.type = type; fl.frequency.value = f; fl.Q.value = q;
+        const g = ac.createGain(); g.gain.setValueAtTime(0.0001, ac.currentTime); g.gain.linearRampToValueAtTime(vol, ac.currentTime + 2.5);
+        const lfo = ac.createOscillator(), la = ac.createGain(); lfo.frequency.value = lfoHz; la.gain.value = lfoAmt; lfo.connect(la).connect(g.gain);
+        src.connect(fl).connect(g).connect(out); src.start(ac.currentTime, Math.random() * 1.5); lfo.start();
+        all.push(src, lfo, g);
+      };
+      loop(650, 'lowpass', 0.5, 0.1, 0.09, 0.055); // waves rolling in
+      loop(1100, 'bandpass', 0.7, 0.022, 0.05, 0.015); // wind
+      nodes = all;
+      if (war) setWar(true);
+    } catch { nodes = null; }
+  }
+  function stop() {
+    setWar(false, true);
+    if (!nodes) return;
+    const ac = getAc();
+    for (const n of nodes) { try { if (n.gain && ac) n.gain.setTargetAtTime(0.0001, ac.currentTime, 0.3); else setTimeout(() => { try { n.stop(); } catch { /* */ } }, 1200); } catch { /* */ } }
+    nodes = null;
+  }
+  function setWar(on, keep) {
+    if (!keep) war = on;
+    clearInterval(drumT); drumT = null;
+    if (!on || !nodes) return;
+    const beat = () => { const ac = getAc(); if (!ac) return; const out = bus(ac), t = ac.currentTime + 0.05;
+      osc(ac, out, t, { f: 92, f2: 46, dur: 0.45, vol: 0.13 }); osc(ac, out, t + 0.42, { f: 92, f2: 46, dur: 0.35, vol: 0.08 }); };
+    beat(); drumT = setInterval(beat, 1700);
+  }
+  return { start, stop, war: setWar, get on() { return !!nodes; } };
 }

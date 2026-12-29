@@ -3,7 +3,7 @@
 // Our own twist: our own map of 42 areas, fixed card values (3 soldiers 4, 3 riders 6, 3 cannons 8, one of each 10)
 // and a short game: the first to hold 30 areas wins.
 import { injectCss, players as profiles, store, wakeAudio, esc, audio } from './common.js';
-import { player as soundPlayer } from './wereldstrijd-geluid.js';
+import { player as soundPlayer, ambience } from './wereldstrijd-geluid.js';
 const S = soundPlayer(audio);
 import { W, H as MAPH, CONT, SEA, AREAS, OUTLINE } from './wereldstrijd-kaart.js';
 // the board is a bit taller than the map: under Africa there is a fixed box with the continents, like on a real board
@@ -94,69 +94,107 @@ function cardSvg(c, w = 96) {
     <path d="M34 152 H86 L82 161 H38 Z" fill="#5a3a1a"/><text x="60" y="156.8" text-anchor="middle" dominant-baseline="central" font-family="Nunito,sans-serif" font-weight="900" font-size="8.5" fill="#fdf6e3" letter-spacing=".6">${KNAME[c.k].toUpperCase()}</text>
   </svg>`;
 }
+// ---------- the board pieces: little figures in the player's colour, like on a real board ----------
+const FIG = {
+  soldaat: '<path class="f" d="M-3.4 -1 L3.4 -1 L4.2 5.6 L0.9 5.6 L0 1.6 L-0.9 5.6 L-4.2 5.6 Z"/><path class="f" d="M-4.2 -8.2 Q0 -9.8 4.2 -8.2 L3.8 -0.4 L-3.8 -0.4 Z"/><circle class="f" cy="-10.8" r="2.7"/><path class="f" d="M-2.9 -12.4 L-2.5 -17 L2.5 -17 L2.9 -12.4 Z"/><path class="m" d="M5.6 -16 L5.6 4" stroke-width="1.3"/><path class="l" d="M3.6 -7.2 L5.4 -3.4" stroke-width="1.9"/>',
+  ruiter: '<path class="l" d="M-6 0 L-6.6 5.6 M-3.4 0 L-3 5.6 M4 0 L3.4 5.6 M6.4 -1.2 L7.6 5.6" stroke-width="1.7"/><path class="l" d="M-8.2 -3.4 Q-11.5 -2 -10.8 2.4" stroke-width="1.5"/><path class="f" d="M-8.4 -2 Q-8.4 -5.8 -3 -5.8 L4 -5.8 Q6 -9.4 8.2 -12 L10.9 -10.2 L9.3 -7 Q8.8 -4 7.7 -1.4 Q6 0.7 3 0.7 L-5.2 0.7 Q-8.4 0.7 -8.4 -2 Z"/><path class="f" d="M-2.6 -5.6 L-1.6 -11.4 L2.1 -11.4 L2.7 -5.6 Z"/><circle class="f" cx=".3" cy="-13.4" r="2.1"/><path class="m" d="M2 -10.4 L7 -17" stroke-width="1"/>',
+  kanon: '<path class="f" d="M-3 0 L-10.5 5.2 L-8.4 6 L0 1.6 Z"/><path class="f" d="M-9.4 -2.4 L7 -7.8 Q9.2 -8.3 9.7 -6.6 L9.9 -5.7 Q9.9 -4.4 8.4 -4 L-7.8 1.2 Z"/><circle class="l" cy="1.6" r="4.3" stroke-width="1.7"/><path class="l" d="M0 -2.7 V5.9 M-4.3 1.6 H4.3" stroke-width=".9"/><circle class="f" cy="1.6" r="1.1"/>',
+};
+// a darker version of a colour (for the watercolour edge of an area)
+function shade(hex, f) {
+  const n = parseInt(hex.slice(1), 16);
+  return `rgb(${Math.round(((n >> 16) & 255) * f)},${Math.round(((n >> 8) & 255) * f)},${Math.round((n & 255) * f)})`;
+}
+// continent names in the atlas: [continent, x, y, angle, size]
+const CNAMES = [['na', 150, 118, -8, 21], ['sa', 282, 318, -64, 14], ['eu', 402, 50, -6, 13], ['af', 520, 272, -12, 17], ['as', 700, 70, -3, 24], ['oc', 790, 332, -6, 14]];
+// decoration in the sea, drawn like on an old map
+const SHIP = `<g class="deco" transform="translate(372 262)"><path d="M-26 13 q4 -3 8 0 t8 0 t8 0 t8 0 t8 0 t8 0" class="w"/><path d="M-20 3 L20 3 L15 11 L-16 11 Z" fill="#8b5a2b" stroke="#3b2412" stroke-width="1"/><path d="M-20 3 L20 3" stroke="#e2b33c" stroke-width="1"/>
+  <path d="M-6 3 V-24 M8 3 V-19 M20 3 L27 -3" stroke="#3b2412" stroke-width="1.3"/><path d="M-15 -21 Q-6 -18 3 -21 L3 -7 Q-6 -4 -15 -7 Z M1 -17 Q8 -14 15 -17 L15 -5 Q8 -2 1 -5 Z" fill="#f3e6c4" stroke="#3b2412" stroke-width=".9"/>
+  <path d="M-6 -24 L2 -26 L-6 -28 Z" fill="#b5342c"/></g>`;
+const SERPENT = `<g class="deco" transform="translate(96 262)"><path d="M-44 10 q4 -3 8 0 t8 0 t8 0 t8 0 t8 0 t8 0 t8 0 t8 0 t8 0 t8 0" class="w"/>
+  <path d="M-30 8 Q-24 -9 -18 8 M-10 8 Q-3 -12 4 8 M12 8 Q18 -5 24 8" stroke="#2f5d50" stroke-width="5" fill="none" stroke-linecap="round"/>
+  <path d="M-30 8 Q-36 0 -41 3 L-37 8 Z" fill="#3d7a68" stroke="#1f3d35" stroke-width=".8"/><path d="M24 8 Q29 -12 37 -11 Q43 -10 42 -5 L35 -4 Q31 1 32 8" fill="#3d7a68" stroke="#1f3d35" stroke-width=".8"/>
+  <circle cx="37" cy="-8" r="1" fill="#f3e6c4"/><path d="M-21 -2 l2 -3 l2 3 M-1 -4 l2 -3 l2 3" stroke="#1f3d35" stroke-width=".8" fill="none"/></g>`;
 const PIPS = { 1: [[50, 50]], 2: [[28, 28], [72, 72]], 3: [[26, 26], [50, 50], [74, 74]], 4: [[28, 28], [72, 28], [28, 72], [72, 72]], 5: [[26, 26], [74, 26], [50, 50], [26, 74], [74, 74]], 6: [[28, 24], [72, 24], [28, 50], [72, 50], [28, 76], [72, 76]] };
 const dieSvg = (n) => `<svg viewBox="0 0 100 100"><rect x="5" y="5" width="90" height="90" rx="20"/>${PIPS[n].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="9.5"/>`).join('')}</svg>`;
 
 const CSS = `
 .ws{position:absolute;inset:0;display:flex;flex-direction:column;background:#0f2f4f;font-family:Nunito,system-ui,sans-serif;color:#fff;user-select:none;-webkit-user-select:none;touch-action:none;overflow:hidden}
-.ws-top{flex:0 0 auto;display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:6px 8px;background:#0b2238;background:linear-gradient(#16416a,#0b2238);border-bottom:2px solid rgba(233,216,166,.4)}
+.ws-top{flex:0 0 auto;display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:6px 8px;background:linear-gradient(rgba(0,0,0,.05),rgba(0,0,0,.3)),repeating-linear-gradient(90deg,#5a3a1f 0 3px,#50331b 3px 7px,#63421f 7px 11px,#553620 11px 16px);border-bottom:2px solid #b87333}
 .ws-pls{display:flex;flex-wrap:wrap;gap:6px}
 @media (max-width:700px){.ws-top{gap:4px;padding:4px 6px}.ws-pls{gap:4px}.ws-pl{font-size:12.5px;padding:3px 7px;gap:4px}.ws-pl i{width:11px;height:11px}.ws-pl .ln,.ws-tb .ln{display:none}.ws-tb{gap:4px}.ws-tb .ws-btn{min-height:34px;padding:4px 10px;font-size:14px}}
 @media (min-width:701px){.ws-pl .sn{display:none}}
-.ws-pl{display:flex;align-items:center;gap:6px;border-radius:14px;padding:4px 10px;background:rgba(255,255,255,.08);font:800 14px Nunito,sans-serif;white-space:nowrap;border:2px solid transparent}
+.ws-pl{display:flex;align-items:center;gap:6px;border-radius:14px;padding:4px 10px;background:rgba(20,10,0,.35);font:800 14px Nunito,sans-serif;white-space:nowrap;border:2px solid transparent}
 .ws-pl.now{border-color:#ffd23f;background:rgba(255,210,63,.18)}.ws-pl.out{opacity:.35;text-decoration:line-through}
 .ws-pl i{width:14px;height:14px;border-radius:50%;display:inline-block;border:2px solid #fff}
 .ws-pl small{opacity:.8;font-weight:700}
 .ws-tb{margin-left:auto;display:flex;flex-wrap:wrap;gap:6px}
-.ws-map .leg rect.box{fill:rgba(11,34,56,.9);stroke:rgba(255,255,255,.55);stroke-width:1.2}
-.ws-map .leg text{font-family:Nunito,sans-serif;fill:#fff;dominant-baseline:central;pointer-events:none}
-.ws-map .leg .t{font-weight:900;font-size:13px}.ws-map .leg .n{font-weight:800;font-size:12px}.ws-map .leg .b{font-weight:900;font-size:12px;fill:#ffd23f}.ws-map .leg .s{font-weight:800;font-size:10.5px;fill:#a9bfd6;text-anchor:end}
+.ws-map .leg rect.box{fill:#f3e6c4;stroke:#6b4a24;stroke-width:2}.ws-map .leg rect.box2{fill:none;stroke:#b08a3e;stroke-width:.8;stroke-dasharray:3 2}
+.ws-map .leg text{font-family:Nunito,sans-serif;fill:#3b2412;dominant-baseline:central;pointer-events:none}
+.ws-map .leg .t{font-weight:700;font-size:13.5px;font-family:Georgia,serif;font-style:italic}.ws-map .leg .n{font-weight:800;font-size:12px}.ws-map .leg .b{font-weight:900;font-size:12px;fill:#a0522d}.ws-map .leg .s{font-weight:800;font-size:10.5px;fill:#6b5a40;text-anchor:end}
 .ws-map .leg rect.sw{stroke:rgba(0,0,0,.35);stroke-width:1}.ws-map .leg rect.own{fill:none;stroke-width:2}
 .ws-btn{border:0;border-radius:14px;background:#fff;color:#14263d;font:900 16px Nunito,sans-serif;padding:10px 16px;min-height:46px;box-shadow:0 4px 0 rgba(0,0,0,.35);cursor:pointer}
 .ws-btn.go{background:#2fb24a;color:#fff}.ws-btn.warn{background:#ff7a59;color:#fff}.ws-btn.dim{background:#c7d0dc}
 .ws-btn:disabled{opacity:.45}
 .ws-sm{min-height:38px;padding:6px 12px;font-size:15px}
-.ws-mapw{flex:1 1 auto;position:relative;min-height:0;background:#0f3a63}
+.ws-top .ws-btn:not(.warn),.ws-bar .ws-btn:not(.go):not(.warn):not(.dim){background:#f6ecd4;color:#3b2412}
+.ws-mapw{flex:1 1 auto;position:relative;min-height:0;background:#46718b;border:7px solid #5a3a1f;border-image:linear-gradient(135deg,#8b5a2b,#5a3a1f 30%,#7a4e26 55%,#4a2c14 80%,#8b5a2b) 1}
+.ws-mapw::after{content:'';position:absolute;inset:0;pointer-events:none;z-index:2;box-shadow:inset 0 0 0 1.5px #c08a4a,inset 0 0 22px rgba(30,15,0,.55);
+  background:radial-gradient(circle at 0 0,#f0cd7a 0 4px,#9a7428 5px 6px,transparent 7px),radial-gradient(circle at 100% 0,#f0cd7a 0 4px,#9a7428 5px 6px,transparent 7px),radial-gradient(circle at 0 100%,#f0cd7a 0 4px,#9a7428 5px 6px,transparent 7px),radial-gradient(circle at 100% 100%,#f0cd7a 0 4px,#9a7428 5px 6px,transparent 7px),radial-gradient(ellipse at 50% 45%,transparent 62%,rgba(40,20,0,.3))}
+@media (max-width:700px){.ws-mapw{border-width:4px}}
+.ws-zoom{z-index:3}
 .ws-map{width:100%;height:100%;display:block}
-.ws-map .ar{stroke:#fff;stroke-width:.7;stroke-linejoin:round;transition:fill .25s}
+.ws-map .ar{stroke:#f6ecd4;stroke-width:.7;stroke-linejoin:round;transition:fill .25s}
 .ws-map .ar.sel{stroke:#ffd23f;stroke-width:2.4}
 .ws-map .ar.can{stroke:#fff;stroke-width:1.8;animation:wsglow .7s infinite alternate}
 @keyframes wsglow{from{stroke-opacity:1}to{stroke-opacity:.2}}
-.ws-map .sea{stroke:#cfe7ff;stroke-width:1;stroke-dasharray:3 3;fill:none;opacity:.7}
-.ws-map .bd .base{stroke:#fff;stroke-width:1.5}
-.ws-map .bd .gl{fill:url(#wsGloss);pointer-events:none}.ws-map .bd .sh{fill:rgba(0,0,0,.4)}
-.ws-map .bd text{paint-order:stroke;stroke:rgba(0,0,0,.35);stroke-width:1.6px}
+.ws-map .sea{stroke:#3b2412;stroke-width:1;stroke-dasharray:3 3;fill:none;opacity:.7}
+.ws-map .bd .base{stroke:#fff;stroke-width:1.1}
+.ws-map .bd .fig .f{fill:currentColor;stroke:rgba(25,12,0,.7);stroke-width:.8;stroke-linejoin:round}.ws-map .bd .fig .l{fill:none;stroke:currentColor;stroke-linecap:round}
+.ws-map .bd .fig .m{fill:none;stroke:#e8e2d0;stroke-linecap:round}.ws-map .bd .fig{filter:drop-shadow(0 .6px 0 rgba(0,0,0,.45))}
+.ws-map .bd .tg{fill:#fffaf0;stroke:currentColor;stroke-width:1.6}.ws-map .bd text{font:900 8px Nunito,sans-serif;fill:#2a1a0a;text-anchor:middle;dominant-baseline:central;pointer-events:none}
+.ws-map .bd.sel .tg{stroke:#e2b33c;stroke-width:2.4}
+.ws-map .edge{pointer-events:none}.ws-map .edge path{fill:none;stroke-width:2.6;stroke-opacity:.55;stroke-linejoin:round}
+.ws-map .paper{pointer-events:none}.ws-map .paper path{fill:url(#wsPaper)}
+.ws-map .cnames text{font-family:Georgia,'Times New Roman',serif;font-style:italic;font-weight:700;letter-spacing:.18em;fill:#3b2412;fill-opacity:.42;text-anchor:middle;pointer-events:none}
+.ws-map .deco{opacity:.85}.ws-map .deco .w{fill:none;stroke:#2c4f66;stroke-opacity:.5;stroke-width:1}
+.ws-map .halo2 path{fill:none;stroke:#2c4f66;stroke-opacity:.18;stroke-width:13;stroke-linejoin:round;stroke-dasharray:1.2 2.6}
+.ws-map .outl path.gold{stroke:#e2b33c;stroke-width:3.2;opacity:1}
+.ws-map .fx .flag .fl{transform-box:fill-box;transform-origin:bottom;animation:wsPlant .45s cubic-bezier(.3,1.6,.5,1) both,wsFade2 .5s 1.7s forwards}
+@keyframes wsPlant{0%{transform:scaleY(0)}100%{transform:scaleY(1)}}@keyframes wsFade2{to{opacity:0}}
+@media (prefers-reduced-motion:reduce){.ws-map .ar.took,.ws-map .fx .ring,.ws-map .bd.hit,.ws-map .bd.pop,.ws-map .fx .flag .fl{animation:none}.ws-map .fx .ring{display:none}}
+.ws-map .bd .sh{fill:rgba(30,15,0,.35)}
 .ws-map .bd.hit{animation:wsHit .45s;transform-box:fill-box;transform-origin:center}@keyframes wsHit{0%,100%{transform:none}20%{transform:translate(-1.6px,0) rotate(-6deg)}40%{transform:translate(1.6px,0) rotate(6deg)}60%{transform:translate(-1px,0)}80%{transform:translate(1px,0)}}
 .ws-map .ar.took{animation:wsTake .9s ease-out}@keyframes wsTake{0%{filter:brightness(2.4) saturate(.4)}100%{filter:none}}
 .ws-map .fx .ring{fill:none;stroke-width:2.5;animation:wsRing 1s ease-out forwards;transform-box:fill-box;transform-origin:center}.ws-map .fx .ring.big{stroke-width:3.5}
 @keyframes wsRing{0%{transform:scale(1);opacity:.95}100%{transform:scale(3.6);opacity:0}}
 .ws-map .ocean{pointer-events:none}.ws-map .waves{stroke:#fff;stroke-opacity:.07;stroke-width:1.1;fill:none}
-.ws-map .waves path{fill:none}#wsWave path{fill:none;stroke:#fff;stroke-opacity:.09;stroke-width:1.1;stroke-linecap:round}
-.ws-map .grid path{stroke:#bfe0ff;stroke-opacity:.08;stroke-width:.6;stroke-dasharray:2 4}
-.ws-map .halo path{fill:none;stroke:#7fc4ea;stroke-opacity:.35;stroke-width:7;stroke-linejoin:round}
-.ws-map .shadow path{fill:#06182b;fill-opacity:.55;stroke:#06182b;stroke-opacity:.55;stroke-width:1.5;stroke-linejoin:round}
+.ws-map .waves path{fill:none}#wsWave path{fill:none;stroke:#2c4f66;stroke-opacity:.3;stroke-width:.8;stroke-linecap:round}
+.ws-map .grid path{stroke:#3b2412;stroke-opacity:.16;stroke-width:.5;stroke-dasharray:2 3}
+.ws-map .halo path{fill:none;stroke:#cfe3e6;stroke-opacity:.45;stroke-width:6;stroke-linejoin:round}
+.ws-map .shadow path{fill:#2a1a0a;fill-opacity:.35;stroke:#2a1a0a;stroke-opacity:.35;stroke-width:1.5;stroke-linejoin:round}
 .ws-map .bevel{pointer-events:none}.ws-map .bevel path{fill:url(#wsBevel)}
-.ws-map .rose{opacity:.55}.ws-map .rose .r1{fill:none;stroke:#e9d8a6;stroke-width:1}.ws-map .rose .r2{fill:none;stroke:#e9d8a6;stroke-width:.6;stroke-dasharray:1.5 2}
-.ws-map .rose .p1{fill:#e9d8a6}.ws-map .rose .p2{fill:#a3895a}.ws-map .rose .p3{stroke:#e9d8a6;stroke-width:1.2}.ws-map .rose .c{fill:#0f3a63;stroke:#e9d8a6}.ws-map .rose .n{font:900 11px Nunito,sans-serif;fill:#e9d8a6;text-anchor:middle}
+.ws-map .rose{opacity:.8}.ws-map .rose .r1{fill:none;stroke:#e9d8a6;stroke-width:1}.ws-map .rose .r2{fill:none;stroke:#e9d8a6;stroke-width:.6;stroke-dasharray:1.5 2}
+.ws-map .rose .p1{fill:#f3e6c4}.ws-map .rose .p2{fill:#8b5a2b}.ws-map .rose .p3{stroke:#e9d8a6;stroke-width:1.2}.ws-map .rose .c{fill:#3b2412;stroke:#f3e6c4}.ws-map .rose .n{font:900 11px Nunito,sans-serif;fill:#e9d8a6;text-anchor:middle}
 .ws-map .bd.pop{animation:wsPop .45s ease-out;transform-box:fill-box;transform-origin:center}@keyframes wsPop{0%{transform:scale(2.2);opacity:0}60%{transform:scale(.9);opacity:1}100%{transform:scale(1)}}
-.ws-map .bd text{font:900 9px Nunito,sans-serif;fill:#fff;text-anchor:middle;dominant-baseline:central;pointer-events:none}
-.ws-map .bd.sel .base{stroke:#ffd23f;stroke-width:2.6}
-.ws-map .lbl{font:800 5.2px Nunito,sans-serif;fill:#fff;fill-opacity:.85;text-anchor:middle;pointer-events:none;paint-order:stroke;stroke:rgba(0,0,0,.45);stroke-width:1.4px}
+.ws-map .bd.sel .base{stroke:#e2b33c;stroke-width:2.2}
+.ws-map .lbl{font:800 5.2px Nunito,sans-serif;fill:#fffaf0;fill-opacity:.95;text-anchor:middle;pointer-events:none;paint-order:stroke;stroke:rgba(0,0,0,.45);stroke-width:1.4px}
 .ws-map:not(.zoomed) .lbl.sm{display:none}
 .ws-zoom{position:absolute;right:8px;top:8px;display:flex;flex-direction:column;gap:6px}
 .ws-zoom button{width:44px;height:44px;border-radius:12px;border:0;background:rgba(255,255,255,.9);font:900 22px Nunito,sans-serif;color:#14263d}
-.ws-map .outl path{fill:none;stroke:#0d2238;stroke-width:2.2;stroke-linejoin:round;pointer-events:none;opacity:.9}
+.ws-map .outl path{fill:none;stroke:#3b2412;stroke-width:2.2;stroke-linejoin:round;pointer-events:none;opacity:.9}
 .ws-conts{flex:0 0 auto;display:flex;gap:5px;padding:5px 8px 0;background:#0b2238;overflow-x:auto;scrollbar-width:none}
 .ws-ct{flex:1 0 auto;display:flex;align-items:center;gap:5px;background:rgba(255,255,255,.08);border-radius:10px;padding:4px 8px;font:800 13px Nunito,sans-serif;white-space:nowrap;border:2px solid transparent}
 .ws-ct .sw{width:14px;height:14px;border-radius:4px;background:var(--c);flex:0 0 auto;box-shadow:inset 0 0 0 1.5px rgba(0,0,0,.3)}
 .ws-ct em{font-style:normal;color:#ffd23f;font-weight:900}.ws-ct small{font-weight:800;color:#a9bfd6;font-size:11.5px}
 .ws-ct.whole{border-color:var(--o)}.ws-ct.whole small{color:#fff}
 .ws-tb .ws-btn{white-space:nowrap}
+.ws-tb .ws-btn.off{opacity:.55}
 @media (max-width:900px){.ws-top{display:grid;grid-template-columns:1fr auto;align-items:start}.ws-pls{flex-direction:column;align-items:stretch;justify-self:start}
 .ws-tb{margin-left:0;display:grid;grid-template-columns:auto auto;align-content:start;justify-content:end}.ws-tb>:last-child:nth-child(odd){grid-column:span 2}}
 @media (max-width:900px){.ws-vl{display:none}}
 @media (max-height:450px){.ws-ct{font-size:11.5px;padding:2px 6px}.ws-ct small{font-size:10.5px}.ws-conts{padding-top:3px}}
-.ws-bar{flex:0 0 auto;display:grid;grid-template-columns:auto 1fr auto;grid-template-areas:'next msg left';align-items:center;gap:8px;padding:8px 10px calc(8px + env(safe-area-inset-bottom));background:linear-gradient(#0b2238,#081a2c);border-top:2px solid rgba(233,216,166,.4);min-height:64px}
+.ws-bar{flex:0 0 auto;display:grid;grid-template-columns:auto 1fr auto;grid-template-areas:'next msg left';align-items:center;gap:8px;padding:8px 10px calc(8px + env(safe-area-inset-bottom));background:linear-gradient(rgba(0,0,0,.3),rgba(0,0,0,.05)),repeating-linear-gradient(90deg,#5a3a1f 0 3px,#50331b 3px 7px,#63421f 7px 11px,#553620 11px 16px);border-top:2px solid #b87333;min-height:64px}
 .ws-msg{grid-area:msg;font:800 16px/1.25 Nunito,sans-serif}
 .ws-left{grid-area:left;display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:flex-end}.ws-left .ws-amt{margin:0}
 .ws-next{grid-area:next;min-width:200px;display:flex;justify-content:flex-start}.ws-next .ws-btn{width:200px;min-height:52px}
@@ -166,7 +204,7 @@ const CSS = `
 .ws-hold .fill{position:absolute;inset:0;background:rgba(255,255,255,.4);transform:scaleX(0);transform-origin:left}
 .ws-hold.on .fill{transform:scaleX(1);transition:transform .65s linear}
 .ws-msg b{color:#ffd23f}
-.ws-dice{position:absolute;left:50%;top:10px;transform:translateX(-50%);background:rgba(10,25,45,.92);border-radius:16px;padding:8px 14px;display:flex;gap:14px;align-items:center;font:900 15px Nunito,sans-serif;pointer-events:none;box-shadow:0 6px 20px rgba(0,0,0,.4)}
+.ws-dice{position:absolute;z-index:3;left:50%;top:10px;transform:translateX(-50%);background:rgba(10,25,45,.92);border-radius:16px;padding:8px 14px;display:flex;gap:14px;align-items:center;font:900 15px Nunito,sans-serif;pointer-events:none;box-shadow:0 6px 20px rgba(0,0,0,.4)}
 .ws-dice .d{font-size:40px;line-height:1}.ws-dice .a{color:#ff8a8a}.ws-dice .v{color:#fff}
 .ws-roll{position:absolute;left:50%;top:10px;z-index:4;transform:translateX(-50%);background:rgba(10,25,45,.94);border-radius:18px;padding:10px 16px;display:flex;flex-direction:column;align-items:center;gap:6px;pointer-events:none;box-shadow:0 6px 20px rgba(0,0,0,.45);max-width:96%}
 .ws-roll .sides{display:flex;gap:16px;align-items:center}
@@ -433,6 +471,10 @@ export function mount(root) {
   el.className = 'ws';
   root.appendChild(el);
   let alive = true, g = null, fast = store.get('ws-fast', false), timers = [];
+  // the sea and wind in the background (own switch, also silent when all sound is off)
+  const AMB = ambience(audio); let ambOn = store.get('ws-amb', true);
+  const ambSync = () => { if (ambOn && audio() && alive) AMB.start(); else AMB.stop(); };
+  const ambTimer = setInterval(ambSync, 2000);
   const later = (fn, ms) => { const t = setTimeout(() => { if (alive) fn(); }, ms); timers.push(t); return t; };
   const wait = (ms) => new Promise((r) => later(r, window.__wsTest ? 0 : fast ? ms / 4 : ms));
   const save = () => { try { if (g && g.phase !== 'over') store.set(SAVE, g); else store.set(SAVE, null); } catch { /* full */ } };
@@ -486,9 +528,10 @@ export function mount(root) {
   function play() {
     el.innerHTML = `<div class="ws-top"></div><div class="ws-mapw"><svg class="ws-map" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet">
       <defs>
-        <radialGradient id="wsOcean" cx=".5" cy=".42" r=".75"><stop offset="0" stop-color="#2f7bb0"/><stop offset=".6" stop-color="#1d5d8f"/><stop offset="1" stop-color="#0f3a63"/></radialGradient>
-        <pattern id="wsWave" width="46" height="26" patternUnits="userSpaceOnUse"><path d="M3 8 q5.5 -4 11 0 t11 0" /><path d="M26 20 q5.5 -4 11 0 t11 0"/></pattern>
-        <linearGradient id="wsBevel" x1="0" y1="0" x2=".7" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".32"/><stop offset=".45" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".22"/></linearGradient>
+        <radialGradient id="wsOcean" cx=".5" cy=".42" r=".8"><stop offset="0" stop-color="#8db3c2"/><stop offset=".55" stop-color="#6f98ad"/><stop offset="1" stop-color="#46718b"/></radialGradient>
+        <pattern id="wsWave" width="38" height="22" patternUnits="userSpaceOnUse"><path d="M3 7 q3 -2.6 6 0 t6 0"/><path d="M22 18 q3 -2.6 6 0 t6 0"/></pattern>
+        <pattern id="wsPaper" width="9" height="9" patternUnits="userSpaceOnUse"><rect width="9" height="9" fill="#f3e6c4" fill-opacity=".2"/><circle cx="2" cy="3" r=".45" fill="#6b4a24" fill-opacity=".18"/><circle cx="6.5" cy="7" r=".35" fill="#6b4a24" fill-opacity=".14"/><circle cx="7" cy="1.5" r=".3" fill="#fff" fill-opacity=".25"/></pattern>
+        <linearGradient id="wsBevel" x1="0" y1="0" x2=".7" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".22"/><stop offset=".45" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#3b2412" stop-opacity=".18"/></linearGradient>
         <radialGradient id="wsGloss" cx=".35" cy=".3" r=".7"><stop offset="0" stop-color="#fff" stop-opacity=".75"/><stop offset=".35" stop-color="#fff" stop-opacity=".12"/><stop offset=".7" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".35"/></radialGradient>
       </defs>
       <g class="ocean"><rect x="-200" y="-200" width="${W + 400}" height="${H + 400}" fill="url(#wsOcean)"/><rect x="-200" y="-200" width="${W + 400}" height="${H + 400}" fill="url(#wsWave)" class="waves"/>
@@ -497,18 +540,23 @@ export function mount(root) {
           <path d="M0 -40 L6 -6 L0 0 L-6 -6 Z M0 40 L6 6 L0 0 L-6 6 Z M-40 0 L-6 -6 L0 0 L-6 6 Z M40 0 L6 -6 L0 0 L6 6 Z" class="p1"/>
           <path d="M0 -40 L-6 -6 L0 0 Z M0 40 L-6 6 L0 0 Z M-40 0 L-6 6 L0 0 Z M40 0 L6 -6 L0 0 Z" class="p2"/>
           <path d="M-20 -20 L-3 -3 L0 0 Z M20 20 L3 3 Z M20 -20 L3 -3 Z M-20 20 L-3 3 Z" class="p3"/><circle r="3.2" class="c"/><text y="-45" class="n">N</text></g>
-        <g class="halo">${CONT.map((c) => `<path d="${OUTLINE[c.id]}"/>`).join('')}</g>
+        <g class="halo">${CONT.map((c) => `<path d="${OUTLINE[c.id]}"/>`).join('')}</g><g class="halo2">${CONT.map((c) => `<path d="${OUTLINE[c.id]}"/>`).join('')}</g>
+        ${SHIP}${SERPENT}
         <g class="shadow" transform="translate(1.6 2.4)">${CONT.map((c) => `<path d="${OUTLINE[c.id]}"/>`).join('')}</g>
       </g>
       <g class="seas">${SEA.map(([a, b]) => { const A = BY[a], B = BY[b]; if (a === 'ala' && b === 'vro') return `<path class="sea" d="M${A.x} ${A.y} L-4 ${A.y - 6}"/><path class="sea" d="M${B.x} ${B.y} L${W + 4} ${B.y - 10}"/>`; return `<path class="sea" d="M${A.x} ${A.y} L${B.x} ${B.y}"/>`; }).join('')}</g>
       <g class="ars">${AREAS.map((a) => `<path class="ar" data-id="${a.id}" d="${a.d}"/>`).join('')}</g>
+      <g class="edge">${AREAS.map((a) => `<path data-e="${a.id}" d="${a.d}"/>`).join('')}</g>
+      <g class="paper">${AREAS.map((a) => `<path d="${a.d}"/>`).join('')}</g>
       <g class="bevel">${AREAS.map((a) => `<path d="${a.d}"/>`).join('')}</g>
       <g class="outl">${CONT.map((c) => `<path d="${OUTLINE[c.id]}"/>`).join('')}</g>
+      <g class="cnames">${CNAMES.map(([id, x, y, r, sz]) => `<text x="${x}" y="${y}" transform="rotate(${r} ${x} ${y})" style="font-size:${sz}px">${CONT.find((c) => c.id === id).name}</text>`).join('')}</g>
       <g class="lbls">${AREAS.map((a) => `<text class="lbl ${a.c === 'eu' || ['jko', 'mam'].includes(a.id) ? 'sm' : ''}" x="${a.x}" y="${a.y + 15}">${esc(a.name)}</text>`).join('')}</g>
-      <g class="leg"><rect class="box" x="${LEG.x}" y="${LEG.y}" width="${LEG.w}" height="${30 + CONT.length * LEG.row}" rx="10"/><text class="t" x="${LEG.x + 12}" y="${LEG.y + 15}">Werelddelen · extra legers</text>
+      <g class="leg"><rect class="box" x="${LEG.x}" y="${LEG.y}" width="${LEG.w}" height="${30 + CONT.length * LEG.row}" rx="6"/><rect class="box2" x="${LEG.x + 4}" y="${LEG.y + 4}" width="${LEG.w - 8}" height="${22 + CONT.length * LEG.row}" rx="4"/><text class="t" x="${LEG.x + 12}" y="${LEG.y + 15}">Werelddelen · extra legers</text>
         ${CONT.map((c, i) => { const y = LEG.y + 30 + i * LEG.row + LEG.row / 2; return `<rect class="own" data-c="${c.id}" x="${LEG.x + 6}" y="${y - LEG.row / 2 + 2}" width="${LEG.w - 12}" height="${LEG.row - 4}" rx="6" stroke="transparent"/><rect class="sw" x="${LEG.x + 12}" y="${y - 6}" width="12" height="12" rx="3" fill="${c.color}"/><text class="n" x="${LEG.x + 30}" y="${y}">${c.name}</text><text class="b" x="${LEG.x + 130}" y="${y}">+${c.bonus}</text><text class="s" data-c="${c.id}" x="${LEG.x + LEG.w - 12}" y="${y}"></text>`; }).join('')}</g>
-      <g class="bds">${AREAS.map((a) => `<g class="bd" data-id="${a.id}"><ellipse class="sh" cx="${a.x + 0.8}" cy="${a.y + 2.2}" rx="9.4" ry="8.6"/><circle class="base" cx="${a.x}" cy="${a.y}" r="9"/><circle class="gl" cx="${a.x}" cy="${a.y}" r="8.2"/><text x="${a.x}" y="${a.y + 0.5}"></text></g>`).join('')}</g>
-    <g class="arrows" style="pointer-events:none"></g><g class="fx" style="pointer-events:none"></g>
+      <g class="arrows" style="pointer-events:none"></g>
+      <g class="bds">${AREAS.map((a) => `<g class="bd" data-id="${a.id}"><ellipse class="sh" cx="${a.x + 1}" cy="${a.y + 7}" rx="10" ry="3.8"/><ellipse class="base" cx="${a.x}" cy="${a.y + 6}" rx="8.6" ry="3.4"/><g class="fig" transform="translate(${a.x} ${a.y})"></g><circle class="tg" cx="${a.x + 8.4}" cy="${a.y + 1.5}" r="6"/><text x="${a.x + 8.4}" y="${a.y + 1.9}"></text></g>`).join('')}</g>
+    <g class="fx" style="pointer-events:none"></g>
     </svg><div class="ws-zoom"><button data-z="in">+</button><button data-z="out">−</button></div>
     </div><div class="ws-bar"></div>`;
     svg = el.querySelector('svg'); mapw = el.querySelector('.ws-mapw'); bar = el.querySelector('.ws-bar'); top = el.querySelector('.ws-top');
@@ -572,17 +620,21 @@ export function mount(root) {
       const c = hidden ? '#c9d3de' : col(g.owner[a.id]);
       bd.style.display = hidden ? 'none' : '';
       p.style.fill = hidden ? c : view === 'cont' ? CC[a.c] : c; p.classList.toggle('sel', g.sel === a.id || g.target === a.id); p.classList.toggle('can', can.has(a.id));
-      bd.querySelector('.base').style.fill = c;
+      bd.querySelector('.base').style.fill = c; bd.style.color = c;
+      const fig = bd.querySelector('.fig'), k = g.armies[a.id] >= 10 ? 'kanon' : g.armies[a.id] >= 5 ? 'ruiter' : 'soldaat';
+      if (fig.dataset.k !== k) { fig.dataset.k = k; fig.innerHTML = FIG[k]; }
+      svg.querySelector(`.edge [data-e="${a.id}"]`).style.stroke = hidden ? 'transparent' : shade(c, 0.62);
       if (!hidden && g.phase !== 'deal' && seen[a.id] != null && seen[a.id] !== g.owner[a.id]) taken(a.id, p, c);
       seen[a.id] = hidden ? null : g.owner[a.id]; bd.querySelector('text').textContent = g.armies[a.id]; bd.classList.toggle('sel', g.sel === a.id || g.target === a.id);
     }
     const myCards = me() >= 0 ? g.players[me()].cards.length : 0, canTrade = me() === cur && g.phase === 'place' && myCards >= 3;
     top.innerHTML = `<div class="ws-pls">${g.players.map((p, i) => `<div class="ws-pl ${i === cur ? 'now' : ''} ${p.out ? 'out' : ''}"><i style="background:${p.color}"></i>${p.ai ? '🤖 ' : ''}${esc(p.name)} <small>${areasOf(g, i).length}🗺️ ${p.cards.length ? p.cards.length + '🃏' : ''}</small></div>`).join('')}</div>`
-      + `<div class="ws-tb">${me() >= 0 ? `<button class="ws-btn ws-sm ${canTrade ? 'warn' : ''}" data-cards>🃏<span class="ln"> Kaartjes</span> ${myCards}</button>` : ''}${g.goal === 'missie' && me() >= 0 ? '<button class="ws-btn ws-sm" data-mis>🎯<span class="ln"> Missie</span></button>' : ''}<button class="ws-btn ws-sm" data-view>🎨<span class="ws-vl ln"> ${view === 'cont' ? 'Werelddelen' : 'Spelers'}</span></button><button class="ws-btn ws-sm" data-fast>${fast ? '⏩<span class="ln"> Snel</span>' : '▶<span class="ln"> Rustig</span>'}</button><button class="ws-btn ws-sm" data-new>Nieuw</button></div>`;
+      + `<div class="ws-tb">${me() >= 0 ? `<button class="ws-btn ws-sm ${canTrade ? 'warn' : ''}" data-cards>🃏<span class="ln"> Kaartjes</span> ${myCards}</button>` : ''}${g.goal === 'missie' && me() >= 0 ? '<button class="ws-btn ws-sm" data-mis>🎯<span class="ln"> Missie</span></button>' : ''}<button class="ws-btn ws-sm" data-view>🎨<span class="ws-vl ln"> ${view === 'cont' ? 'Werelddelen' : 'Spelers'}</span></button><button class="ws-btn ws-sm" data-fast>${fast ? '⏩<span class="ln"> Snel</span>' : '▶<span class="ln"> Rustig</span>'}</button><button class="ws-btn ws-sm ${ambOn ? '' : 'off'}" data-amb title="Zee en wind">${ambOn ? '🌊' : '🌊̸'}<span class="ln"> Zee</span></button><button class="ws-btn ws-sm" data-new>Nieuw</button></div>`;
     top.querySelector('[data-mis]')?.addEventListener('click', showMission);
     top.querySelector('[data-cards]')?.addEventListener('click', () => { S.tick(); cardsDialog(); });
     top.querySelector('[data-view]').addEventListener('click', () => { view = view === 'cont' ? 'pl' : 'cont'; store.set('ws-view', view); render(); });
     top.querySelector('[data-fast]').addEventListener('click', () => { fast = !fast; store.set('ws-fast', fast); render(); });
+    top.querySelector('[data-amb]').addEventListener('click', () => { ambOn = !ambOn; store.set('ws-amb', ambOn); ambSync(); render(); });
     top.querySelector('[data-new]').addEventListener('click', () => { if (confirm('Dit spel stoppen en een nieuw spel beginnen?')) { stopAll(); store.set(SAVE, null); g = null; setup(); } });
     // the continent box on the board: how many of its areas you hold, and who owns it whole
     const meI = me();
@@ -591,6 +643,7 @@ export function mount(root) {
       const mine = meI >= 0 ? as.filter((a) => g.owner[a.id] === meI).length : 0;
       const t = svg.querySelector(`.leg text.s[data-c="${c.id}"]`); t.textContent = whole ? `👑 ${g.players[o].name}` : `jij ${mine}/${as.length}`; t.style.fill = whole ? col(o) : '';
       svg.querySelector(`.leg rect.own[data-c="${c.id}"]`).setAttribute('stroke', whole ? col(o) : 'transparent');
+      svg.querySelectorAll('.outl path')[CONT.indexOf(c)].classList.toggle('gold', whole);
     }
     renderBar();
   }
@@ -608,6 +661,10 @@ export function mount(root) {
     path.classList.remove('took'); void path.getBBox(); path.classList.add('took');
     const bd = svg.querySelector(`.bd[data-id="${id}"]`); bd.classList.remove('pop'); void bd.getBBox(); bd.classList.add('pop');
     ring(id, color, true); setTimeout(() => ring(id, '#fff'), 180);
+    const a = BY[id], fx = svg.querySelector('.fx'), f = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+    f.setAttribute('class', 'flag'); f.setAttribute('transform', `translate(${a.x - 9} ${a.y + 6})`);
+    f.innerHTML = `<g class="fl"><path d="M0 0 V-24" stroke="#3b2412" stroke-width="1.4"/><circle cy="-24.5" r="1.3" fill="#e2b33c"/><path d="M0.6 -23.5 Q6 -26 12 -22.5 Q8 -19 12 -15.5 Q6 -18 0.6 -15.5 Z" fill="${color}" stroke="#3b2412" stroke-width=".7"/></g>`;
+    fx.appendChild(f); setTimeout(() => f.remove(), 2300);
   }
   // a piece that loses armies shakes
   function hit(id) {
@@ -815,7 +872,7 @@ export function mount(root) {
     const ex = b[0] - c[0], ey = b[1] - c[1], el2 = Math.hypot(ex, ey) || 1, hx = ex / el2, hy = ey / el2;
     const head = `${b[0] + hx * 3},${b[1] + hy * 3} ${b[0] - hx * 7 - hy * 5.5},${b[1] - hy * 7 + hx * 5.5} ${b[0] - hx * 7 + hy * 5.5},${b[1] - hy * 7 - hx * 5.5}`;
     const d = `M${a[0]} ${a[1]} Q${c[0]} ${c[1]} ${b[0] - hx * 5} ${b[1] - hy * 5}`;
-    layer.innerHTML = `<g class="arrow"><path class="ln" pathLength="1" d="${d}" stroke="#fff" stroke-width="6"/><path class="ln" pathLength="1" d="${d}" stroke="${color}" stroke-width="3.4"/><polygon class="hd" points="${head}" fill="${color}" stroke="#fff" stroke-width="1.4"/></g>`;
+    layer.innerHTML = `<g class="arrow"><path class="ln" pathLength="1" d="${d}" stroke="#2a1a0a" stroke-width="6.5" stroke-opacity=".85"/><path class="ln" pathLength="1" d="${d}" stroke="#f3e6c4" stroke-width="5"/><path class="ln" pathLength="1" d="${d}" stroke="${color}" stroke-width="3.4"/><polygon class="hd" points="${head}" fill="${color}" stroke="#fff" stroke-width="1.4"/></g>`;
   }
   const hideArrow = () => { const l = svg?.querySelector('.arrows'); if (l) l.innerHTML = ''; };
   // when the computer attacks you: you choose how many dice you defend with
@@ -924,8 +981,8 @@ export function mount(root) {
     if (g.phase === 'deal') { dealAnim(); return; }
     if (g.phase === 'setup') { render(); if (P().ai) aiSetup(); else if (g.players.filter((q) => !q.ai).length > 1) banner(`${P().name}: zet je startlegers neer`); return; }
     render();
-    if (P().ai) { S.enemyTurn(); aiTurn(); return; }
-    S.yourTurn();
+    if (P().ai) { S.enemyTurn(); AMB.war(true); aiTurn(); return; }
+    AMB.war(false); S.yourTurn();
     const humans = g.players.filter((p) => !p.ai && !p.out).length;
     if (humans > 1) banner(`${P().name} is aan de beurt`);
     if (P().cards.length >= 5) cardsDialog(); // straight away, before any army is placed
@@ -1031,6 +1088,7 @@ export function mount(root) {
   }
 
   function gameOver(w, lost = false) {
+    AMB.war(false);
     g.phase = 'over'; save(); render();
     const p = g.players[w];
     if (lost) {
@@ -1050,7 +1108,7 @@ export function mount(root) {
   function stopAll() { timers.forEach(clearTimeout); timers = []; busy = false; }
 
   setup();
-  const game = { destroy() { alive = false; stopAll(); save(); el.remove(); }, _dbg: () => ({ g, BY }) };
+  const game = { destroy() { alive = false; clearInterval(ambTimer); AMB.stop(); stopAll(); save(); el.remove(); }, _dbg: () => ({ g, BY }) };
   window.game = game;
   return game;
 }
