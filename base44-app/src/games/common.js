@@ -147,6 +147,12 @@ if (typeof window !== 'undefined') {
   for (const ev of ['touchend', 'click', 'keydown']) window.addEventListener(ev, wakeAudio, { capture: true, passive: true });
   document.addEventListener('visibilitychange', () => { if (!document.hidden && ac && ac.state !== 'running') ac.resume().catch(() => {}); });
 }
+// the shared audio context for games that make their own sounds; null while muted or before the first touch
+export function audio() {
+  if (!ac || store.get('muted', false)) return null;
+  if (ac.state !== 'running') ac.resume().catch(() => {});
+  return ac;
+}
 export function tone(freq = 440, dur = 0.12, type = 'sine', vol = 0.15, slide = 0) {
   if (!ac || store.get('muted', false)) return;
   if (ac.state !== 'running') ac.resume().catch(() => {});

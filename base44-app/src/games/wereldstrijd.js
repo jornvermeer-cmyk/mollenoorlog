@@ -2,7 +2,9 @@
 // A turn: get new armies (more for whole continents and for traded cards), attack with dice, then move once.
 // Our own twist: our own map of 42 areas, fixed card values (3 soldiers 4, 3 riders 6, 3 cannons 8, one of each 10)
 // and a short game: the first to hold 30 areas wins.
-import { injectCss, players as profiles, sfx, store, tone, wakeAudio, esc } from './common.js';
+import { injectCss, players as profiles, store, wakeAudio, esc, audio } from './common.js';
+import { player as soundPlayer } from './wereldstrijd-geluid.js';
+const S = soundPlayer(audio);
 import { W, H as MAPH, CONT, SEA, AREAS, OUTLINE } from './wereldstrijd-kaart.js';
 // the board is a bit taller than the map: under Africa there is a fixed box with the continents, like on a real board
 const H = MAPH + 137;
@@ -445,7 +447,7 @@ export function mount(root) {
       <div class="ws-row"><button class="ws-btn go" data-start style="font-size:22px;padding:14px 40px">Start!</button></div>
       <p style="font-size:13px;color:#7a6a52;text-align:center">Kaart: Natural Earth (publiek domein).</p>
     </div></div>`;
-    const set = (k, v) => { opt[k] = v; store.set('ws-opt', opt); sfx.tap?.(); setup(); };
+    const set = (k, v) => { opt[k] = v; store.set('ws-opt', opt); S.tick(); setup(); };
     el.querySelectorAll('[data-col]').forEach((b) => b.addEventListener('click', () => set('color', b.dataset.col)));
     el.querySelectorAll('[data-n]').forEach((b) => b.addEventListener('click', () => set('cpus', +b.dataset.n)));
     el.querySelectorAll('[data-lv]').forEach((b) => b.addEventListener('click', () => set('level', +b.dataset.lv)));
@@ -543,7 +545,7 @@ export function mount(root) {
     top.innerHTML = `<div class="ws-pls">${g.players.map((p, i) => `<div class="ws-pl ${i === cur ? 'now' : ''} ${p.out ? 'out' : ''}"><i style="background:${p.color}"></i>${p.ai ? '🤖 ' : ''}${esc(p.name)} <small>${areasOf(g, i).length}🗺️ ${p.cards.length ? p.cards.length + '🃏' : ''}</small></div>`).join('')}</div>`
       + `<div class="ws-tb">${me() >= 0 ? `<button class="ws-btn ws-sm ${canTrade ? 'warn' : ''}" data-cards>🃏<span class="ln"> Kaartjes</span> ${myCards}</button>` : ''}${g.goal === 'missie' && me() >= 0 ? '<button class="ws-btn ws-sm" data-mis>🎯<span class="ln"> Missie</span></button>' : ''}<button class="ws-btn ws-sm" data-view>🎨<span class="ws-vl ln"> ${view === 'cont' ? 'Werelddelen' : 'Spelers'}</span></button><button class="ws-btn ws-sm" data-fast>${fast ? '⏩<span class="ln"> Snel</span>' : '▶<span class="ln"> Rustig</span>'}</button><button class="ws-btn ws-sm" data-new>Nieuw</button></div>`;
     top.querySelector('[data-mis]')?.addEventListener('click', showMission);
-    top.querySelector('[data-cards]')?.addEventListener('click', () => { sfx.tap?.(); cardsDialog(); });
+    top.querySelector('[data-cards]')?.addEventListener('click', () => { S.tick(); cardsDialog(); });
     top.querySelector('[data-view]').addEventListener('click', () => { view = view === 'cont' ? 'pl' : 'cont'; store.set('ws-view', view); render(); });
     top.querySelector('[data-fast]').addEventListener('click', () => { fast = !fast; store.set('ws-fast', fast); render(); });
     top.querySelector('[data-new]').addEventListener('click', () => { if (confirm('Dit spel stoppen en een nieuw spel beginnen?')) { stopAll(); store.set(SAVE, null); g = null; setup(); } });
@@ -557,7 +559,7 @@ export function mount(root) {
     }
     renderBar();
   }
-  const btn = (label, cls, fn, dis = false) => { const b = document.createElement('button'); b.className = 'ws-btn ' + cls; b.innerHTML = label; b.disabled = dis; b.addEventListener('click', () => { if (!busy) { sfx.tap?.(); fn(); } }); return b; };
+  const btn = (label, cls, fn, dis = false) => { const b = document.createElement('button'); b.className = 'ws-btn ' + cls; b.innerHTML = label; b.disabled = dis; b.addEventListener('click', () => { if (!busy) { S.tick(); fn(); } }); return b; };
   // after a step changes, the "next step" button waits a moment, so a quick double tap cannot skip a step
   let lastPh = null, phT = 0;
   function lockFor(b) {
@@ -572,11 +574,11 @@ export function mount(root) {
     let t = null;
     const stop = (tapped) => {
       if (!t) return; clearTimeout(t); t = null; b.classList.remove('on');
-      if (tapped) { msg.innerHTML = '✋ <b>Houd de knop even vast</b> om je beurt te beëindigen.'; tone(260, 0.08, 'triangle', 0.05); }
+      if (tapped) { msg.innerHTML = '✋ <b>Houd de knop even vast</b> om je beurt te beëindigen.'; S.nope(); }
     };
     b.addEventListener('pointerdown', (e) => {
-      if (busy || b.disabled) return; e.preventDefault(); b.classList.add('on'); tone(440, 0.05, 'sine', 0.04);
-      t = setTimeout(() => { t = null; b.classList.remove('on'); if (!busy && alive) { sfx.tap?.(); fn(); } }, 650);
+      if (busy || b.disabled) return; e.preventDefault(); b.classList.add('on'); S.charge(650);
+      t = setTimeout(() => { t = null; b.classList.remove('on'); if (!busy && alive) { S.tick(); fn(); } }, 650);
     });
     b.addEventListener('pointerup', () => stop(true));
     b.addEventListener('pointerleave', () => stop(false)); b.addEventListener('pointercancel', () => stop(false));
@@ -651,14 +653,14 @@ export function mount(root) {
     if (g.phase === 'deal') return;
     if (g.phase === 'setup') {
       if (!mine) return flash('Dat gebied is niet van jou.');
-      g.sel = id; g.armies[id]++; g.left[g.cur]--; tone(520 + Math.random() * 80, 0.06, 'triangle', 0.08);
+      g.sel = id; g.armies[id]++; g.left[g.cur]--; S.place();
       if (g.left[g.cur] <= 0) setupDone(); else { save(); render(); }
       return;
     }
     if (g.phase === 'place') {
       if (!mine) return flash('Dat gebied is niet van jou.');
       if (P().cards.length >= 5) { cardsDialog(); return; }
-      g.sel = id; g.armies[id]++; g.reinf--; tone(520 + Math.random() * 80, 0.06, 'triangle', 0.08);
+      g.sel = id; g.armies[id]++; g.reinf--; S.place();
       if (g.reinf <= 0) placed(); else render();
       return;
     }
@@ -676,7 +678,7 @@ export function mount(root) {
       g.target = id; render();
     }
   }
-  function flash(t) { const m = bar.querySelector('.ws-msg'); if (m) m.innerHTML = `⚠️ ${esc(t)}`; tone(200, 0.12, 'square', 0.05); }
+  function flash(t) { const m = bar.querySelector('.ws-msg'); if (m) m.innerHTML = `⚠️ ${esc(t)}`; S.nope(); }
   function placed() { g.phase = 'attack'; g.sel = null; save(); render(); checkWin(); }
   // missions can also be finished by placing or moving armies
   function checkWin() { const w = winner(g); if (w != null && g.phase !== 'over') { gameOver(w); return true; } return false; }
@@ -702,7 +704,8 @@ export function mount(root) {
     const dice = [...box.querySelectorAll(aDone ? '.d .ws-die' : '.ws-die')];
     return new Promise((done) => {
       const ms = T(spinMs);
-      const tick = setInterval(() => { for (const d of dice) d.innerHTML = dieSvg(1 + Math.floor(Math.random() * 6)); tone(180 + Math.random() * 120, 0.02, 'square', 0.02); }, 80);
+      const tick = setInterval(() => { for (const d of dice) d.innerHTML = dieSvg(1 + Math.floor(Math.random() * 6)); }, 80);
+      if (ms) S.shake(ms);
       const land = () => {
         clearInterval(tick);
         const A = [...box.querySelectorAll('.a .ws-die')], D = [...box.querySelectorAll('.d .ws-die')];
@@ -712,7 +715,8 @@ export function mount(root) {
         for (let i = 0; i < m; i++) { if (r.a[i] > r.d[i]) { D[i].classList.add('lose'); A[i].classList.add('win'); } else { A[i].classList.add('lose'); D[i].classList.add('win'); } }
         A.slice(m).forEach((x) => x.classList.add('extra')); D.slice(m).forEach((x) => x.classList.add('extra'));
         box.querySelector('.res').innerHTML = [r.ld ? `${esc(g.players[dp].name)} verliest ${r.ld}` : '', r.la ? `${esc(g.players[ap].name)} verliest ${r.la}` : ''].filter(Boolean).join(' · ') + (r.won ? ' · <b style="color:#ffd23f">Veroverd!</b>' : '');
-        tone(300 + r.ld * 200, 0.1, 'square', 0.06);
+        S.land(aDone ? r.d.length : r.a.length + r.d.length);
+        setTimeout(() => { if (!alive) return; if (r.ld) S.clash(r.ld); if (r.la) S.block(r.la); if (r.won) setTimeout(() => alive && S.boom(r.out != null), 260); }, 230);
         rollT = setTimeout(() => box.remove(), T(2600) + 400);
         done();
       };
@@ -769,14 +773,15 @@ export function mount(root) {
         <div class="ws-defa">${dice}</div><div class="ws-defq" style="visibility:hidden"><p>Jij hebt daar ${g.armies[to]} legers. Met hoeveel dobbelstenen verdedig je?</p>
         <div class="ws-row"><button class="ws-btn" data-nd="1">🎲 1</button><button class="ws-btn go" data-nd="2">🎲🎲 2</button></div>
         <small>Jouw hoogste steen tegen de hoogste van de aanvaller. Bij gelijk wint de verdediger.</small></div>`;
-      mapw.appendChild(box); tone(520, 0.12, 'triangle', 0.08);
+      mapw.appendChild(box); S.alarm();
       const D = [...box.querySelectorAll('.ws-defa .ws-die')];
       const tick = setInterval(() => { for (const d of D) d.innerHTML = dieSvg(1 + Math.floor(Math.random() * 6)); }, 80);
+      if (T(800)) later(() => S.shake(T(800) - 350), 350);
       later(() => {
         clearInterval(tick);
-        pa.forEach((v, i) => { D[i].innerHTML = dieSvg(v); D[i].classList.remove('spin'); });
+        pa.forEach((v, i) => { D[i].innerHTML = dieSvg(v); D[i].classList.remove('spin'); }); S.land(pa.length);
         box.querySelector('.ws-defq').style.visibility = '';
-        box.querySelectorAll('[data-nd]').forEach((b) => b.addEventListener('click', () => { sfx.tap?.(); box.remove(); done(+b.dataset.nd); }));
+        box.querySelectorAll('[data-nd]').forEach((b) => b.addEventListener('click', () => { S.tick(); box.remove(); done(+b.dataset.nd); }));
       }, T(800) || 1);
     });
   }
@@ -786,7 +791,7 @@ export function mount(root) {
     ov.innerHTML = `<div class="ws-card"><h2>🃏 Nieuw kaartje!</h2><p>Je hebt deze beurt een gebied veroverd, dus je krijgt een kaartje.</p>
       <div class="ws-c on">${cardSvg(c, 150)}</div>
       <p style="font-size:14px">3 dezelfde of 3 verschillende kaartjes ruil je later in voor extra legers.</p></div>`;
-    el.appendChild(ov); sfx.win?.();
+    el.appendChild(ov); S.card();
     const close = () => ov.remove(); ov.addEventListener('click', close); later(close, T(3200) + 300);
   }
   let aiMsg = '';
@@ -801,7 +806,7 @@ export function mount(root) {
   }
   let busy = false;
   function conquered(r) {
-    sfx.win ? sfx.pop?.() : tone(880, 0.15);
+    later(() => S.fanfare(), 650);
     if (r.out != null) banner(`${g.players[r.out].name} is uitgeschakeld!`);
     const w = winner(g);
     if (w != null) { g.pending && moveIn(g, g.pending.max); return gameOver(w); }
@@ -829,12 +834,12 @@ export function mount(root) {
       if (!alive || !g || g.phase !== 'deal') return;
       g.dealt = i + 1; render();
       const bd = svg.querySelector(`.bd[data-id="${g.dealOrder[i]}"]`); bd.classList.remove('pop'); void bd.getBBox(); bd.classList.add('pop');
-      if (!skipDeal) tone(440 + (g.owner[g.dealOrder[i]] * 70), 0.05, 'triangle', 0.06);
+      if (!skipDeal) S.card(true);
       await dwait(250);
     }
     await dwait(600);
     if (!alive || !g || g.phase !== 'deal') return;
-    g.phase = 'setup'; g.sel = null; save(); sfx.win?.();
+    g.phase = 'setup'; g.sel = null; save(); S.drums();
     if (g.goal === 'missie') showMission();
     banner(`Iedereen zet nu zijn startlegers neer. ${g.players[g.cur].name} begint!`);
     turn();
@@ -848,7 +853,7 @@ export function mount(root) {
     busy = true; render();
     await wait(300);
     while (alive && g && g.phase === 'setup' && g.left[g.cur] > 0) {
-      const id = setupPlaceOne(g, g.cur); g.sel = id; render(); tone(380, 0.04, 'triangle', 0.05);
+      const id = setupPlaceOne(g, g.cur); g.sel = id; render(); S.place(true);
       await wait(fast ? 60 : 140);
     }
     busy = false;
@@ -864,7 +869,8 @@ export function mount(root) {
     if (g.phase === 'deal') { dealAnim(); return; }
     if (g.phase === 'setup') { render(); if (P().ai) aiSetup(); else if (g.players.filter((q) => !q.ai).length > 1) banner(`${P().name}: zet je startlegers neer`); return; }
     render();
-    if (P().ai) { aiTurn(); return; }
+    if (P().ai) { S.enemyTurn(); aiTurn(); return; }
+    S.yourTurn();
     const humans = g.players.filter((p) => !p.ai && !p.out).length;
     if (humans > 1) banner(`${P().name} is aan de beurt`);
     if (P().cards.length >= 5) cardsDialog(); // straight away, before any army is placed
@@ -894,11 +900,11 @@ export function mount(root) {
         ${must ? '<p style="color:#c2410c"><b>Je hebt 5 of meer kaartjes: je moet er nu 3 inwisselen.</b></p>' : ''}
         <div class="ws-cards">${p.cards.map((c, i) => `<div class="ws-c ${pick.includes(i) ? 'on' : ''}" data-i="${i}">${cardSvg(c)}</div>`).join('')}</div>
         <div class="ws-row"><button class="ws-btn go" data-t ${v ? '' : 'disabled'}>Inwisselen${v ? ` voor ${v}` : ''}</button>${must ? '' : '<button class="ws-btn" data-x>Later</button>'}</div></div>`;
-      ov.querySelectorAll('[data-i]').forEach((c) => c.addEventListener('click', () => { const i = +c.dataset.i; pick = pick.includes(i) ? pick.filter((x) => x !== i) : pick.length < 3 ? [...pick, i] : pick; sfx.tap?.(); draw(); }));
+      ov.querySelectorAll('[data-i]').forEach((c) => c.addEventListener('click', () => { const i = +c.dataset.i; pick = pick.includes(i) ? pick.filter((x) => x !== i) : pick.length < 3 ? [...pick, i] : pick; S.tick(); draw(); }));
       ov.querySelector('[data-t]').addEventListener('click', () => {
         if (!canTrade()) { ov.remove(); return; }
         const got = trade(g, pi, pick); if (!got) return;
-        sfx.win?.(); ov.remove(); save();
+        S.trade(); ov.remove(); save();
         if (p.cards.length >= 5) cardsDialog();
         render();
       });
@@ -920,7 +926,7 @@ export function mount(root) {
     aiMsg = `${who} zet ${g.reinf} nieuwe legers neer…`; render();
     while (alive && g.reinf > 0) {
       const id = aiPlaceTarget(g, pi), n = Math.min(g.reinf, Math.max(1, Math.ceil(g.reinf / 2)));
-      g.armies[id] += n; g.reinf -= n; g.sel = id; render(); tone(420, 0.05, 'triangle', 0.05); await wait(700);
+      g.armies[id] += n; g.reinf -= n; g.sel = id; render(); S.place(true); await wait(700);
     }
     g.phase = 'attack'; g.sel = null; render();
     if (checkWin()) { busy = false; return; }
@@ -931,7 +937,7 @@ export function mount(root) {
       const dp = g.owner[pr.to], human = !g.players[dp].ai;
       g.sel = pr.from; g.target = pr.to;
       aiMsg = `${who} valt <b>${esc(BY[pr.to].name)}</b> (<span style="color:${col(dp)}">${esc(g.players[dp].name)}</span>) aan vanuit <b>${esc(BY[pr.from].name)}</b>!`;
-      render(); showArrow(pr.from, pr.to, p.color); tone(330, 0.15, 'sawtooth', 0.05);
+      render(); showArrow(pr.from, pr.to, p.color); S.drums();
       await zoomPair(pr.from, pr.to); await wait(500);
       let ended = false;
       while (alive && g.armies[pr.from] >= 2 && g.owner[pr.to] !== pi && g.armies[pr.from] > g.armies[pr.to] - 1) {
@@ -975,7 +981,7 @@ export function mount(root) {
     if (lost) {
       const ov = document.createElement('div'); ov.className = 'ws-ov';
       ov.innerHTML = `<div class="ws-card" style="text-align:center"><h2>😵 Je bent veroverd!</h2><p>${esc(p.name)} heeft je laatste gebied ingenomen, in ronde ${g.round}. Volgende keer beter!</p><div class="ws-row"><button class="ws-btn go" data-again>Nog een keer</button></div></div>`;
-      el.appendChild(ov); sfx.lose?.();
+      el.appendChild(ov); S.defeat();
       ov.querySelector('[data-again]').addEventListener('click', () => { g = null; setup(); });
       return;
     }
@@ -983,7 +989,7 @@ export function mount(root) {
     ov.innerHTML = `<div class="ws-card" style="text-align:center"><h2>🏆 ${esc(p.name)} wint!</h2><p>${g.goal === 'missie' && p.mission ? `Missie gehaald: <b>${esc(missionText(g, p.mission))}</b><br>` : ''}${g.goal === 'snel' ? `Als eerste ${snel(g)} gebieden, in` : g.goal === 'missie' ? 'In' : 'De hele wereld veroverd, in'} ${g.round} rondes.</p>
       ${g.goal === 'missie' ? `<p style="font-size:14px">${g.players.map((q) => `${esc(q.name)}: ${esc(missionText(g, q.mission))}`).join('<br>')}</p>` : ''}<div class="ws-row"><button class="ws-btn go" data-again>Nog een keer</button></div></div>`;
     el.appendChild(ov);
-    if (!p.ai) sfx.win?.(); else sfx.lose?.();
+    if (!p.ai) S.victory(); else S.defeat();
     ov.querySelector('[data-again]').addEventListener('click', () => { g = null; setup(); });
   }
   function stopAll() { timers.forEach(clearTimeout); timers = []; busy = false; }
