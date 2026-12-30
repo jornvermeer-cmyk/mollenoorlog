@@ -1,3 +1,4 @@
+// Leerhoek: reads aloud with the most natural Dutch voice on the device; parents can pick another voice.
 import { createFileRoute } from "@tanstack/react-router";
 import { GameShell } from "@/components/GameShell";
 import { mount } from "@/games/leerhoek";
