@@ -7,6 +7,7 @@ import { AuthProvider } from "@/lib/AuthContext";
 import { Base44Scripts } from "base44:document";
 import appCss from "@/index.css?url";
 import { countUsage } from "@/lib/usage";
+import { keepUpToDate } from "@/lib/update";
 
 export const Route = createRootRoute({
   // Per-page <title>/meta come from each route's head(); this is the shared base.
@@ -47,6 +48,8 @@ function RootComponent() {
   }, []);
   // anonymous count of devices and home-screen installs
   useEffect(() => countUsage(), []);
+  // a newer version online: load it the next time the main menu shows
+  useEffect(() => keepUpToDate(), []);
   return (
     <AuthProvider>
       <Outlet />
