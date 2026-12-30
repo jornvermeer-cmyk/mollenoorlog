@@ -690,3 +690,24 @@ export function WorldArt() {
     </Svg>
   );
 }
+
+export function RestaurantArt() {
+  return (
+    <Svg>
+      <rect x="0" y="0" width="160" height="120" fill="#fff4e2" />
+      {[0, 1, 2, 3, 4, 5, 6, 7].map((i) => <rect key={i} x={i * 20} y="0" width="10" height="120" fill="#e63946" opacity=".12" />)}
+      <Shadow x={62} y={108} rx={50} />
+      <ellipse cx="62" cy="86" rx="48" ry="16" fill="#fff" stroke={O} strokeWidth="3" />
+      <ellipse cx="62" cy="84" rx="32" ry="9" fill="#f2efe8" />
+      <text x="62" y="88" fontSize="40" textAnchor="middle">🍕</text>
+      <g transform="rotate(8 126 56)">
+        <rect x="102" y="14" width="48" height="66" rx="5" fill="#fffdf7" stroke={O} strokeWidth="3" />
+        {[0, 1, 2, 3].map((i) => <path key={i} d={`M110 ${32 + i * 12} H142`} stroke="#9fc3e6" strokeWidth="2.5" />)}
+        <text x="108" y="30" fontSize="11">🍦</text><text x="108" y="54" fontSize="11">🥤</text>
+        <rect x="100" y="8" width="52" height="9" rx="3" fill="#e63946" stroke={O} strokeWidth="2.5" />
+      </g>
+      <path d="M96 100 L132 64" stroke="#ffd23f" strokeWidth="7" strokeLinecap="round" /><path d="M132 64 L138 58" stroke="#f2a0a0" strokeWidth="7" strokeLinecap="round" />
+      <text x="16" y="38" fontSize="30">🛎️</text>
+    </Svg>
+  );
+}
