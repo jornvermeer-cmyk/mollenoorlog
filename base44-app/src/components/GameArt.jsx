@@ -711,3 +711,27 @@ export function RestaurantArt() {
     </Svg>
   );
 }
+
+export function FortArt() {
+  return (
+    <Svg>
+      <rect x="0" y="0" width="160" height="120" fill="#e8f0f7" />
+      <path d="M70 120 Q60 80 80 50" stroke="#c9d4df" strokeWidth="22" fill="none" />
+      {[[12, 30], [22, 92], [146, 40], [140, 100]].map(([x, y]) => <g key={x}><path d={`M${x} ${y - 18} L${x - 11} ${y + 4} H${x + 11}Z`} fill="#244d40" stroke={O} strokeWidth="2" /><path d={`M${x} ${y - 18} L${x - 5} ${y - 8} H${x + 5}Z`} fill="#fff" /></g>)}
+      <Shadow x={78} y={58} rx={34} />
+      <rect x="54" y="30" width="48" height="26" fill="#7c5a3a" stroke={O} strokeWidth="2.5" />
+      <path d="M48 32 L78 10 L108 32Z" fill="#f7fbff" stroke={O} strokeWidth="2.5" />
+      <rect x="72" y="40" width="10" height="16" fill="#3a2a1e" />
+      <path d="M78 10 V0" stroke={O} strokeWidth="2" /><path d="M78 0 H92 L90 6 H78Z" fill="#2f6fd6" />
+      <rect x="20" y="52" width="18" height="30" fill="#7d8794" stroke={O} strokeWidth="2.5" />
+      <path d="M18 52 H40" stroke="#fff" strokeWidth="4" /><path d="M16 46 Q29 36 42 46" stroke="#3a5fb0" strokeWidth="3.5" fill="none" />
+      <rect x="104" y="72" width="34" height="34" fill="#fff" fillOpacity=".5" stroke="#fff" strokeWidth="3" strokeDasharray="7 5" />
+      <text x="121" y="92" fontSize="15" fontWeight="900" textAnchor="middle" fill="#fff" stroke={O} strokeWidth="1">15</text>
+      <circle cx="121" cy="100" r="4" fill="#f2c234" stroke={O} strokeWidth="1.2" />
+      <circle cx="78" cy="88" r="8" fill="#3a6fd8" stroke={O} strokeWidth="2" /><circle cx="78" cy="78" r="5.5" fill="#b9c4d0" stroke={O} strokeWidth="2" />
+      <path d="M85 86 L98 76" stroke="#e6edf5" strokeWidth="3" />
+      {[[40, 104], [52, 110], [30, 112]].map(([x, y]) => <g key={x}><circle cx={x} cy={y} r="6" fill="#d63a3a" stroke={O} strokeWidth="1.8" /><circle cx={x} cy={y - 7} r="4" fill="#6b707a" stroke={O} strokeWidth="1.5" /></g>)}
+      {[[62, 100], [96, 64], [56, 76]].map(([x, y]) => <circle key={x} cx={x} cy={y} r="3.5" fill="#f2c234" stroke={O} strokeWidth="1.2" />)}
+    </Svg>
+  );
+}

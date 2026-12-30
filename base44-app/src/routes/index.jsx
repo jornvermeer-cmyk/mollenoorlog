@@ -1,7 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { Mole } from "@/components/Brand";
 import {
-  WorldArt, IslandArt, TowerArt, CardsArt, FruitArt, DokuArt, TubesArt, PenguinArt, MinerArt, MarbleArt, BowArt, SledArt, TossArt, WallArt, HeadsArt, MotoArt, BallArt, PlayArt, RestaurantArt, LearnArt, PinballArt, BoomerArt, StapelArt, MergeArt, SnakeArt, RunnerArt, MarshDuckArt, BeeArt, SwitchArt, BlocksArt, TileArt, MemoryArt, CardsSolArt, DominoArt, LudoArt, DroneArt, GuessArt, ArenaArt, SweetsArt,
+  WorldArt, IslandArt, TowerArt, CardsArt, FruitArt, DokuArt, TubesArt, PenguinArt, MinerArt, MarbleArt, BowArt, SledArt, TossArt, WallArt, HeadsArt, MotoArt, BallArt, PlayArt, RestaurantArt, FortArt, LearnArt, PinballArt, BoomerArt, StapelArt, MergeArt, SnakeArt, RunnerArt, MarshDuckArt, BeeArt, SwitchArt, BlocksArt, TileArt, MemoryArt, CardsSolArt, DominoArt, LudoArt, DroneArt, GuessArt, ArenaArt, SweetsArt,
 } from "@/components/GameArt";
 import { useEffect, useState } from "react";
 import { parental } from "@/games/common";
@@ -52,6 +52,7 @@ const GAMES = [
   { to: "/fruitstapel", cat: "puzzel", name: "Appels & Peren", text: "Twee dezelfde fruitjes worden groter. Van bes tot watermeloen!", bg: "from-[#ffd27a] to-[#e0782a]", Art: FruitArt },
   { to: "/dierdoku", cat: "puzzel", name: "Beestenboel", text: "Sudoku met dieren. Elk dier één keer per rij, kolom en blok.", bg: "from-[#8ee6c4] to-[#13876a]", Art: DokuArt },
   { to: "/kleurkaart", cat: "bord", name: "Trio", text: "Leg dezelfde kleur of hetzelfde teken. Wie het eerst geen kaarten meer heeft wint.", bg: "from-[#45c486] to-[#14724a]", Art: CardsArt },
+  { to: "/wintervesting", cat: "bouw", name: "Wintervesting", text: "Loop met je ridder rond je burcht in de sneeuw. Raap munten op, bouw torens, een katapult en een kazerne, en hou de golven vijanden tegen!", bg: "from-[#dbe8f5] to-[#3b6fa8]", Art: FortArt },
   { to: "/muurwacht", cat: "bouw", name: "De Nachtwacht", text: "Boogschutters op drie muren houden de vijand tegen. Verdien munten en koop meer schutters en betere pijlen!", bg: "from-[#d9b98a] to-[#6b4a2b]", Art: WallArt },
   { to: "/goudhaak", cat: "bouw", name: "Goudgraai", text: "Laat de grijper zakken en graai goud en diamanten uit de diepe mijn. Koop dynamiet en een spierdrankje in de winkel!", bg: "from-[#f0b04a] to-[#8a5228]", Art: MinerArt },
   { to: "/knikkerkikker", cat: "puzzel", name: "Bellenblaas", text: "Blaas zeepbellen in de rij. Drie of meer dezelfde? Plop! Voor ze de schelp in rollen.", bg: "from-[#3fb7e0] to-[#0b3d6b]", Art: MarbleArt },
