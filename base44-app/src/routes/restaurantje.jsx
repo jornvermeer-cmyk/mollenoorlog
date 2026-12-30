@@ -1,4 +1,4 @@
-// Restaurantje: play restaurant for young children; take orders with pictures, keep the order lists, and pay with play money or a play card.
+// Restaurantje: pretend restaurant for young children; take orders with pictures, keep the order lists, and pay with play money or a play card.
 import { createFileRoute } from "@tanstack/react-router";
 import { GameShell } from "@/components/GameShell";
 import { mount } from "@/games/restaurantje";
