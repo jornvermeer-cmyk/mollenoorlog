@@ -3,6 +3,7 @@
 // counting (how many do you see?) and a maze (drag the ball with a finger to the little house at the exit).
 import { clamp, injectCss, sfx, store, tone, wakeAudio } from './common.js';
 import { EXTRA, THEMES, OLD_THEMES } from './kleurplaten.js';
+import { speakWith } from './voices.js';
 
 const TAU = Math.PI * 2;
 const CSS = `
@@ -212,10 +213,7 @@ function speak(text) {
   try {
     if (!window.speechSynthesis || store.get('muted', false)) return;
     speechSynthesis.cancel();
-    const u = new SpeechSynthesisUtterance(text); u.lang = 'nl-NL'; u.rate = 0.9; u.pitch = 1.15;
-    const v = speechSynthesis.getVoices().find((x) => x.lang && x.lang.toLowerCase().startsWith('nl'));
-    if (v) u.voice = v;
-    speechSynthesis.speak(u);
+    speakWith(text, { rate: 0.95 });
   } catch { /* no voice */ }
 }
 // a soft xylophone sound

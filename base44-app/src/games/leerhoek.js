@@ -8,6 +8,7 @@ import { clamp, esc, injectCss, sfx, store, tone, wakeAudio } from './common.js'
 import { DOMAINS, SECTIONS, blank, next, placeResult, question, record, status, summary, SKILL, clockWords, STRANDS } from './leer-core.js';
 import { NL, EU, WORLD } from './leer-kaart.js';
 import { WORD_PIC } from './leer-taal.js';
+import { bestVoice, chooseVoice, chosenName, speakWith, voiceLabel, voicesFor } from './voices.js';
 import { LETTER_WORD, glyph as glyphFor } from './leer-schrift.js';
 
 const CSS = `
@@ -149,25 +150,12 @@ const ROUND = { schrijven: 5, cijfers: 5, woorden: 3 }; // other parts: 8 tasks 
 const MAPS = { NL, EU, WORLD };
 
 // ---------- speaking (the device's own Dutch voice, if it has one) ----------
-let voice = null, voiceEn = null;
-function findVoice() {
-  try {
-    const vs = speechSynthesis.getVoices();
-    voice = vs.find((v) => v.lang === 'nl-NL') || vs.find((v) => /^nl/i.test(v.lang)) || null;
-    voiceEn = vs.find((v) => v.lang === 'en-GB') || vs.find((v) => /^en/i.test(v.lang)) || null;
-  } catch { voice = null; }
-}
+let voice = null;
+function findVoice() { voice = bestVoice('nl'); }
 function say(text, lang = 'nl') {
   if (!text || store.get('muted', false)) return;
-  try {
-    if (!voice) findVoice();
-    const vc = lang === 'en' ? voiceEn : voice;
-    if (!vc) return; // no voice for this language on this device: the text is on screen anyway
-    speechSynthesis.cancel();
-    const u = new SpeechSynthesisUtterance(text);
-    u.voice = vc; u.lang = vc.lang; u.rate = 0.88; u.pitch = 1.08;
-    speechSynthesis.speak(u);
-  } catch { /* no speech */ }
+  if (lang !== 'en' && !voice) findVoice();
+  speakWith(text, { lang, rate: 0.92 }); // no voice for this language on this device: the text is on screen anyway
 }
 
 // ---------- a clock face ----------
@@ -629,6 +617,17 @@ export function mount(root) {
     el.querySelectorAll('[data-v]').forEach((x) => x.addEventListener('click', () => (+x.dataset.v === right ? ouders() : home())));
     el.querySelector('[data-home]').addEventListener('click', home);
   }
+  function voiceCard() {
+    const vs = voicesFor('nl'), cur = chosenName('nl'), best = vs[0];
+    const tip = `<div class="lbl">Klinkt de stem als een robot?</div><div class="none" style="opacity:.85;line-height:1.4">
+      <b>iPad / iPhone:</b> Instellingen → Toegankelijkheid → Gesproken materiaal → Stemmen → Nederlands. Download daar een stem met "Verbeterd" of "Premium" (bijvoorbeeld Claire of Xander) en open de app daarna opnieuw.<br>
+      <b>Android:</b> installeer of werk "Spraakservices van Google" bij in de Play Store. Kies dan bij Instellingen → Toegankelijkheid → Tekst-naar-spraak de spraakengine van Google en download de Nederlandse stem.</div>`;
+    if (!vs.length) return `<div class="card"><h3>🔊 Voorleesstem</h3><div class="none">Dit apparaat heeft (nog) geen Nederlandse stem. De opdrachten staan ook als tekst in beeld.</div>${tip}</div>`;
+    return `<div class="card"><h3>🔊 Voorleesstem <small>${vs.length} Nederlandse stem${vs.length > 1 ? 'men' : ''} op dit apparaat</small></h3>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><select data-voice style="flex:1;min-width:200px;min-height:48px;border-radius:12px;border:2px solid #e6dcc6;font:800 15px Nunito,sans-serif;padding:0 8px">
+        <option value="">Automatisch (${esc(best.name)})</option>${vs.map((v) => `<option value="${esc(v.name)}" ${v.name === cur ? 'selected' : ''}>${esc(voiceLabel(v))}</option>`).join('')}</select>
+        <button class="lh-par" data-try>▶ Probeer</button></div>${tip}</div>`;
+  }
   function ouders() {
     clearScreen();
     const sum = summary(st);
@@ -638,6 +637,7 @@ export function mount(root) {
     const NAMES = { nieuw: 'nog niet gedaan', oefenen: 'aan het oefenen', goed: 'kan het', makkelijk: 'gaat makkelijk ⭐', overgeslagen: 'overgeslagen (te makkelijk)', aandacht: 'heeft aandacht nodig' };
     el.innerHTML = `<div class="lh-ouder"><h2>👪 Zo gaat het</h2>
       <div class="card"><h3>Deze week geoefend <small>minuten per dag</small></h3><div class="week">${days.map((d, i) => `<div><span>${mins[i] || ''}</span><i style="height:${(mins[i] / maxM) * 60}px"></i>${d.l}</div>`).join('')}</div></div>
+      ${voiceCard()}
       <p class="lh-note2">Tik op een onderdeel voor details. Met de knop zet je een onderdeel aan of uit voor dit kind.</p>
       ${sum.map((x) => `<details class="card"><summary><h3>${x.domain.emoji} ${x.domain.name}<small>${x.done} van ${x.total}${x.attention.length ? ` · <b class="att">${x.attention.length} aandacht</b>` : ''}</small></h3><label class="sw" onclick="event.stopPropagation()"><input type="checkbox" data-on="${x.domain.id}" ${off.includes(x.domain.id) ? '' : 'checked'}><span></span></label></summary>
         <div class="lbl">Gaat makkelijk</div>${x.easy.length ? `<div class="chips">${x.easy.map((l) => `<span class="makkelijk">${l}</span>`).join('')}</div>` : '<div class="none">Nog niets opvallends.</div>'}
@@ -647,6 +647,9 @@ export function mount(root) {
       <p class="lh-note2">Kaarten: Natural Earth (publiek domein). De voortgang wordt per apparaat en per speler bewaard.</p>
       <div class="row" style="display:flex;gap:10px;flex-wrap:wrap;justify-content:center"><button class="lh-par" data-home>🏠 Terug</button><button class="lh-par" data-reset style="background:#b91c1c;box-shadow:0 4px 0 #7f1d1d">Opnieuw beginnen</button></div></div>`;
     el.querySelector('[data-home]').addEventListener('click', home);
+    const vsel = el.querySelector('[data-voice]');
+    if (vsel) vsel.addEventListener('change', () => { chooseVoice('nl', vsel.value); findVoice(); speakWith('Hoi! Zo klink ik. Zullen we samen oefenen?'); });
+    el.querySelector('[data-try]')?.addEventListener('click', () => { findVoice(); if (!speakWith('Hoi! Zo klink ik. Zullen we samen oefenen?')) alert('Dit apparaat heeft geen Nederlandse stem.'); });
     el.querySelectorAll('[data-on]').forEach((c) => c.addEventListener('change', () => {
       const o = new Set(store.get('leer-off', []));
       if (c.checked) o.delete(c.dataset.on); else o.add(c.dataset.on);
