@@ -1,4 +1,4 @@
-// Keep every device on the newest version. A home-screen app on an iPad can stay open for days and keeps
+// Keeps every device on the newest version. A home-screen app on an iPad can stay open for days and keeps
 // running the version it started with (and its game files stay in the browser cache), so a new version would
 // never show. This looks now and then whether a newer version is online; if so it reloads, but only on the
 // main menu, never in the middle of a game.
