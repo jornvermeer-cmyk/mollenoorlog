@@ -511,7 +511,7 @@ export function mount(root, { difficulty = 0 } = {}) {
       if (!drag.moved && Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) < 6) return;
       if (!drag.moved) { drag.moved = true; drag.lx = e.clientX; return; }
       const dx = e.clientX - drag.lx; drag.lx = e.clientX;
-      const k = 0.0012 + Math.min(0.005, Math.abs(dx) * 0.00035);
+      const k = 0.0035 + Math.min(0.01, Math.abs(dx) * 0.0008);
       G.aim += dx * k;
       const now = performance.now(); drag.hist.push([now, G.aim]); while (drag.hist.length > 2 && now - drag.hist[1][0] > 300) drag.hist.shift();
     }
