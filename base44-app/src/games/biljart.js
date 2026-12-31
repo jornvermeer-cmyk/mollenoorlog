@@ -500,15 +500,33 @@ export function mount(root, { difficulty = 0 } = {}) {
     const r = cv.getBoundingClientRect(), [x, y] = toTable(e.clientX - r.left, e.clientY - r.top);
     try { cv.setPointerCapture(e.pointerId); } catch { /* */ }
     if (G.phase === 'place' && Math.hypot(x - G.cue.x, y - G.cue.y) < G.R * 3.2) { drag = { kind: 'ball', id: e.pointerId }; return; }
-    drag = { kind: 'aim', id: e.pointerId }; aimAt(x, y);
+    drag = { kind: 'aim', id: e.pointerId, sx: e.clientX, sy: e.clientY, lx: e.clientX, t0: performance.now(), moved: false, x, y, hist: [[performance.now(), G.aim]] };
   });
   cv.addEventListener('pointermove', (e) => {
     if (!drag || e.pointerId !== drag.id) return;
     const r = cv.getBoundingClientRect(), [x, y] = toTable(e.clientX - r.left, e.clientY - r.top);
     if (drag.kind === 'ball') { if (validCue(x, y)) { G.cue.x = x; G.cue.y = y; } else { const nx = clamp(x, G.R, G.L - G.R), ny = clamp(y, G.R, G.Wd - G.R); if (validCue(nx, ny)) { G.cue.x = nx; G.cue.y = ny; } } }
-    else aimAt(x, y);
+    else {
+      // drag left or right anywhere to turn the cue; slow movements turn it very finely
+      if (!drag.moved && Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) < 6) return;
+      if (!drag.moved) { drag.moved = true; drag.lx = e.clientX; return; }
+      const dx = e.clientX - drag.lx; drag.lx = e.clientX;
+      const k = 0.0012 + Math.min(0.005, Math.abs(dx) * 0.00035);
+      G.aim += dx * k;
+      const now = performance.now(); drag.hist.push([now, G.aim]); while (drag.hist.length > 2 && now - drag.hist[1][0] > 300) drag.hist.shift();
+    }
   });
-  const endDrag = (e) => { if (drag && e.pointerId === drag.id) drag = null; };
+  const endDrag = (e) => {
+    if (!drag || e.pointerId !== drag.id) return;
+    if (drag.kind === 'aim') {
+      const now = performance.now();
+      // a quick tap: point the cue at that spot
+      if (!drag.moved && now - drag.t0 < 400 && e.type === 'pointerup') aimAt(drag.x, drag.y);
+      // lifting a finger wobbles it a little: use where the cue was just before
+      else if (drag.moved) { let a = drag.hist[0][1]; for (const [t2, v] of drag.hist) if (now - t2 >= 90) a = v; G.aim = a; }
+    }
+    drag = null;
+  };
   cv.addEventListener('pointerup', endDrag); cv.addEventListener('pointercancel', endDrag);
   function aimAt(x, y) { if (Math.hypot(x - G.cue.x, y - G.cue.y) > G.R * 1.5) G.aim = Math.atan2(y - G.cue.y, x - G.cue.x); }
   // fine-tune buttons: hold to keep turning
@@ -519,12 +537,12 @@ export function mount(root, { difficulty = 0 } = {}) {
     b.addEventListener('pointerdown', go); b.addEventListener('pointerup', stop); b.addEventListener('pointerleave', stop); b.addEventListener('pointercancel', stop);
   });
   // the power bar: drag to the right, let go to shoot
-  let pw = null;
-  powEl.addEventListener('pointerdown', (e) => { if (!G || P().ai || (G.phase !== 'aim' && G.phase !== 'place')) return; pw = e.pointerId; try { powEl.setPointerCapture(e.pointerId); } catch { /* */ } G.power = 0; setPow(e); });
+  let pw = null, powHist = [];
+  powEl.addEventListener('pointerdown', (e) => { if (!G || P().ai || (G.phase !== 'aim' && G.phase !== 'place')) return; pw = e.pointerId; try { powEl.setPointerCapture(e.pointerId); } catch { /* */ } G.power = 0; powHist = []; setPow(e); });
   powEl.addEventListener('pointermove', (e) => { if (pw === e.pointerId) setPow(e); });
-  powEl.addEventListener('pointerup', (e) => { if (pw !== e.pointerId) return; pw = null; if (G.power > 0.03) shoot(G.power); else { G.power = 0; powB.style.width = '0'; } });
+  powEl.addEventListener('pointerup', (e) => { if (pw !== e.pointerId) return; pw = null; const now = performance.now(); for (const [t2, v] of powHist) if (now - t2 >= 90) G.power = v; if (G.power > 0.03) shoot(G.power); else { G.power = 0; powB.style.width = '0'; } });
   powEl.addEventListener('pointercancel', () => { pw = null; G.power = 0; powB.style.width = '0'; });
-  function setPow(e) { const r = powEl.getBoundingClientRect(); G.power = clamp((e.clientX - r.left - 8) / (r.width - 16), 0, 1); powB.style.width = `${G.power * 100}%`; powTxt.textContent = G.power > 0.03 ? `${Math.round(G.power * 100)}%` : 'Sleep om te stoten ➜'; }
+  function setPow(e) { const r = powEl.getBoundingClientRect(); G.power = clamp((e.clientX - r.left - 8) / (r.width - 16), 0, 1); powHist.push([performance.now(), G.power]); if (powHist.length > 30) powHist.shift(); powB.style.width = `${G.power * 100}%`; powTxt.textContent = G.power > 0.03 ? `${Math.round(G.power * 100)}%` : 'Sleep om te stoten ➜'; }
   el.querySelector('.bj-menu').addEventListener('click', () => { if (!G || G.over) return home(); dialog(el, { title: 'Stoppen?', text: 'Wil je terug naar de keuze van het spel?', buttons: [{ label: 'Ja, stoppen', onClick: home }, { label: 'Verder spelen', alt: true }] }); });
 
   // ---------- the top bar ----------
@@ -612,7 +630,7 @@ export function mount(root, { difficulty = 0 } = {}) {
         <div class="bj-modes">${Object.entries(MODES).map(([k, m]) => `<button class="bj-mode ${opt.mode === k ? 'on' : ''}" data-m="${k}"><b>${m.icon}</b><strong>${m.name}</strong><small>${m.text}</small>${wins(k) ? `<em>🏆 ${wins(k)}× gewonnen</em>` : ''}</button>`).join('')}</div>
         <div class="bj-vs"><button data-v="ai" class="${opt.vs === 'ai' ? 'on' : ''}">🤖 Tegen de computer</button><button data-v="two" class="${opt.vs === 'two' ? 'on' : ''}">👫 Met z'n tweeën</button></div>
         <button class="bj-go">Spelen!</button>
-        <p class="bj-help">Richten: sleep over de tafel. Met ◀ ▶ draai je heel precies. Stoten: sleep de balk onderaan naar rechts en laat los. Hoe verder, hoe harder.${store.get('bj-break', 0) ? ` Jouw hoogste snookerbreak: ${store.get('bj-break', 0)}.` : ''}</p>`;
+        <p class="bj-help">Richten: tik op de tafel waar je heen wilt, en sleep daarna met je vinger naar links of rechts (waar dan ook) om de keu heel precies te draaien. Ook ◀ ▶ draaien een klein beetje. Stoten: sleep de balk onderaan naar rechts en laat los. Hoe verder, hoe harder.${store.get('bj-break', 0) ? ` Jouw hoogste snookerbreak: ${store.get('bj-break', 0)}.` : ''}</p>`;
     };
     paint();
     hm.addEventListener('click', (e) => {
