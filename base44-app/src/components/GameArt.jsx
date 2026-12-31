@@ -735,3 +735,19 @@ export function FortArt() {
     </Svg>
   );
 }
+
+export function CueArt() {
+  const balls = [[96, 52, "#f5c518"], [108, 45, "#1f4fbf"], [108, 59, "#d62828"], [120, 38, "#6a2c91"], [120, 52, "#111"], [120, 66, "#1b7f3a"]];
+  return (
+    <Svg>
+      <rect x="6" y="10" width="148" height="100" rx="14" fill="#7a3d18" stroke={O} strokeWidth="3" />
+      <rect x="16" y="20" width="128" height="80" rx="4" fill="#2a9a58" />
+      {[[16, 20], [80, 18], [144, 20], [16, 100], [80, 102], [144, 100]].map(([x, y]) => <circle key={`${x}${y}`} cx={x} cy={y} r="7" fill="#111" />)}
+      {balls.map(([x, y, c]) => <g key={`${x}${y}`}><circle cx={x} cy={y} r="6.5" fill={c} stroke={O} strokeWidth="1.5" /><circle cx={x - 2} cy={y - 2} r="1.8" fill="#fff" opacity=".8" /></g>)}
+      <circle cx="58" cy="60" r="6.5" fill="#fff" stroke={O} strokeWidth="1.5" />
+      <path d="M50 64 L8 84" stroke="#c89350" strokeWidth="4.5" strokeLinecap="round" />
+      <path d="M24 77 L8 84" stroke="#2b1a10" strokeWidth="5.5" strokeLinecap="round" />
+      <path d="M64 58 L88 52" stroke="#fff" strokeWidth="1.5" strokeDasharray="3 3" />
+    </Svg>
+  );
+}

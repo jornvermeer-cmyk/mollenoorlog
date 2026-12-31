@@ -1,7 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { Mole } from "@/components/Brand";
 import {
-  WorldArt, IslandArt, TowerArt, CardsArt, FruitArt, DokuArt, TubesArt, PenguinArt, MinerArt, MarbleArt, BowArt, SledArt, TossArt, WallArt, HeadsArt, MotoArt, BallArt, PlayArt, RestaurantArt, FortArt, LearnArt, PinballArt, BoomerArt, StapelArt, MergeArt, SnakeArt, RunnerArt, MarshDuckArt, BeeArt, SwitchArt, BlocksArt, TileArt, MemoryArt, CardsSolArt, DominoArt, LudoArt, DroneArt, GuessArt, ArenaArt, SweetsArt,
+  WorldArt, IslandArt, TowerArt, CardsArt, FruitArt, DokuArt, TubesArt, PenguinArt, MinerArt, MarbleArt, BowArt, SledArt, TossArt, WallArt, HeadsArt, MotoArt, BallArt, PlayArt, RestaurantArt, FortArt, CueArt, LearnArt, PinballArt, BoomerArt, StapelArt, MergeArt, SnakeArt, RunnerArt, MarshDuckArt, BeeArt, SwitchArt, BlocksArt, TileArt, MemoryArt, CardsSolArt, DominoArt, LudoArt, DroneArt, GuessArt, ArenaArt, SweetsArt,
 } from "@/components/GameArt";
 import { useEffect, useState } from "react";
 import { parental } from "@/games/common";
@@ -30,6 +30,7 @@ const GAMES = [
   { to: "/snoepfeest", cat: "puzzel", name: "Zoete Inval", text: "Wissel snoepjes en maak rijtjes van drie: drop, spekjes, winegums en meer. 20 levels, steeds een beetje moeilijker!", bg: "from-[#ffb3d6] to-[#ff7a59]", Art: SweetsArt },
   { to: "/slangenarena", cat: "actie", name: "SlangenPit", text: "Eet lichtbolletjes en word de langste slang. Snij de andere slangen af en pak al hun bolletjes!", bg: "from-[#3b4f8f] to-[#121a33]", Art: ArenaArt },
   { to: "/bessenjacht", cat: "actie", name: "Pek-NonBinair", text: "Een mini-non in de Matrix. Eet alle enen en nullen, ontwijk de drones en zap ze met een grote 1!", bg: "from-[#1b2a6b] to-[#04050d]", Art: DroneArt },
+  { to: "/biljart", cat: "bord", name: "Biljart", text: "Pool en snooker op één tafel: 8-ball, 9-ball, snooker en kort snooker. Richt, kies hoe hard en stoot! Tegen de computer of met z'n tweeën.", bg: "from-[#8fd3a6] to-[#1f6b3c]", Art: CueArt },
   { to: "/wieishet", cat: "bord", name: "Wie ben ik", text: "Raad wie de computer is! Stel vragen als 'heeft je persoon een hoed?' en klap de kaartjes om.", bg: "from-[#ffe08a] to-[#e09a36]", Art: GuessArt },
   { to: "/fruitdrie", cat: "puzzel", name: "Appeltje Eitje", text: "Tik het fruit naar het bakje. Drie dezelfde verdwijnen. Maak het bord leeg voor het bakje vol is!", bg: "from-[#5aa1e6] to-[#1f4a80]", Art: TileArt },
   { to: "/memory", cat: "bord", name: "Memory", text: "Zoek de paren! Elk level een ander thema: dieren, bloemen, pizza en ijs, voertuigen en meer. Alleen of samen.", bg: "from-[#ffb3cc] to-[#d63f8c]", Art: MemoryArt },
