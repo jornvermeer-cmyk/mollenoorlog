@@ -1,5 +1,5 @@
 // Biljart (route: biljart): pool and snooker on one table. Pick 8-ball, 9-ball, snooker or short snooker
-// (6 reds), against the computer (three levels) or with two players on one device. Aim by dragging over the
+// (6 reds), against the computer (three levels) or with two players on one device. Aim by tapping, then dragging over the
 // table (fine-tune with the arrow buttons), set the power with the bar and let go to shoot. Our own drawing:
 // a green cloth on a wooden table. On a phone held upright the table stands upright; on a wide screen it lies.
 import { injectCss, store, tone, dialog, fitCanvas, reportScore, DIFFS, players, esc, clamp } from './common.js';
