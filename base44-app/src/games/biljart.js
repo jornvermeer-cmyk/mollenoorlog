@@ -507,7 +507,7 @@ export function mount(root, { difficulty = 0 } = {}) {
     const r = cv.getBoundingClientRect(), [x, y] = toTable(e.clientX - r.left, e.clientY - r.top);
     if (drag.kind === 'ball') { if (validCue(x, y)) { G.cue.x = x; G.cue.y = y; } else { const nx = clamp(x, G.R, G.L - G.R), ny = clamp(y, G.R, G.Wd - G.R); if (validCue(nx, ny)) { G.cue.x = nx; G.cue.y = ny; } } }
     else {
-      // drag left or right anywhere to turn the cue; slow movements turn it very finely
+      // drag left or right anywhere to turn the cue; slow movements turn it more finely
       if (!drag.moved && Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) < 6) return;
       if (!drag.moved) { drag.moved = true; drag.lx = e.clientX; return; }
       const dx = e.clientX - drag.lx; drag.lx = e.clientX;
