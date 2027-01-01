@@ -495,6 +495,7 @@ export function mount(root) {
       <p><b>Wanneer win je?</b></p>
       <div class="ws-row"><button class="ws-btn ws-sm ${opt.goal === 'all' ? 'on' : ''}" data-goal="all">🌍 Hele wereld</button><button class="ws-btn ws-sm ${opt.goal === 'snel' ? 'on' : ''}" data-goal="snel">⚡ Snel: ${opt.cpus === 1 ? SNEL2 : SNEL} gebieden</button><button class="ws-btn ws-sm ${opt.goal === 'missie' ? 'on' : ''}" data-goal="missie">🎯 Geheime missie</button></div>
       <div class="ws-row"><button class="ws-btn go" data-start style="font-size:22px;padding:14px 40px">Start!</button></div>
+      <div class="ws-row"><button class="ws-btn" data-wm style="background:#0c1b2e;color:#ffe08a">🌐 Wereldmacht: speel met alle landen</button></div>
       <p style="font-size:13px;color:#7a6a52;text-align:center">Kaart: Natural Earth (publiek domein).</p>
     </div></div>`;
     const set = (k, v) => { opt[k] = v; store.set('ws-opt', opt); S.tick(); setup(); };
@@ -510,7 +511,13 @@ export function mount(root) {
       g = newGame(seats, opt.goal, opt.level); store.set(SAVE, null); play();
     });
     el.querySelector('[data-cont]')?.addEventListener('click', () => { wakeAudio(); g = old; play(); });
+    // Wereldmacht: the big modern variant with every country, in its own module
+    el.querySelector('[data-wm]').addEventListener('click', () => {
+      wakeAudio(); el.innerHTML = '<div class="ws-setup"><div class="ws-card"><p style="text-align:center">Wereldkaart laden…</p></div></div>';
+      import('./wereldmacht.js').then((m) => { if (!alive) return; el.innerHTML = ''; sub = m.mount(el, { onExit: () => { sub?.destroy(); sub = null; setup(); } }); });
+    });
   }
+  let sub = null;
 
   // ---------- the board ----------
   let vb = { x: 0, y: 0, w: W, h: H };
@@ -1098,7 +1105,7 @@ export function mount(root) {
   function stopAll() { timers.forEach(clearTimeout); timers = []; busy = false; }
 
   setup();
-  const game = { destroy() { alive = false; clearInterval(ambTimer); AMB.stop(); stopAll(); save(); el.remove(); }, _dbg: () => ({ g, BY }) };
+  const game = { destroy() { alive = false; sub?.destroy(); clearInterval(ambTimer); AMB.stop(); stopAll(); save(); el.remove(); }, _dbg: () => ({ g, BY }) };
   window.game = game;
   return game;
 }
