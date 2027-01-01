@@ -16,6 +16,27 @@ const MONTHS = ['jan', 'feb', 'mrt', 'apr', 'mei', 'jun', 'jul', 'aug', 'sep', '
 // armies that are much larger or smaller than their economy and population suggest (a rough game value)
 const MIL = { USA: 1.6, RUS: 3, CHN: 1.2, IND: 1.1, PRK: 4, KOR: 1.8, ISR: 2.5, IRN: 2, PAK: 1.8, TUR: 1.6, EGY: 1.5, UKR: 2, SAU: 1.3, FRA: 1.2, GBR: 1.1, VNM: 1.5, TWN: 1.4, GRC: 1.4, POL: 1.3, SYR: 1.6, IRQ: 1.4, DZA: 1.4, MAR: 1.2, ETH: 1.2, MMR: 1.6, THA: 1.2, CUB: 1.6, ERI: 2, BLR: 1.5, AZE: 1.5, ARM: 1.6, SGP: 1.5, JPN: 0.7, DEU: 0.7, CHE: 0.6, CRI: 0.2, ISL: 0.2, MCO: 0.5, LIE: 0.3, VAT: 0.3, AND: 0.3, SMR: 0.3 };
 
+// buildings per country (3 levels) and weapons per nation (5 levels)
+const BUILD = [
+  { k: 'handel', i: '🏦', n: 'Handelscentrum', d: '+20% geld uit dit land per niveau' },
+  { k: 'haven', i: '⚓', n: 'Haven', d: '+10% geld (handel over zee) en sterker aanvallen over zee vanaf hier', sea: true },
+  { k: 'data', i: '🖥️', n: 'Datacentrum', d: 'Wapenonderzoek 8% goedkoper per niveau (samen max 40%)' },
+  { k: 'basis', i: '🎖️', n: 'Militaire basis', d: '+20% verdediging hier en +25% rekruten uit dit land per niveau' },
+  { k: 'lucht', i: '🛩️', n: 'Luchtmachtbasis', d: '+10% aanvalskracht vanaf hier en vanaf je buurlanden per niveau' },
+];
+const BCOST = [[2, 3], [5, 6], [12, 12]]; // minimum billions, or this many months of the country's income
+const TECH = [
+  { k: 'inf', i: '🪖', n: 'Infanterie', d: '+8% aanval en verdediging per niveau' },
+  { k: 'tank', i: '🛡️', n: 'Tanks', d: '+12% aanval over land per niveau' },
+  { k: 'air', i: '✈️', n: 'Luchtmacht', d: '+10% aanval en verdediging per niveau' },
+  { k: 'navy', i: '🚢', n: 'Marine', d: 'Aanvallen over zee minder zwaar, beter verdedigen tegen landingen' },
+  { k: 'rak', i: '🚀', n: 'Raketten', d: 'Raketaanval op een vijandelijk land: 8% van de divisies weg per niveau' },
+];
+const TCOST = [15, 40, 90, 180, 350];
+const ROCKET = 5;
+// armed forces that start with better weapons (infantry, tanks, air, navy, missiles; a rough game value)
+const START_TECH = { USA: [3, 3, 3, 3, 3], RUS: [2, 3, 2, 2, 3], CHN: [2, 2, 2, 2, 2], GBR: [2, 2, 2, 2, 2], FRA: [2, 2, 2, 2, 2], ISR: [2, 2, 3, 1, 2], IND: [1, 1, 1, 1, 2], JPN: [2, 1, 2, 2, 0], KOR: [2, 2, 2, 1, 1], DEU: [2, 2, 1, 1, 0], TUR: [1, 2, 1, 1, 1], IRN: [1, 1, 0, 0, 2], PRK: [1, 1, 0, 0, 2], PAK: [1, 1, 1, 0, 2], ITA: [1, 1, 1, 1, 0], AUS: [1, 1, 1, 1, 0], CAN: [1, 1, 1, 1, 0], SAU: [1, 1, 1, 0, 1], UKR: [1, 1, 0, 0, 1], EGY: [1, 1, 1, 0, 0], POL: [1, 1, 1, 0, 0], TWN: [1, 1, 1, 1, 1], NLD: [1, 0, 1, 1, 0], ESP: [1, 1, 1, 1, 0], SWE: [1, 1, 1, 0, 0], BRA: [1, 0, 0, 1, 0] };
+
 const CSS = `
 .wm{position:absolute;inset:0;background:#050b14;color:#e9eef5;font-family:Nunito,system-ui,sans-serif;overflow:hidden;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 .wm *{box-sizing:border-box}
@@ -34,6 +55,8 @@ const CSS = `
 @keyframes wmIn{from{opacity:0;transform:translateX(-10px)}}
 .wm-next{position:absolute;right:10px;bottom:calc(12px + env(safe-area-inset-bottom));z-index:3;border:0;border-radius:16px;background:linear-gradient(#e7c04f,#b98b1c);color:#1a1204;font-weight:900;font-size:17px;padding:12px 16px;box-shadow:0 4px 0 #7a5a0c,0 8px 20px rgba(0,0,0,.5)}
 .wm-next:disabled{opacity:.5}
+.wm-techb{position:absolute;left:10px;bottom:calc(12px + env(safe-area-inset-bottom));z-index:3;border:0;border-radius:16px;background:#1d2b44;color:#fff;font-weight:900;font-size:16px;padding:12px 14px;box-shadow:0 4px 0 #0b1322,0 8px 20px rgba(0,0,0,.5)}
+.wm-sheet.on~.wm-techb{display:none}
 .wm-sheet{position:absolute;left:8px;right:8px;bottom:calc(8px + env(safe-area-inset-bottom));z-index:4;max-width:520px;margin:0 auto;background:rgba(10,18,32,.95);border:1px solid rgba(255,255,255,.14);border-radius:18px;padding:12px 14px;box-shadow:0 10px 30px rgba(0,0,0,.6);display:none}
 .wm-sheet.on{display:block;animation:wmUp .2s}
 @keyframes wmUp{from{transform:translateY(20px);opacity:0}}
@@ -48,6 +71,16 @@ const CSS = `
 .wm-b{flex:1;min-width:max-content;border:0;border-radius:12px;padding:10px 12px;font-weight:900;font-size:15px;background:#25406b;color:#fff}
 .wm-b.war{background:#a32a22}.wm-b.go{background:#2d8a4a}.wm-b.gold{background:#b98b1c;color:#1a1204}
 .wm-b:disabled{opacity:.4}
+.wm-tabs{display:flex;gap:4px;margin:6px 0}
+.wm-tabs button{flex:1;border:0;border-radius:10px;padding:8px;font-weight:900;font-size:14px;background:rgba(255,255,255,.08);color:#fff}
+.wm-tabs button.on{background:#e0b43a;color:#1a1204}
+.wm-bl{display:flex;align-items:center;gap:8px;padding:6px 0;border-top:1px solid rgba(255,255,255,.08)}
+.wm-bl>b{font-size:22px;width:30px;text-align:center}
+.wm-bl div{flex:1;min-width:0;font-size:12px;opacity:.9}
+.wm-bl div strong{display:block;font-size:14px;opacity:1}
+.wm-bl i{font-style:normal;color:#e0b43a;letter-spacing:1px}
+.wm-bl button{flex:none;min-width:86px;padding:8px 10px;font-size:13px}
+.wm-sheet{max-height:72vh;overflow-y:auto;-webkit-overflow-scrolling:touch}
 .wm-slider{width:100%;margin:10px 0 2px;accent-color:#e0b43a;height:28px}
 .wm-odds{font-weight:900;font-size:15px;text-align:center;margin-top:4px}
 .wm .sd-card p{white-space:pre-line}
@@ -73,10 +106,11 @@ const fmtPop = (m) => (m >= 1 ? `${m >= 100 ? Math.round(m) : m.toFixed(1).repla
 export function mount(root, { onExit } = {}) {
   const el = document.createElement('div'); el.className = 'wm';
   el.innerHTML = `<canvas></canvas><div class="wm-top"></div><div class="wm-news"></div><div class="wm-hint"></div>
-    <button class="wm-next">Volgende maand ▶</button><div class="wm-sheet"></div>`;
+    <button class="wm-next">Volgende maand ▶</button><div class="wm-sheet"></div><button class="wm-techb">🔬 Wapens</button>`;
   root.appendChild(el); injectCss(el, CSS);
   const cv = el.querySelector('canvas'), ctx = cv.getContext('2d');
   const topEl = el.querySelector('.wm-top'), newsEl = el.querySelector('.wm-news'), hintEl = el.querySelector('.wm-hint'), nextEl = el.querySelector('.wm-next'), sheet = el.querySelector('.wm-sheet');
+  el.querySelector('.wm-techb').addEventListener('click', () => showTech());
   let alive = true, raf = 0, dirty = true, cw = 300, ch = 300, dpr = 1, timers = [];
   const later = (fn, ms) => { const t = setTimeout(() => alive && fn(), ms); timers.push(t); return t; };
 
@@ -96,7 +130,7 @@ export function mount(root, { onExit } = {}) {
   const nat = (id) => S.nations[id];
   const areasOf = (id) => { const r = []; for (let i = 0; i < N; i++) if (S.areas[i].o === id) r.push(i); return r; };
   const warKey = (a, b) => (a < b ? `${a}|${b}` : `${b}|${a}`);
-  const atWar = (a, b) => !!S.war[warKey(a, b)];
+  const atWar = (a, b) => warKey(a, b) in S.war;
   const nationName = (id) => nat(id)?.n || AREAS[IDX[id]]?.n || id;
   const nationFlag = (id) => flag(nat(id)?.f ?? AREAS[IDX[id]]?.f);
   const colorOf = (id) => (id === S.me ? '#d9a92e' : nat(id).col);
@@ -107,16 +141,35 @@ export function mount(root, { onExit } = {}) {
       const owner = a.own || a.id;
       if (!nations[owner]) { const h = AREAS[IDX[owner]]; nations[owner] = { n: h.n, f: h.f, money: 0, mp: 0, home: IDX[owner], col: `hsl(${hue(owner)},${28 + (hue(owner + 'x') % 22)}%,${30 + (hue(owner + 'y') % 14)}%)`, aggr: 0.2 + Math.random() * 0.8, alive: true }; }
       const base = 0.2 * Math.sqrt(a.gdp) + a.pop / 25, t = Math.max(1, Math.round(base * (MIL[a.id] || 1) * (a.own ? 0.3 : 1)));
-      areas.push({ o: owner, t, u: 0, og: owner });
+      areas.push({ o: owner, t, u: 0, og: owner, b: {} });
     });
     // a little money to begin with: three months of income
     for (const id in nations) { const n = nations[id]; n.money = income(id, areas) * 3; let mp = 0; areas.forEach((q, i) => { if (q.o === id) mp += AREAS[i].pop * MPW; }); n.mp = mp * 3; }
-    S = { v: 1, me, lv, turn: 0, m: 0, y: 2027, nations, areas, war: {}, news: [], won: false };
+    for (const id in nations) nations[id].tech = techStart(id);
+    S = { v: 2, me, lv, turn: 0, m: 0, y: 2027, nations, areas, war: {}, news: [], won: false };
     nations[me].aggr = 0;
     addNews(`Je leidt nu ${nationFlag(me)} ${nationName(me)}. Veel succes!`, true);
   }
-  function income(id, areas = S.areas) { let s = 0; for (let i = 0; i < N; i++) if (areas[i].o === id) s += AREAS[i].gdp * INC * (areas[i].og === id ? 1 : 0.5); return s; }
-  function manpower(id) { let s = 0; for (let i = 0; i < N; i++) if (S.areas[i].o === id) s += AREAS[i].pop * MPW * (S.areas[i].og === id ? 1 : 0.25); return s; }
+  function techStart(id) { const t = START_TECH[id] || [0, 0, 0, 0, 0]; return Object.fromEntries(TECH.map((q, k) => [q.k, t[k]])); }
+  // older saves (step 1) have no buildings or weapons yet
+  function migrate(s2) { if ((s2.v || 1) < 2) { s2.areas.forEach((q) => { q.b = q.b || {}; }); for (const id in s2.nations) s2.nations[id].tech = s2.nations[id].tech || techStart(id); s2.v = 2; } return s2; }
+  const bl = (i, k) => S.areas[i].b?.[k] || 0;
+  const areaIncome = (i, areas = S.areas) => { const q = areas[i], b = q.b || {}; return AREAS[i].gdp * INC * (1 + 0.2 * (b.handel || 0) + 0.1 * (b.haven || 0)) * (q.og === q.o ? 1 : 0.5); };
+  function income(id, areas = S.areas) { let s = 0; for (let i = 0; i < N; i++) if (areas[i].o === id) s += areaIncome(i, areas); return s; }
+  function manpower(id) { let s = 0; for (let i = 0; i < N; i++) if (S.areas[i].o === id) s += AREAS[i].pop * MPW * (S.areas[i].og === id ? 1 : 0.25) * (1 + 0.25 * bl(i, 'basis')); return s; }
+  const tl = (id, k) => nat(id)?.tech?.[k] || 0;
+  function discount(id) { let d = 0; for (let i = 0; i < N; i++) if (S.areas[i].o === id) d += bl(i, 'data'); return Math.min(0.4, d * 0.08); }
+  const techCost = (id, k) => { const lvl = tl(id, k); return lvl >= 5 ? Infinity : Math.round(TCOST[lvl] * Math.max(1, Math.sqrt(income(id) / 10)) * (1 - discount(id))); }; // bigger armies cost more to equip
+  const buildCost = (i, k) => { const lvl = bl(i, k); if (lvl >= 3) return Infinity; const [mn, mo] = BCOST[lvl]; return Math.max(mn, Math.round(AREAS[i].gdp * INC * mo)); };
+  const canBuild = (i, k) => k !== 'haven' || nb[i].some((q) => q.sea);
+  // fighting strength
+  function atkMult(id, from, sea) {
+    let air = bl(from, 'lucht'); for (const { j } of nb[from]) if (S.areas[j].o === id) air = Math.max(air, bl(j, 'lucht'));
+    const m = 1 + 0.08 * tl(id, 'inf') + 0.1 * tl(id, 'air') + (sea ? 0 : 0.12 * tl(id, 'tank')) + 0.1 * air;
+    return m * (sea ? clamp(0.65 + 0.08 * tl(id, 'navy') + 0.08 * bl(from, 'haven'), 0.65, 1) : 1);
+  }
+  function defMult(id, i, sea) { return (1 + 0.08 * tl(id, 'inf') + 0.1 * tl(id, 'air')) * (1 + 0.2 * bl(i, 'basis')) * (sea ? 1 + 0.05 * tl(id, 'navy') : 1); }
+  function powers(n, i, from) { const sea = from >= 0 && seaLink(from, i), o = S.areas[i].o, cap = nat(o)?.home === i ? 1.2 : 1; return [n * atkMult(S.areas[from].o, from, sea), S.areas[i].t * 1.3 * cap * defMult(o, i, sea)]; }
   function troops(id) { let s = 0; for (let i = 0; i < N; i++) if (S.areas[i].o === id) s += S.areas[i].t; return s; }
   const worldGdp = AREAS.reduce((s, a) => s + a.gdp, 0);
   function gdpShare(id) { let s = 0; for (let i = 0; i < N; i++) if (S.areas[i].o === id) s += AREAS[i].gdp; return s / worldGdp; }
@@ -125,13 +178,23 @@ export function mount(root, { onExit } = {}) {
   // ---------- battles ----------
   const rnd = (a, b) => a + Math.random() * (b - a);
   function battle(n, i, from) {
-    const d = S.areas[i].t, sea = from >= 0 && seaLink(from, i), cap = nat(S.areas[i].o)?.home === i ? 1.2 : 1;
+    const d = S.areas[i].t;
     if (d <= 0) return { win: true, al: 0, dl: 0 };
-    const att = n * (sea ? 0.75 : 1) * rnd(0.8, 1.2), def = d * 1.3 * cap * rnd(0.8, 1.2);
+    const [pa, pd] = powers(n, i, from), att = pa * rnd(0.8, 1.2), def = pd * rnd(0.8, 1.2);
     if (att > def) return { win: true, al: Math.min(n - 1, Math.round(n * clamp((0.6 * def) / att, 0.05, 0.9))), dl: d };
     return { win: false, al: Math.min(n, Math.round(n * clamp(0.35 + (0.4 * def) / Math.max(att, 0.1) * 0.5, 0.3, 1))), dl: Math.min(d, Math.round(d * clamp((0.5 * att) / def, 0, 0.9))) };
   }
-  function odds(n, i, from) { const d = S.areas[i].t; if (d <= 0) return 1; const sea = from >= 0 && seaLink(from, i), cap = nat(S.areas[i].o)?.home === i ? 1.2 : 1; let w = 0; for (let k = 0; k < 300; k++) if (n * (sea ? 0.75 : 1) * rnd(0.8, 1.2) > d * 1.3 * cap * rnd(0.8, 1.2)) w++; return w / 300; }
+  function odds(n, i, from) { if (S.areas[i].t <= 0) return 1; const [pa, pd] = powers(n, i, from); let w = 0; for (let k = 0; k < 300; k++) if (pa * rnd(0.8, 1.2) > pd * rnd(0.8, 1.2)) w++; return w / 300; }
+  function rocket(id, i) {
+    const n = nat(id), lvl = tl(id, 'rak'), A = S.areas[i];
+    n.money -= ROCKET; n.rk = S.turn;
+    const kill = Math.min(Math.max(0, A.t - 1), Math.max(1, Math.round(A.t * 0.08 * lvl * rnd(0.7, 1.3))));
+    A.t -= kill; anim.push({ k: 'arrow', a: nearestOwn(id, i), b: i, t: 0, col: '#ff9a3a', win: true }); boom(i, true);
+    news(`🚀 ${nationFlag(id)} ${nationName(id)} vuurt raketten af op ${flag(AREAS[i].f)} ${AREAS[i].n}: ${kill} divisies weg`, id === S.me || A.o === S.me);
+    dirty = true; return kill;
+  }
+  function nearestOwn(id, i) { for (const { j } of nb[i]) if (S.areas[j].o === id) return j; for (const { j } of nb[i]) for (const q of nb[j]) if (S.areas[q.j].o === id) return q.j; return i; }
+  const inRange = (id, i) => nearestOwn(id, i) !== i;
   function attack(from, to, n) {
     const A = S.areas[from], B = S.areas[to], att = A.o, def = B.o;
     if (!atWar(att, def)) declareWar(att, def);
@@ -174,12 +237,19 @@ export function mount(root, { onExit } = {}) {
       if (enemy) border.push({ i, threat });
     }
     // recruit: keep a little money aside
-    let can = Math.floor(Math.min(n.mp, (n.money * 0.85) / COST));
+    let can = Math.floor(Math.min(n.mp, (n.money * 0.7) / COST));
     if (can > 0 && border.length) {
       n.mp -= can; n.money -= can * COST;
       border.sort((a, b) => b.threat / (S.areas[b.i].t + 1) - a.threat / (S.areas[a.i].t + 1));
       for (let k = 0; k < can; k++) S.areas[border[k % Math.min(3, border.length)].i].t++;
     } else if (can > 0) { n.mp -= can; n.money -= can * COST; S.areas[n.home >= 0 && S.areas[n.home].o === id ? n.home : mine[0]].t += can; }
+    // spend what is left on weapons and buildings
+    aiSpend(id, border);
+    // fire missiles at the strongest enemy area nearby
+    if (tl(id, 'rak') > 0 && n.rk !== S.turn && n.money > ROCKET * 3 && Math.random() < 0.35) {
+      let best = -1, bt = 2; for (const { i } of border) for (const { j } of nb[i]) if (atWar(id, S.areas[j].o) && S.areas[j].t > bt) { bt = S.areas[j].t; best = j; }
+      if (best >= 0) rocket(id, best);
+    }
     // start a war with a much weaker neighbour, now and then
     const others = new Set(); for (const { i } of border) for (const { j } of nb[i]) if (S.areas[j].o !== id) others.add(S.areas[j].o);
     const myPow = troops(id);
@@ -192,12 +262,13 @@ export function mount(root, { onExit } = {}) {
     // attack where it looks good, at most a few times a month
     let left = 1 + Math.floor(n.aggr * 2 * lvK);
     const opts = [];
-    for (const { i } of border) for (const { j } of nb[i]) { const o = S.areas[j].o; if (o !== id && atWar(id, o)) { const avail = S.areas[i].t - S.areas[i].u - 1; if (avail > 0) opts.push({ i, j, r: avail / Math.max(0.5, S.areas[j].t * 1.3) }); } }
+    for (const { i } of border) for (const { j } of nb[i]) { const o = S.areas[j].o; if (o !== id && atWar(id, o)) { const avail = S.areas[i].t - S.areas[i].u - 1; if (avail > 0) { const [pa, pd] = powers(avail, j, i); opts.push({ i, j, r: pa / Math.max(0.5, pd) }); } } }
     opts.sort((a, b) => b.r - a.r);
     for (const q of opts) {
       if (left <= 0) break;
       const avail = S.areas[q.i].t - S.areas[q.i].u - 1; if (avail <= 0 || S.areas[q.j].o === id) continue;
-      if (avail / Math.max(0.5, S.areas[q.j].t * 1.3) < 1.25 + (S.lv === 0 ? 0.4 : 0)) continue;
+      const [pa, pd] = powers(avail, q.j, q.i);
+      if (pa / Math.max(0.5, pd) < 1.25 + (S.lv === 0 ? 0.4 : 0)) continue;
       attack(q.i, q.j, avail); left--;
     }
     // move spare troops from safe areas towards the borders
@@ -211,6 +282,24 @@ export function mount(root, { onExit } = {}) {
       const [a, b] = k.split('|'); if (a !== id && b !== id) continue; const o = a === id ? b : a; if (o === S.me) continue;
       const ratio = myPow / Math.max(1, troops(o));
       if ((ratio < 0.4 && Math.random() < 0.15) || (S.turn - S.war[k] > 10 && Math.random() < 0.05)) makePeace(id, o);
+    }
+  }
+
+  function aiSpend(id, border) {
+    const n = nat(id), mine = areasOf(id);
+    for (let tries = 0; tries < 2; tries++) {
+      if (Math.random() < 0.55) {
+        const hasSea = mine.some((i) => nb[i].some((q) => q.sea && S.areas[q.j].o !== id));
+        const opts = TECH.filter((q) => q.k !== 'navy' || hasSea).map((q) => ({ k: q.k, c: techCost(id, q.k) + tl(id, q.k) * 3 })).sort((a, b) => a.c - b.c);
+        const k = opts[0]?.k; if (k && n.money >= techCost(id, k) * 1.15) { n.money -= techCost(id, k); n.tech[k]++; }
+      } else {
+        const war = border.some(({ i }) => nb[i].some(({ j }) => atWar(id, S.areas[j].o)));
+        let i, k;
+        if (war && Math.random() < 0.5) { i = [...border].sort((a, b) => b.threat - a.threat)[0]?.i; k = 'basis'; }
+        else { i = [...mine].sort((a, b) => AREAS[b].gdp - AREAS[a].gdp)[Math.floor(Math.random() * Math.min(2, mine.length))]; k = Math.random() < 0.7 ? 'handel' : ['data', 'lucht', 'haven'][Math.floor(Math.random() * 3)]; }
+        if (i == null || !canBuild(i, k)) continue;
+        const c = buildCost(i, k); if (n.money >= c * 1.3) { n.money -= c; S.areas[i].b[k] = bl(i, k) + 1; }
+      }
     }
   }
 
@@ -246,6 +335,7 @@ export function mount(root, { onExit } = {}) {
     else if (k === 'month') tone(520, 0.08, 'triangle', 0.06);
     else if (k === 'buy') tone(880, 0.06, 'triangle', 0.08);
     else if (k === 'tap') tone(660, 0.03, 'triangle', 0.05);
+    else if (k === 'build') { tone(392, 0.1, 'square', 0.05); later(() => tone(523, 0.1, 'square', 0.05), 90); later(() => tone(659, 0.16, 'triangle', 0.07), 180); }
   }
   function boom(i, win) { anim.push({ k: 'boom', i, t: 0, win }); if (S.areas[i].o === S.me || anim.some((a) => a.k === 'arrow' && a.b === i && a.col === '#ffd24a')) sound('boom'); }
 
@@ -315,6 +405,7 @@ export function mount(root, { onExit } = {}) {
       rrect(sx - w / 2, y2 - 9, w, 18, 9); ctx.fill(); ctx.stroke();
       ctx.fillStyle = A.o === S.me ? '#ffe08a' : '#fff'; ctx.fillText(txt, sx, y2 + 0.5);
       if (z > 3.2 || size > 20000) { ctx.font = '800 11px Nunito, sans-serif'; ctx.fillStyle = 'rgba(255,255,255,.85)'; ctx.fillText(`${flag(a.f)} ${a.n}`, sx, y2 + 17); }
+      if ((z > 2.5 || size > 8000) && A.b) { const ic = BUILD.filter((q) => A.b[q.k]).map((q) => q.i).join(''); if (ic) { ctx.font = '11px sans-serif'; ctx.fillText(ic, sx, y2 - 17); } }
     }
     // attacks and explosions
     const t = now / 1000;
@@ -393,6 +484,13 @@ export function mount(root, { onExit } = {}) {
 
   // ---------- the panel of a country ----------
   function closeSheet() { sheet.classList.remove('on'); sel = -1; mode = null; target = -1; hint(''); dirty = true; }
+  let tab = 'leger';
+  function levelDots(l, max) { return '●'.repeat(l) + '○'.repeat(max - l); }
+  function buildHtml(i) {
+    const n = nat(S.me);
+    return BUILD.filter((q) => canBuild(i, q.k)).map((q) => { const l = bl(i, q.k), c = buildCost(i, q.k);
+      return `<div class="wm-bl"><b>${q.i}</b><div><strong>${q.n} <i>${levelDots(l, 3)}</i></strong>${q.d}</div><button class="wm-b gold" data-bld="${q.k}" ${c <= n.money ? '' : 'disabled'}>${l >= 3 ? 'Maximaal' : `${l ? 'Upgrade' : 'Bouw'} · ${fmtMoney(c)} mld`}</button></div>`; }).join('');
+  }
   function showArea() {
     const a = AREAS[sel], A = S.areas[sel], own = A.o === S.me, owner = A.o, occ = A.o !== A.og;
     const warWithMe = !own && atWar(S.me, owner), touches = !own && nb[sel].some(({ j }) => S.areas[j].o === S.me);
@@ -401,23 +499,40 @@ export function mount(root, { onExit } = {}) {
     sheet.innerHTML = `<button class="wm-x" aria-label="Sluiten">✕</button>
       <h3><b>${flag(a.f)}</b>${esc(a.n)}</h3>
       <div class="sub">${owner === a.id ? 'Onafhankelijk' : `${occ ? 'Bezet door' : 'Hoort bij'} ${nationFlag(owner)} ${esc(nationName(owner))}`}${own ? ' · jouw land' : warWithMe ? ' · ⚔️ in oorlog met jou' : ''}${nat(owner)?.home === sel ? ' · hoofdstad' : ''}</div>
-      <div class="wm-grid"><div><b>${A.t}</b>🪖 divisies</div><div><b>${fmtPop(a.pop)}</b>👥 inwoners</div><div><b>${fmtMoney(a.gdp * INC * (occ ? 0.5 : 1))}</b>💰 mld/maand</div></div>
-      ${own ? `<div class="wm-row"><button class="wm-b" data-buy="1" ${canBuy >= 1 ? '' : 'disabled'}>+1 divisie (${COST} mld)</button><button class="wm-b" data-buy="5" ${canBuy >= 5 ? '' : 'disabled'}>+5</button><button class="wm-b" data-buy="max" ${canBuy >= 1 ? '' : 'disabled'}>Max (${canBuy})</button></div>
+      <div class="wm-grid"><div><b>${A.t}</b>🪖 divisies</div><div><b>${fmtPop(a.pop)}</b>👥 inwoners</div><div><b>${fmtMoney(areaIncome(sel))}</b>💰 mld/maand</div></div>
+      ${BUILD.some((q) => bl(sel, q.k)) ? `<div class="sub">${BUILD.filter((q) => bl(sel, q.k)).map((q) => `${q.i} ${q.n} ${bl(sel, q.k)}`).join(' · ')}</div>` : ''}
+      ${own ? `<div class="wm-tabs"><button data-tab="leger" class="${tab === 'leger' ? 'on' : ''}">🪖 Leger</button><button data-tab="bouw" class="${tab === 'bouw' ? 'on' : ''}">🏗️ Bouwen</button></div>` : ''}
+      ${own && tab === 'bouw' ? buildHtml(sel) : own ? `<div class="wm-row"><button class="wm-b" data-buy="1" ${canBuy >= 1 ? '' : 'disabled'}>+1 divisie (${COST} mld)</button><button class="wm-b" data-buy="5" ${canBuy >= 5 ? '' : 'disabled'}>+5</button><button class="wm-b" data-buy="max" ${canBuy >= 1 ? '' : 'disabled'}>Max (${canBuy})</button></div>
         ${n.mp < 1 && n.money >= MERC ? `<div class="wm-row"><button class="wm-b gold" data-merc>Huurlingen inhuren (${MERC} mld)</button></div>` : ''}
         <div class="wm-row"><button class="wm-b go" data-move ${movable > 0 ? '' : 'disabled'}>➡️ Verplaatsen of aanvallen (${Math.max(0, movable)})</button></div>`
         : `${touches ? `<div class="wm-row">${warWithMe ? '<button class="wm-b" data-peace>🕊️ Vrede voorstellen</button>' : ''}<button class="wm-b war" data-from>⚔️ Aanvallen vanuit een buurland</button></div>` : `<div class="sub">Grenst niet aan jouw land. Verover eerst een buurland, of ga over zee.</div>`}
-          ${!touches && warWithMe ? '<div class="wm-row"><button class="wm-b" data-peace>🕊️ Vrede voorstellen</button></div>' : ''}`}`;
+          ${!touches && warWithMe ? '<div class="wm-row"><button class="wm-b" data-peace>🕊️ Vrede voorstellen</button></div>' : ''}
+          ${warWithMe && tl(S.me, 'rak') > 0 ? `<div class="wm-row"><button class="wm-b war" data-rocket ${inRange(S.me, sel) && n.rk !== S.turn && n.money >= ROCKET && A.t > 1 ? '' : 'disabled'}>🚀 Raketaanval (${ROCKET} mld)${n.rk === S.turn ? ' · al gedaan deze maand' : !inRange(S.me, sel) ? ' · te ver weg' : ''}</button></div>` : ''}`}`;
     sheet.classList.add('on');
     sheet.querySelector('.wm-x').addEventListener('click', closeSheet);
     sheet.querySelectorAll('[data-buy]').forEach((b) => b.addEventListener('click', () => { const k = b.dataset.buy === 'max' ? canBuy : +b.dataset.buy; recruit(k); }));
     sheet.querySelector('[data-merc]')?.addEventListener('click', () => { n.money -= MERC; A.t++; sound('buy'); after(); });
     sheet.querySelector('[data-move]')?.addEventListener('click', () => { mode = 'target'; hint('Tik op een buurland: blauw = verplaatsen, rood = aanvallen'); sheet.classList.remove('on'); dirty = true; });
     sheet.querySelector('[data-peace]')?.addEventListener('click', () => proposePeace(owner));
+    sheet.querySelectorAll('[data-tab]').forEach((b) => b.addEventListener('click', () => { tab = b.dataset.tab; sound('tap'); showArea(); }));
+    sheet.querySelectorAll('[data-bld]').forEach((b) => b.addEventListener('click', () => { const k = b.dataset.bld, c = buildCost(sel, k); if (c > n.money) return; n.money -= c; A.b[k] = bl(sel, k) + 1; sound('build'); news(`🏗️ ${BUILD.find((q) => q.k === k).n} in ${a.n} is nu niveau ${A.b[k]}`, true); showNews(); after(); }));
+    sheet.querySelector('[data-rocket]')?.addEventListener('click', () => { rocket(S.me, sel); sound('boom'); showNews(); after(); });
     sheet.querySelector('[data-from]')?.addEventListener('click', () => {
       // pick your strongest neighbouring area to attack from
       const from = nb[sel].map(({ j }) => j).filter((j) => S.areas[j].o === S.me).sort((x, y) => (S.areas[y].t - S.areas[y].u) - (S.areas[x].t - S.areas[x].u))[0];
       if (from == null) return; target = sel; sel = from; showOrder();
     });
+  }
+  function showTech() {
+    if (!S || busy) return;
+    mode = null; hint(''); sel = -1; dirty = true;
+    const n = nat(S.me), d = discount(S.me);
+    sheet.innerHTML = `<button class="wm-x" aria-label="Sluiten">✕</button><h3><b>🔬</b>Wapens en techniek</h3>
+      <div class="sub">Geldt voor je hele leger. ${d ? `Je datacentra maken onderzoek ${Math.round(d * 100)}% goedkoper.` : 'Bouw datacentra om onderzoek goedkoper te maken.'}</div>
+      ${TECH.map((q) => { const l = tl(S.me, q.k), c = techCost(S.me, q.k); return `<div class="wm-bl"><b>${q.i}</b><div><strong>${q.n} <i>${levelDots(l, 5)}</i></strong>${q.d}</div><button class="wm-b gold" data-t="${q.k}" ${c <= n.money ? '' : 'disabled'}>${l >= 5 ? 'Maximaal' : `Niveau ${l + 1} · ${fmtMoney(c)} mld`}</button></div>`; }).join('')}`;
+    sheet.classList.add('on');
+    sheet.querySelector('.wm-x').addEventListener('click', closeSheet);
+    sheet.querySelectorAll('[data-t]').forEach((b) => b.addEventListener('click', () => { const k = b.dataset.t, c = techCost(S.me, k); if (c > n.money) return; n.money -= c; n.tech[k]++; sound('build'); news(`🔬 ${TECH.find((q) => q.k === k).n} niveau ${n.tech[k]}`, true); showNews(); renderTop(); save(); showTech(); }));
   }
   function recruit(k) { const n = nat(S.me), A = S.areas[sel]; k = Math.min(k, Math.floor(n.mp), Math.floor(n.money / COST)); if (k <= 0) return; n.mp -= k; n.money -= k * COST; A.t += k; sound('buy'); after(); }
   function after() { renderTop(); showArea(); dirty = true; save(); }
@@ -481,7 +596,7 @@ export function mount(root, { onExit } = {}) {
     listEl.addEventListener('click', (e) => { const b = e.target.closest('[data-id]'); if (!b) return; pick = b.dataset.id; store.set('wm-pick', pick); sound('tap'); paint(); });
     st.querySelectorAll('[data-lv]').forEach((b) => b.addEventListener('click', () => { lv = +b.dataset.lv; store.set('wm-lv', lv); st.querySelectorAll('[data-lv]').forEach((x) => x.classList.toggle('on', x === b)); }));
     st.querySelector('[data-back]').addEventListener('click', () => onExit?.());
-    st.querySelector('[data-cont]')?.addEventListener('click', () => { S = saved; st.remove(); begin(); });
+    st.querySelector('[data-cont]')?.addEventListener('click', () => { S = migrate(saved); st.remove(); begin(); });
     goEl.addEventListener('click', () => {
       const go = () => { newGame(pick, lv); save(); st.remove(); begin(); };
       if (saved && !saved.won) dialog(el, { title: 'Nieuw spel?', text: 'Je opgeslagen spel wordt dan overschreven.', buttons: [{ label: 'Ja, nieuw spel', onClick: go }, { label: 'Nee', alt: true }] }); else go();
@@ -501,6 +616,6 @@ export function mount(root, { onExit } = {}) {
   nextEl.addEventListener('click', endMonth);
   resize(); start();
   raf = requestAnimationFrame(frame);
-  window.__wm = () => ({ S, endMonth, attack, aiTurn, IDX, toScreen });
+  window.__wm = () => ({ S, endMonth, attack, aiTurn, IDX, toScreen, declareWar });
   return { destroy() { alive = false; cancelAnimationFrame(raf); ro.disconnect(); timers.forEach(clearTimeout); if (S) save(); el.remove(); } };
 }
