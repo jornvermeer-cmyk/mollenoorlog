@@ -2,7 +2,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { GameShell } from "@/components/GameShell";
 import { mount } from "@/games/wereldstrijd";
-// WW3 (route keeps the old name wereldstrijd): conquer the world with armies, dice and cards; the game has its own setup screen, so no level picker. Games are saved, so you can go on later. You play against 1 to 5 computers, optionally with secret missions (tested over 100 full games). Areas are dealt on screen first; then everyone places their own starting armies. The board is coloured by continent, with a continent bar below.
+// WW3 (route keeps the old name wereldstrijd): conquer the world with armies, dice and cards; the game has its own setup screen, so no level picker. Games are saved, so you can go on later. You play against 1 to 5 computers, optionally with secret missions (tested over 100 full games). Areas are dealt on screen first; then everyone places their own starting armies. The board is coloured by continent, with a continent bar below. The setup screen also opens Wereldmacht: a modern variant with every country of the world.
 export const Route = createFileRoute("/wereldstrijd")({
   ssr: false,
   head: () => ({ meta: [{ title: "WW3 · Goeie Games" }] }),
