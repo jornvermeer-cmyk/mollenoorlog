@@ -37,7 +37,7 @@ const ROCKET = 5;
 // armed forces that start with better weapons (infantry, tanks, air, navy, missiles; a rough game value)
 const START_TECH = { USA: [3, 3, 3, 3, 3], RUS: [2, 3, 2, 2, 3], CHN: [2, 2, 2, 2, 2], GBR: [2, 2, 2, 2, 2], FRA: [2, 2, 2, 2, 2], ISR: [2, 2, 3, 1, 2], IND: [1, 1, 1, 1, 2], JPN: [2, 1, 2, 2, 0], KOR: [2, 2, 2, 1, 1], DEU: [2, 2, 1, 1, 0], TUR: [1, 2, 1, 1, 1], IRN: [1, 1, 0, 0, 2], PRK: [1, 1, 0, 0, 2], PAK: [1, 1, 1, 0, 2], ITA: [1, 1, 1, 1, 0], AUS: [1, 1, 1, 1, 0], CAN: [1, 1, 1, 1, 0], SAU: [1, 1, 1, 0, 1], UKR: [1, 1, 0, 0, 1], EGY: [1, 1, 1, 0, 0], POL: [1, 1, 1, 0, 0], TWN: [1, 1, 1, 1, 1], NLD: [1, 0, 1, 1, 0], ESP: [1, 1, 1, 1, 0], SWE: [1, 1, 1, 0, 0], BRA: [1, 0, 0, 1, 0] };
 
-// starting relations: blocs and well-known friendships and tensions, simplified to rough game values
+// starting relations: blocs and well-known friendships and tensions, simplified to rough game values (not a statement about the real world)
 const BLOCS = [
   [30, 'USA CAN GBR FRA DEU ITA ESP PRT NLD BEL LUX DNK NOR ISL POL CZE SVK HUN ROU BGR GRC TUR EST LVA LTU SVN HRV ALB MNE MKD FIN SWE'],
   [25, 'FRA DEU ITA ESP PRT NLD BEL LUX DNK POL CZE SVK HUN ROU BGR GRC EST LVA LTU SVN HRV FIN SWE AUT IRL CYP MLT'],
