@@ -37,6 +37,21 @@ const ROCKET = 5;
 // armed forces that start with better weapons (infantry, tanks, air, navy, missiles; a rough game value)
 const START_TECH = { USA: [3, 3, 3, 3, 3], RUS: [2, 3, 2, 2, 3], CHN: [2, 2, 2, 2, 2], GBR: [2, 2, 2, 2, 2], FRA: [2, 2, 2, 2, 2], ISR: [2, 2, 3, 1, 2], IND: [1, 1, 1, 1, 2], JPN: [2, 1, 2, 2, 0], KOR: [2, 2, 2, 1, 1], DEU: [2, 2, 1, 1, 0], TUR: [1, 2, 1, 1, 1], IRN: [1, 1, 0, 0, 2], PRK: [1, 1, 0, 0, 2], PAK: [1, 1, 1, 0, 2], ITA: [1, 1, 1, 1, 0], AUS: [1, 1, 1, 1, 0], CAN: [1, 1, 1, 1, 0], SAU: [1, 1, 1, 0, 1], UKR: [1, 1, 0, 0, 1], EGY: [1, 1, 1, 0, 0], POL: [1, 1, 1, 0, 0], TWN: [1, 1, 1, 1, 1], NLD: [1, 0, 1, 1, 0], ESP: [1, 1, 1, 1, 0], SWE: [1, 1, 1, 0, 0], BRA: [1, 0, 0, 1, 0] };
 
+// starting relations: blocs and well-known friendships and tensions, simplified to rough game values
+const BLOCS = [
+  [30, 'USA CAN GBR FRA DEU ITA ESP PRT NLD BEL LUX DNK NOR ISL POL CZE SVK HUN ROU BGR GRC TUR EST LVA LTU SVN HRV ALB MNE MKD FIN SWE'],
+  [25, 'FRA DEU ITA ESP PRT NLD BEL LUX DNK POL CZE SVK HUN ROU BGR GRC EST LVA LTU SVN HRV FIN SWE AUT IRL CYP MLT'],
+  [15, 'USA GBR FRA DEU CAN JPN KOR AUS NZL ISR TWN CHE UKR MDA GEO NOR'],
+  [20, 'RUS BLR CHN PRK IRN SYR CUB VEN NIC MMR ERI'],
+  [25, 'RUS BLR ARM KAZ KGZ TJK'],
+  [20, 'SAU ARE QAT KWT BHR OMN EGY JOR IRQ SYR LBN YEM DZA MAR TUN LBY SDN MRT SOM DJI COM PSX'],
+  [20, 'IDN MYS SGP THA PHL VNM LAO KHM MMR BRN'],
+  [20, 'BRA ARG URY PRY BOL'],
+];
+const PAIRS = 'RUS-UKR -90,ISR-IRN -90,IND-PAK -70,KOR-PRK -80,CHN-TWN -70,ARM-AZE -70,SAU-IRN -50,USA-IRN -70,USA-PRK -70,USA-RUS -50,USA-CHN -30,USA-CUB -40,USA-VEN -40,JPN-PRK -60,JPN-CHN -25,CHN-IND -30,GRC-TUR -25,CYP-TUR -40,ISR-SYR -60,ISR-LBN -50,ISR-PSX -60,SRB-KOS -60,ETH-ERI -40,MAR-DZA -40,RUS-GEO -50,AFG-PAK -30,VNM-CHN -20,PHL-CHN -20,SDN-SDS -40,COL-VEN -30,RUS-POL -40,RUS-EST -40,RUS-LVA -40,RUS-LTU -40,RUS-FIN -30,IRN-ARE -20,QAT-SAU -10,'
+  + 'USA-GBR 30,USA-ISR 40,RUS-SRB 40,CHN-PAK 50,CHN-RUS 30,IND-RUS 20,FRA-DEU 20,IRN-SYR 40,RUS-SYR 40,SAU-ARE 40,USA-JPN 30,USA-KOR 30,USA-AUS 30,AUS-NZL 50,GBR-IRL 20,NOR-SWE 20,BLR-RUS 40,ARM-RUS 10,TUR-AZE 50,USA-MEX 20,USA-CAN 30,IND-USA 15,IND-JPN 20,CHN-PRK 30,CHN-KHM 20,IRN-IRQ 20';
+const REL_LIMIT = 100, MAX_TRADE = 8;
+
 const CSS = `
 .wm{position:absolute;inset:0;background:#050b14;color:#e9eef5;font-family:Nunito,system-ui,sans-serif;overflow:hidden;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 .wm *{box-sizing:border-box}
@@ -81,6 +96,19 @@ const CSS = `
 .wm-bl i{font-style:normal;color:#e0b43a;letter-spacing:1px}
 .wm-bl button{flex:none;min-width:86px;padding:8px 10px;font-size:13px}
 .wm-sheet{max-height:72vh;overflow-y:auto;-webkit-overflow-scrolling:touch}
+.wm-rel{height:10px;border-radius:6px;background:linear-gradient(90deg,#c0392b,#6b7280 50%,#2ea05a);position:relative;margin:8px 2px 4px}
+.wm-rel i{position:absolute;top:-4px;width:6px;height:18px;border-radius:3px;background:#fff;box-shadow:0 0 0 2px #0a1220;transform:translateX(-3px)}
+.wm-chips{display:flex;flex-wrap:wrap;gap:4px;margin:4px 0}
+.wm-chips span{font-size:12px;font-weight:800;background:rgba(255,255,255,.1);border-radius:8px;padding:3px 7px}
+.wm-dl{display:flex;align-items:center;gap:8px;padding:6px 0;border-top:1px solid rgba(255,255,255,.08);font-size:14px}
+.wm-dl>span{flex:1;min-width:0}
+.wm-dl small{opacity:.75}
+.wm-dl button{flex:none}
+.wm-h4{margin:10px 0 2px;font-size:13px;letter-spacing:.5px;opacity:.75;font-weight:900}
+.wm-list button{display:flex;width:100%;align-items:center;gap:6px;border:0;background:rgba(255,255,255,.05);color:#fff;border-radius:10px;padding:7px 9px;margin:3px 0;font-weight:800;font-size:14px;text-align:left}
+.wm-list button small{margin-left:auto;opacity:.75}
+.wm-diplob{position:absolute;left:10px;bottom:calc(70px + env(safe-area-inset-bottom));z-index:3;border:0;border-radius:16px;background:#1d2b44;color:#fff;font-weight:900;font-size:16px;padding:12px 14px;box-shadow:0 4px 0 #0b1322,0 8px 20px rgba(0,0,0,.5)}
+.wm-sheet.on~.wm-diplob{display:none}
 .wm-slider{width:100%;margin:10px 0 2px;accent-color:#e0b43a;height:28px}
 .wm-odds{font-weight:900;font-size:15px;text-align:center;margin-top:4px}
 .wm .sd-card p{white-space:pre-line}
@@ -106,11 +134,12 @@ const fmtPop = (m) => (m >= 1 ? `${m >= 100 ? Math.round(m) : m.toFixed(1).repla
 export function mount(root, { onExit } = {}) {
   const el = document.createElement('div'); el.className = 'wm';
   el.innerHTML = `<canvas></canvas><div class="wm-top"></div><div class="wm-news"></div><div class="wm-hint"></div>
-    <button class="wm-next">Volgende maand ▶</button><div class="wm-sheet"></div><button class="wm-techb">🔬 Wapens</button>`;
+    <button class="wm-next">Volgende maand ▶</button><div class="wm-sheet"></div><button class="wm-techb">🔬 Wapens</button><button class="wm-diplob">🤝 Diplomatie</button>`;
   root.appendChild(el); injectCss(el, CSS);
   const cv = el.querySelector('canvas'), ctx = cv.getContext('2d');
   const topEl = el.querySelector('.wm-top'), newsEl = el.querySelector('.wm-news'), hintEl = el.querySelector('.wm-hint'), nextEl = el.querySelector('.wm-next'), sheet = el.querySelector('.wm-sheet');
   el.querySelector('.wm-techb').addEventListener('click', () => showTech());
+  el.querySelector('.wm-diplob').addEventListener('click', () => showDiplo());
   let alive = true, raf = 0, dirty = true, cw = 300, ch = 300, dpr = 1, timers = [];
   const later = (fn, ms) => { const t = setTimeout(() => alive && fn(), ms); timers.push(t); return t; };
 
@@ -133,7 +162,14 @@ export function mount(root, { onExit } = {}) {
   const atWar = (a, b) => warKey(a, b) in S.war;
   const nationName = (id) => nat(id)?.n || AREAS[IDX[id]]?.n || id;
   const nationFlag = (id) => flag(nat(id)?.f ?? AREAS[IDX[id]]?.f);
-  const colorOf = (id) => (id === S.me ? '#d9a92e' : nat(id).col);
+  let viewRel = false;
+  function colorOf(id) {
+    if (id === S.me) return '#d9a92e';
+    if (!viewRel) return nat(id).col;
+    if (atWar(S.me, id)) return '#c0261d';
+    if (allied(S.me, id)) return '#2f6fd6';
+    const r = rel(S.me, id); return r >= 0 ? `hsl(135,${15 + r * 0.45}%,${24 + r * 0.1}%)` : `hsl(8,${15 - r * 0.45}%,${24 - r * 0.08}%)`;
+  }
 
   function newGame(me, lv) {
     const nations = {}, areas = [];
@@ -146,13 +182,70 @@ export function mount(root, { onExit } = {}) {
     // a little money to begin with: three months of income
     for (const id in nations) { const n = nations[id]; n.money = income(id, areas) * 3; let mp = 0; areas.forEach((q, i) => { if (q.o === id) mp += AREAS[i].pop * MPW; }); n.mp = mp * 3; }
     for (const id in nations) nations[id].tech = techStart(id);
-    S = { v: 2, me, lv, turn: 0, m: 0, y: 2027, nations, areas, war: {}, news: [], won: false };
+    S = { v: 3, me, lv, turn: 0, m: 0, y: 2027, nations, areas, war: {}, news: [], won: false, rel: {}, tr: {}, sc: {}, offers: [] };
+    // friends start with some trade and alliances between them
+    const ids = Object.keys(nations), pairs = [], cnt = {};
+    for (let x = 0; x < ids.length; x++) for (let y = x + 1; y < ids.length; y++) { const r = relBase(ids[x], ids[y]); if (r >= 20) pairs.push([r + Math.random() * 10, ids[x], ids[y]]); }
+    pairs.sort((p1, p2) => p2[0] - p1[0]);
+    for (const [r, a2, b2] of pairs) {
+      const k = warKey(a2, b2), al = r >= 60 && a2 !== me && b2 !== me;
+      if ((cnt[a2] || 0) < 5 && (cnt[b2] || 0) < 5) { S.tr[k] = { h: 1 }; cnt[a2] = (cnt[a2] || 0) + 1; cnt[b2] = (cnt[b2] || 0) + 1; }
+      if (al) (S.tr[k] || (S.tr[k] = {})).a = 1;
+    }
     nations[me].aggr = 0;
     addNews(`Je leidt nu ${nationFlag(me)} ${nationName(me)}. Veel succes!`, true);
   }
   function techStart(id) { const t = START_TECH[id] || [0, 0, 0, 0, 0]; return Object.fromEntries(TECH.map((q, k) => [q.k, t[k]])); }
   // older saves (step 1) have no buildings or weapons yet
-  function migrate(s2) { if ((s2.v || 1) < 2) { s2.areas.forEach((q) => { q.b = q.b || {}; }); for (const id in s2.nations) s2.nations[id].tech = s2.nations[id].tech || techStart(id); s2.v = 2; } return s2; }
+  function migrate(s2) {
+    if ((s2.v || 1) < 2) { s2.areas.forEach((q) => { q.b = q.b || {}; }); for (const id in s2.nations) s2.nations[id].tech = s2.nations[id].tech || techStart(id); s2.v = 2; }
+    if (s2.v < 3) { s2.rel = {}; s2.tr = {}; s2.sc = {}; s2.offers = []; s2.v = 3; }
+    return s2;
+  }
+  // ---------- relations and treaties ----------
+  const baseCache = new Map();
+  const PAIRMAP = new Map(PAIRS.split(',').map((q) => { const [k, v] = q.split(' '); const [a2, b2] = k.split('-'); return [warKey(a2, b2), +v]; }));
+  const BLOCSETS = BLOCS.map(([v, ids]) => [v, new Set(ids.split(' '))]);
+  function relBase(a, b) {
+    const k = warKey(a, b); if (baseCache.has(k)) return baseCache.get(k);
+    let r = 0;
+    for (const [v, set] of BLOCSETS) if (set.has(a) && set.has(b)) r += v;
+    const ca = AREAS[IDX[a]]?.c, cb = AREAS[IDX[b]]?.c; if (ca && ca === cb) r += ca === 'Africa' ? 10 : 5;
+    if (PAIRMAP.has(k)) r += PAIRMAP.get(k);
+    r = clamp(r, -95, 85); baseCache.set(k, r); return r;
+  }
+  const rel = (a, b) => { const k = warKey(a, b); return k in S.rel ? S.rel[k] : relBase(a, b); };
+  function addRel(a, b, d) { if (a === b) return; const k = warKey(a, b); S.rel[k] = clamp(rel(a, b) + d, -REL_LIMIT, REL_LIMIT); }
+  const tr = (a, b) => S.tr[warKey(a, b)] || null;
+  const trades = (a, b) => !!tr(a, b)?.h;
+  const allied = (a, b) => !!tr(a, b)?.a;
+  const napUntil = (a, b) => tr(a, b)?.n || 0;
+  const hasNap = (a, b) => napUntil(a, b) > S.turn;
+  const sanctions = (a, b) => `${a}>${b}` in S.sc; // a sanctions b
+  let trVer = 0; const pCache = new Map();
+  function setTr(a, b, f, v) { trVer++; const k = warKey(a, b); const t = S.tr[k] || (S.tr[k] = {}); if (v) t[f] = v; else delete t[f]; if (!t.h && !t.a && !t.n) delete S.tr[k]; }
+  function delTr(k) { trVer++; delete S.tr[k]; }
+  function partners(id, f) {
+    if (pCache.ver !== trVer || pCache.turn !== S.turn || pCache.S !== S) { pCache.clear(); pCache.ver = trVer; pCache.turn = S.turn; pCache.S = S; }
+    if (!pCache.size) {
+      // one pass over all treaties builds every list at once
+      const add = (x, key, y) => { const kk = x + key; let l = pCache.get(kk); if (!l) pCache.set(kk, (l = [])); l.push(y); };
+      for (const k in S.tr) { const t = S.tr[k], [a, b] = k.split('|'); if (!nat(a)?.alive || !nat(b)?.alive) continue; for (const key of ['h', 'a', 'n']) { if (!t[key] || (key === 'n' && t.n <= S.turn)) continue; add(a, key, b); add(b, key, a); } }
+      pCache.set('', []);
+    }
+    return pCache.get(id + f) || [];
+  }
+  function partnersRaw(id, f) { const r = []; for (const k in S.tr) { if (!S.tr[k][f]) continue; const [a, b] = k.split('|'); if (f === 'n' && S.tr[k].n <= S.turn) continue; if (a === id && nat(b)?.alive) r.push(b); else if (b === id && nat(a)?.alive) r.push(a); } return r; }
+  function sanctionedBy(id) { const r = []; for (const k in S.sc) { const [a, b] = k.split('>'); if (b === id && nat(a)?.alive) r.push(a); } return r; }
+  function sanctioning(id) { const r = []; for (const k in S.sc) { const [a, b] = k.split('>'); if (a === id && nat(b)?.alive) r.push(b); } return r; }
+  // trade adds 3% per partner (max 8); each sanction against you costs 3-10% depending on the size of who sanctions you
+  function incMult(id) {
+    const t = Math.min(MAX_TRADE, partners(id, 'h').length) * 0.03;
+    let sc = 0; for (const o of sanctionedBy(id)) sc += clamp(gdpShare(o) * 1.5, 0.03, 0.1);
+    return clamp(1 + t - Math.min(0.35, sc) - sanctioning(id).length * 0.01, 0.5, 1.3);
+  }
+  const totalIncome = (id) => income(id) * incMult(id);
+  const relWord = (r) => (r >= 60 ? 'Heel goed' : r >= 25 ? 'Vriendelijk' : r > -25 ? 'Neutraal' : r > -60 ? 'Koel' : 'Vijandig');
   const bl = (i, k) => S.areas[i].b?.[k] || 0;
   const areaIncome = (i, areas = S.areas) => { const q = areas[i], b = q.b || {}; return AREAS[i].gdp * INC * (1 + 0.2 * (b.handel || 0) + 0.1 * (b.haven || 0)) * (q.og === q.o ? 1 : 0.5); };
   function income(id, areas = S.areas) { let s = 0; for (let i = 0; i < N; i++) if (areas[i].o === id) s += areaIncome(i, areas); return s; }
@@ -203,6 +296,7 @@ export function mount(root, { onExit } = {}) {
     if (r.win) {
       B.o = att; B.t = n - r.al; B.u = B.t;
       news(`${nationFlag(att)} ${nationName(att)} verovert ${flag(AREAS[to].f)} ${AREAS[to].n}`, att === S.me || def === S.me);
+      addRel(att, def, -8); for (const o of partners(def, 'a')) addRel(att, o, -5);
       boom(to, true);
       checkAlive(def);
     } else {
@@ -212,15 +306,35 @@ export function mount(root, { onExit } = {}) {
     }
     dirty = true; return r;
   }
-  function declareWar(a, b) {
-    if (atWar(a, b)) return; S.war[warKey(a, b)] = S.turn;
-    news(`⚔️ ${nationFlag(a)} ${nationName(a)} verklaart ${nationFlag(b)} ${nationName(b)} de oorlog`, a === S.me || b === S.me);
+  function declareWar(a, b, called) {
+    if (atWar(a, b) || a === b) return; S.war[warKey(a, b)] = S.turn;
+    const broke = hasNap(a, b) || allied(a, b);
+    news(`⚔️ ${nationFlag(a)} ${nationName(a)} verklaart ${nationFlag(b)} ${nationName(b)} de oorlog${broke ? ' en breekt een verdrag' : ''}`, a === S.me || b === S.me);
     if (b === S.me) sound('war');
+    delTr(warKey(a, b)); delete S.sc[`${a}>${b}`]; delete S.sc[`${b}>${a}`];
+    addRel(a, b, -40);
+    // breaking a treaty hurts your name everywhere
+    if (broke) for (const o in S.nations) if (o !== a && o !== b && nat(o).alive) addRel(a, o, -12);
+    if (called) return;
+    // allies of the one attacked join in, and the attacker's allies sometimes help too
+    for (const o of partners(b, 'a')) {
+      if (o === a || atWar(o, a)) continue;
+      if (o === S.me) { S.offers.push({ k: 'help', from: b, vs: a }); continue; }
+      if (allied(o, a)) { setTr(o, a, 'a', 0); setTr(o, b, 'a', 0); continue; }
+      if (Math.random() < 0.55 + rel(o, b) / 250) { declareWar(o, a, true); news(`🛡️ ${nationFlag(o)} ${nationName(o)} helpt bondgenoot ${nationFlag(b)} ${nationName(b)}`, a === S.me || b === S.me); }
+      else { setTr(o, b, 'a', 0); addRel(o, b, -30); news(`💔 ${nationFlag(o)} ${nationName(o)} laat bondgenoot ${nationFlag(b)} ${nationName(b)} in de steek`, b === S.me); }
+    }
+    for (const o of partners(a, 'a')) {
+      if (o === b || o === S.me || atWar(o, b) || allied(o, b) || hasNap(o, b)) continue;
+      if (rel(o, b) < -20 && Math.random() < 0.4) { declareWar(o, b, true); news(`🤝 ${nationFlag(o)} ${nationName(o)} sluit zich aan bij ${nationFlag(a)} ${nationName(a)}`, b === S.me); }
+    }
   }
-  function makePeace(a, b) { delete S.war[warKey(a, b)]; news(`🕊️ Vrede tussen ${nationFlag(a)} ${nationName(a)} en ${nationFlag(b)} ${nationName(b)}`, a === S.me || b === S.me); }
+  function makePeace(a, b) { delete S.war[warKey(a, b)]; addRel(a, b, 10); news(`🕊️ Vrede tussen ${nationFlag(a)} ${nationName(a)} en ${nationFlag(b)} ${nationName(b)}`, a === S.me || b === S.me); }
   function checkAlive(id) {
     if (areasOf(id).length) return;
     nat(id).alive = false; for (const k in S.war) if (k.split('|').includes(id)) delete S.war[k];
+    for (const k in S.tr) if (k.split('|').includes(id)) delTr(k);
+    for (const k in S.sc) if (k.split('>').includes(id)) delete S.sc[k];
     news(`🏳️ ${nationFlag(id)} ${nationName(id)} bestaat niet meer`, id === S.me);
     if (id === S.me) later(lost, 900);
   }
@@ -228,7 +342,7 @@ export function mount(root, { onExit } = {}) {
   // ---------- the computer countries ----------
   function aiTurn(id) {
     const n = nat(id), mine = areasOf(id); if (!mine.length) return;
-    const lvK = [0.5, 1, 1.6][S.lv];
+    const lvK = [0.5, 1.1, 2.2][S.lv];
     // border areas and how dangerous each one is
     const border = [];
     for (const i of mine) {
@@ -254,9 +368,13 @@ export function mount(root, { onExit } = {}) {
     const others = new Set(); for (const { i } of border) for (const { j } of nb[i]) if (S.areas[j].o !== id) others.add(S.areas[j].o);
     const myPow = troops(id);
     for (const o of others) {
-      if (atWar(id, o)) continue;
-      const ratio = myPow / Math.max(1, troops(o));
-      const p = 0.004 * n.aggr * lvK * Math.min(4, ratio - 1.5) * (o === S.me ? 0.8 : 1) * (S.turn < 3 ? 0 : 1);
+      if (atWar(id, o) || allied(id, o)) continue;
+      const r = rel(id, o);
+      // the power of the other side counts its allies too
+      let theirs = troops(o); for (const q of partners(o, 'a')) theirs += troops(q) * 0.5;
+      const ratio = myPow / Math.max(1, theirs);
+      const relK = clamp((35 - r) / 50, 0, 2.5) * (hasNap(id, o) ? (r < -40 ? 0.15 : 0) : 1);
+      const p = 0.004 * n.aggr * lvK * Math.min(4, ratio - 1.5) * relK * (o === S.me ? 0.8 : 1) * (S.turn < 3 ? 0 : 1);
       if (ratio > 1.8 && Math.random() < p) declareWar(id, o);
     }
     // attack where it looks good, at most a few times a month
@@ -281,8 +399,47 @@ export function mount(root, { onExit } = {}) {
     for (const k in S.war) {
       const [a, b] = k.split('|'); if (a !== id && b !== id) continue; const o = a === id ? b : a; if (o === S.me) continue;
       const ratio = myPow / Math.max(1, troops(o));
-      if ((ratio < 0.4 && Math.random() < 0.15) || (S.turn - S.war[k] > 10 && Math.random() < 0.05)) makePeace(id, o);
+      if ((ratio < 0.4 && Math.random() < 0.15) || (S.turn - S.war[k] > 10 && Math.random() < 0.05 + Math.max(0, rel(id, o)) / 400)) makePeace(id, o);
     }
+    aiDiplo(id);
+  }
+  function aiDiplo(id) {
+    const n = nat(id); if (Math.random() > 0.2) return;
+    // look at a few countries: neighbours, and some random others
+    const cand = new Set(); for (const i of areasOf(id)) for (const { j } of nb[i]) if (S.areas[j].o !== id) cand.add(S.areas[j].o);
+    const all = Object.keys(S.nations).filter((o) => o !== id && nat(o).alive); for (let k = 0; k < 4; k++) cand.add(all[Math.floor(Math.random() * all.length)]);
+    for (const o of cand) {
+      if (!o || atWar(id, o)) continue;
+      const r = rel(id, o);
+      const toMe = o === S.me, pending = toMe && S.offers.some((q) => q.from === id);
+      if (!trades(id, o) && r > -5 && partners(id, 'h').length < MAX_TRADE && Math.random() < 0.25) {
+        if (toMe) { if (!pending && S.turn - (n.offerT || -9) > 5) { S.offers.push({ k: 'h', from: id }); n.offerT = S.turn; } }
+        else if (partners(o, 'h').length < MAX_TRADE && r + Math.random() * 30 > 10) { setTr(id, o, 'h', 1); addRel(id, o, 5); }
+        return;
+      }
+      if (!allied(id, o) && r > 55 && Math.random() < 0.08) {
+        if (toMe) { if (!pending && S.turn - (n.offerT || -9) > 8) { S.offers.push({ k: 'a', from: id }); n.offerT = S.turn; } }
+        else if (rel(o, id) > 55) { setTr(id, o, 'a', 1); setTr(id, o, 'h', 1); news(`🤝 ${nationFlag(id)} ${nationName(id)} en ${nationFlag(o)} ${nationName(o)} sluiten een bondgenootschap`, false); }
+        return;
+      }
+      if (!hasNap(id, o) && r > -30 && r < 25 && troops(o) > troops(id) * 1.3 && Math.random() < 0.1) {
+        if (toMe) { if (!pending && S.turn - (n.offerT || -9) > 5) { S.offers.push({ k: 'n', from: id }); n.offerT = S.turn; } }
+        else { setTr(id, o, 'n', S.turn + 24); addRel(id, o, 5); }
+        return;
+      }
+      if (!sanctions(id, o) && r < -55 && gdpShare(id) > 0.005 && Math.random() < 0.15) {
+        S.sc[`${id}>${o}`] = S.turn; setTr(id, o, 'h', 0); addRel(id, o, -10);
+        news(`🚫 ${nationFlag(id)} ${nationName(id)} stelt sancties in tegen ${nationFlag(o)} ${nationName(o)}`, toMe);
+        return;
+      }
+      if (sanctions(id, o) && r > -25 && Math.random() < 0.3) { delete S.sc[`${id}>${o}`]; return; }
+    }
+  }
+  // relations slowly drift back to normal; trade and alliances warm them, sanctions cool them
+  function driftRel() {
+    for (const k in S.rel) { const [a, b] = k.split('|'), base = relBase(a, b); let v = S.rel[k]; v += Math.sign(base - v) * Math.min(1, Math.abs(base - v)) * 0.5; if (Math.abs(v - base) < 0.5) delete S.rel[k]; else S.rel[k] = v; }
+    for (const k in S.tr) { const [a, b] = k.split('|'); const t = S.tr[k]; if (t.n && t.n <= S.turn) { delete t.n; if (a === S.me || b === S.me) news(`📜 Niet-aanvalsverdrag met ${nationFlag(a === S.me ? b : a)} ${nationName(a === S.me ? b : a)} is verlopen`, true); if (!t.h && !t.a) delTr(k); trVer++; } if (t.h || t.a) addRel(a, b, t.a ? 1 : 0.6); }
+    for (const k in S.sc) { const [a, b] = k.split('>'); addRel(a, b, -0.6); }
   }
 
   function aiSpend(id, border) {
@@ -308,14 +465,16 @@ export function mount(root, { onExit } = {}) {
     const ids = Object.keys(S.nations).filter((id) => id !== S.me && nat(id).alive);
     for (let k = ids.length - 1; k > 0; k--) { const j = Math.floor(Math.random() * (k + 1)); [ids[k], ids[j]] = [ids[j], ids[k]]; }
     for (const id of ids) if (nat(id).alive) aiTurn(id);
+    driftRel();
     // a new month: income, manpower, fresh troops can move again
-    for (const id in S.nations) { const n = nat(id); if (!n.alive) continue; n.money += income(id); n.mp = Math.min(n.mp + manpower(id), manpower(id) * 24 + 3); }
+    for (const id in S.nations) { const n = nat(id); if (!n.alive) continue; n.money += totalIncome(id); n.mp = Math.min(n.mp + manpower(id), manpower(id) * 24 + 3); }
     for (const A of S.areas) A.u = 0;
     S.turn++; S.m++; if (S.m > 11) { S.m = 0; S.y++; }
     save(); renderTop(); dirty = true;
     later(() => { busy = false; nextEl.disabled = false; }, 350);
     nextEl.disabled = true;
     if (!S.won && gdpShare(S.me) >= 0.5) { S.won = true; save(); later(won, 900); }
+    else if (S.offers.length) later(showOffer, 500);
     sound('month');
   }
   let busy = false;
@@ -477,14 +636,116 @@ export function mount(root, { onExit } = {}) {
     if (!S) return;
     const n = nat(S.me);
     topEl.innerHTML = `<button class="wm-menu" aria-label="Menu">☰</button><div class="wm-me"><b>${nationFlag(S.me)}</b><span>${esc(nationName(S.me))}</span></div>
-      <div class="wm-stats"><div class="wm-stat">📅 ${MONTHS[S.m]} ${S.y}</div><div class="wm-stat">💰 ${fmtMoney(n.money)} mld <small>(+${fmtMoney(income(S.me))})</small></div><div class="wm-stat">👥 ${Math.floor(n.mp)} <small>(+${manpower(S.me).toFixed(1).replace('.', ',')})</small></div><div class="wm-stat">🪖 ${troops(S.me)}</div><div class="wm-stat">🌍 ${(gdpShare(S.me) * 100).toFixed(1).replace('.', ',')}%</div></div>`;
+      <div class="wm-stats"><div class="wm-stat">📅 ${MONTHS[S.m]} ${S.y}</div><div class="wm-stat">💰 ${fmtMoney(n.money)} mld <small>(+${fmtMoney(totalIncome(S.me))})</small></div><div class="wm-stat">👥 ${Math.floor(n.mp)} <small>(+${manpower(S.me).toFixed(1).replace('.', ',')})</small></div><div class="wm-stat">🪖 ${troops(S.me)}</div><div class="wm-stat">🌍 ${(gdpShare(S.me) * 100).toFixed(1).replace('.', ',')}%</div></div>`;
     topEl.querySelector('.wm-menu').addEventListener('click', menu);
   }
   function hint(t2) { hintEl.textContent = t2; hintEl.classList.toggle('on', !!t2); }
 
   // ---------- the panel of a country ----------
   function closeSheet() { sheet.classList.remove('on'); sel = -1; mode = null; target = -1; hint(''); dirty = true; }
-  let tab = 'leger';
+  let tab = 'leger', ftab = 'info';
+  // ---------- diplomacy screens ----------
+  const chance = (p) => (p <= 0 ? 'geen kans' : p < 0.3 ? 'kleine kans' : p < 0.65 ? 'redelijke kans' : 'grote kans');
+  function acceptP(o, k) {
+    const r = rel(S.me, o), ratio = troops(S.me) / Math.max(1, troops(o));
+    if (sanctions(o, S.me) || sanctions(S.me, o)) return k === 'h' ? 0 : Math.max(0, (r + 20) / 200);
+    if (k === 'h') return partners(o, 'h').length >= MAX_TRADE ? 0 : clamp(0.5 + r / 80, 0, 0.95);
+    if (k === 'n') return clamp(0.4 + r / 100 + (ratio - 1) * 0.2, 0, 0.9);
+    if (k === 'a') { if (r < 35 || partners(o, 'a').some((q) => atWar(q, S.me)) || Object.keys(S.war).some((w) => w.split('|').includes(S.me) && partners(o, 'a').includes(w.split('|').find((x) => x !== S.me)))) return 0; return clamp((r - 35) / 50 + 0.2, 0, 0.9); }
+    return 0;
+  }
+  function giftAmounts() { const m = nat(S.me).money; return [5, 20, Math.floor(m * 0.25)].filter((v, i, arr) => v >= 1 && v <= m && arr.indexOf(v) === i); }
+  function diploHtml(o) {
+    const r = rel(S.me, o), war = atWar(S.me, o), n = nat(S.me), no = nat(o);
+    const chips = [war ? '⚔️ Oorlog' : '', allied(S.me, o) ? '🛡️ Bondgenoot' : '', trades(S.me, o) ? '💱 Handel' : '', hasNap(S.me, o) ? `📜 Niet-aanvallen tot ${MONTHS[(S.m + napUntil(S.me, o) - S.turn) % 12]}` : '', sanctions(S.me, o) ? '🚫 Jouw sancties' : '', sanctions(o, S.me) ? '🚫 Sancties tegen jou' : '',
+      ...partners(o, 'a').slice(0, 4).map((q) => `🛡️ ${nationFlag(q)} ${esc(nationName(q))}`)].filter(Boolean).map((t) => `<span>${t}</span>`).join('');
+    const row = (i, t, sub, btn) => `<div class="wm-dl"><b>${i}</b><span>${t}<br><small>${sub}</small></span>${btn}</div>`;
+    const b = (k, label, cls, dis) => `<button class="wm-b ${cls || ''}" data-dip="${k}" ${dis ? 'disabled' : ''}>${label}</button>`;
+    const asked = S.turn - (no.askT || -9) < 3;
+    let h = `<div class="sub">Relatie met ${nationFlag(o)} ${esc(nationName(o))}: <b>${relWord(r)}</b> (${Math.round(r)})</div><div class="wm-rel"><i style="left:${(r + 100) / 2}%"></i></div><div class="wm-chips">${chips}</div>`;
+    if (war) h += row('🕊️', 'Vrede voorstellen', 'Lukt beter als je sterker bent', b('peace', 'Vraag'));
+    else {
+      if (!trades(S.me, o)) h += row('💱', 'Handelsverdrag', `+3% geld per maand voor jullie allebei · ${chance(acceptP(o, 'h'))}`, b('h', 'Vraag', 'go', asked));
+      else h += row('💱', 'Handelsverdrag loopt', 'Stoppen kost wat relatie', b('h-', 'Stop'));
+      if (!hasNap(S.me, o) && !allied(S.me, o)) h += row('📜', 'Niet-aanvalsverdrag', `2 jaar geen oorlog · ${chance(acceptP(o, 'n'))}`, b('n', 'Vraag', 'go', asked));
+      if (!allied(S.me, o)) h += row('🛡️', 'Bondgenootschap', `Jullie helpen elkaar in oorlogen · ${chance(acceptP(o, 'a'))}`, b('a', 'Vraag', 'go', asked));
+      else h += row('🛡️', 'Bondgenootschap loopt', 'Opzeggen kost veel relatie', b('a-', 'Opzeggen'));
+      if (!sanctions(S.me, o)) h += row('🚫', 'Sancties', 'Hun geld omlaag, jij verliest 1% en handel stopt', b('sc', 'Instellen', 'war'));
+      else h += row('🚫', 'Sancties lopen', 'Opheffen verbetert de relatie wat', b('sc-', 'Opheffen'));
+      h += row('⚔️', 'Oorlog verklaren', hasNap(S.me, o) || allied(S.me, o) ? 'Je breekt een verdrag: alle landen vertrouwen je minder' : 'Bondgenoten van hen doen mogelijk mee', b('war', 'Verklaar', 'war'));
+    }
+    const gifts = giftAmounts();
+    h += row('🎁', 'Cadeau geven', no.giftT === S.turn ? 'Deze maand al gedaan' : 'Verbetert de relatie', `<span class="wm-row" style="margin:0;flex:none">${gifts.map((v) => b(`g${v}`, `${fmtMoney(v)}`, 'gold', no.giftT === S.turn)).join('')}</span>`);
+    return h + `<div class="sub" style="margin-top:6px">💰 Je hebt ${fmtMoney(n.money)} mld</div>`;
+  }
+  function diploAction(o, k) {
+    const n = nat(S.me), no = nat(o), r = rel(S.me, o);
+    const say = (title, text, ok) => dialog(el, { title, text, color: ok ? '#1f6b3c' : '#7a1d17', buttons: [{ label: 'Oké' }] });
+    const ask = (kind, yes, label) => {
+      no.askT = S.turn; const p = acceptP(o, kind);
+      if (Math.random() < p) { yes(); sound('build'); say(`${label} ✔️`, `${nationFlag(o)} ${nationName(o)} gaat akkoord.`, true); }
+      else { addRel(S.me, o, -3); say('Geweigerd', `${nationFlag(o)} ${nationName(o)} zegt nee. Probeer het over een paar maanden opnieuw, of verbeter eerst de relatie.`, false); }
+    };
+    if (k === 'peace') return proposePeace(o);
+    if (k === 'h') ask('h', () => { setTr(S.me, o, 'h', 1); addRel(S.me, o, 5); news(`💱 Handelsverdrag met ${nationFlag(o)} ${nationName(o)}`, true); }, 'Handelsverdrag');
+    else if (k === 'n') ask('n', () => { setTr(S.me, o, 'n', S.turn + 24); addRel(S.me, o, 5); news(`📜 Niet-aanvalsverdrag met ${nationFlag(o)} ${nationName(o)}`, true); }, 'Niet-aanvalsverdrag');
+    else if (k === 'a') ask('a', () => { setTr(S.me, o, 'a', 1); setTr(S.me, o, 'h', 1); setTr(S.me, o, 'n', 0); addRel(S.me, o, 10); news(`🛡️ Bondgenootschap met ${nationFlag(o)} ${nationName(o)}`, true); }, 'Bondgenootschap');
+    else if (k === 'h-') { setTr(S.me, o, 'h', 0); setTr(S.me, o, 'a', 0); addRel(S.me, o, -10); news(`💱 Handel met ${nationFlag(o)} ${nationName(o)} gestopt`, true); }
+    else if (k === 'a-') { setTr(S.me, o, 'a', 0); addRel(S.me, o, -25); news(`💔 Bondgenootschap met ${nationFlag(o)} ${nationName(o)} opgezegd`, true); }
+    else if (k === 'sc') { S.sc[`${S.me}>${o}`] = S.turn; setTr(S.me, o, 'h', 0); setTr(S.me, o, 'a', 0); addRel(S.me, o, -20); for (const q of partners(o, 'a')) addRel(S.me, q, -5); news(`🚫 Je stelt sancties in tegen ${nationFlag(o)} ${nationName(o)}`, true); }
+    else if (k === 'sc-') { delete S.sc[`${S.me}>${o}`]; addRel(S.me, o, 8); news(`Sancties tegen ${nationFlag(o)} ${nationName(o)} opgeheven`, true); }
+    else if (k === 'war') {
+      const al = partners(o, 'a');
+      dialog(el, { title: `Oorlog met ${nationName(o)}?`, text: `${nationFlag(o)} ${nationName(o)} kan jou dan aanvallen.${al.length ? `\nBondgenoten: ${al.slice(0, 6).map((q) => nationName(q)).join(', ')}${al.length > 6 ? ' en meer' : ''}.` : ''}${hasNap(S.me, o) || allied(S.me, o) ? '\nJe breekt een verdrag.' : ''}`, color: '#7a1d17', buttons: [{ label: 'Ja, oorlog', onClick: () => { declareWar(S.me, o); showNews(); renderTop(); save(); dirty = true; if (sel >= 0) showArea(); } }, { label: 'Nee', alt: true }] });
+      return;
+    } else if (k[0] === 'g') {
+      const v = +k.slice(1); if (v > n.money || no.giftT === S.turn) return;
+      n.money -= v; no.money += v; no.giftT = S.turn; const d = Math.min(25, (60 * v) / (income(o) * 2 + 3)); addRel(S.me, o, d);
+      sound('buy'); news(`🎁 Cadeau van ${fmtMoney(v)} mld aan ${nationFlag(o)} ${nationName(o)} (+${Math.round(d)} relatie)`, true);
+    }
+    showNews(); renderTop(); save(); dirty = true; if (sel >= 0) showArea();
+  }
+  function showOffer() {
+    if (!S || !alive) return;
+    let q; while ((q = S.offers.shift())) { if (nat(q.from)?.alive && !atWar(S.me, q.from)) break; }
+    if (!q) return;
+    const o = q.from, nm = `${nationFlag(o)} ${nationName(o)}`;
+    const done = () => { save(); showNews(); renderTop(); dirty = true; if (S.offers.length) later(showOffer, 400); };
+    if (q.k === 'help') {
+      if (atWar(S.me, q.vs) || !allied(S.me, o) || !nat(q.vs)?.alive) return done();
+      dialog(el, { title: '🛡️ Bondgenoot vraagt hulp', text: `${nationFlag(q.vs)} ${nationName(q.vs)} heeft jouw bondgenoot ${nm} de oorlog verklaard. Help je mee?\nNee zeggen beëindigt het bondgenootschap.`, color: '#1d3f7a', buttons: [
+        { label: 'Ja, oorlog', onClick: () => { declareWar(S.me, q.vs, true); addRel(S.me, o, 10); done(); } },
+        { label: 'Nee', alt: true, onClick: () => { setTr(S.me, o, 'a', 0); addRel(S.me, o, -30); news(`💔 Je laat ${nm} in de steek`, true); done(); } }] });
+      return;
+    }
+    const what = { h: ['💱 Handelsverdrag', 'wil een handelsverdrag: allebei 3% meer geld per maand.'], n: ['📜 Niet-aanvalsverdrag', 'wil een niet-aanvalsverdrag van 2 jaar.'], a: ['🛡️ Bondgenootschap', 'wil een bondgenootschap: jullie helpen elkaar in oorlogen.'] }[q.k];
+    dialog(el, { title: what[0], text: `${nm} ${what[1]}\nRelatie: ${relWord(rel(S.me, o))}.`, color: '#1d3f7a', buttons: [
+      { label: 'Akkoord', onClick: () => { if (q.k === 'n') setTr(S.me, o, 'n', S.turn + 24); else { setTr(S.me, o, q.k, 1); if (q.k === 'a') setTr(S.me, o, 'h', 1); } addRel(S.me, o, 6); news(`${what[0]} met ${nm}`, true); done(); } },
+      { label: 'Nee, bedankt', alt: true, onClick: () => { addRel(S.me, o, -5); done(); } }] });
+  }
+  function showDiplo() {
+    if (!S || busy) return;
+    mode = null; hint(''); sel = -1; dirty = true;
+    const me = S.me, list = (ids, extra) => `<div class="wm-list">${ids.length ? ids.map((o) => `<button data-go="${o}">${nationFlag(o)} ${esc(nationName(o))}<small>${extra ? extra(o) : Math.round(rel(me, o))}</small></button>`).join('') : '<div class="sub">Geen</div>'}</div>`;
+    const wars = Object.keys(S.war).filter((k) => k.split('|').includes(me)).map((k) => k.split('|').find((x) => x !== me));
+    const alive2 = Object.keys(S.nations).filter((o) => o !== me && nat(o).alive).sort((a, b) => rel(me, b) - rel(me, a));
+    const m = incMult(me);
+    sheet.innerHTML = `<button class="wm-x" aria-label="Sluiten">✕</button><h3><b>🤝</b>Diplomatie</h3>
+      <div class="sub">Handel en sancties: je inkomen is ${m >= 1 ? '+' : ''}${Math.round((m - 1) * 100)}%. Tik op een land om te onderhandelen.</div>
+      <div class="wm-row"><button class="wm-b ${viewRel ? 'gold' : ''}" data-view>🗺️ Kaart met relaties: ${viewRel ? 'aan' : 'uit'}</button></div>
+      ${wars.length ? `<div class="wm-h4">⚔️ IN OORLOG MET</div>${list(wars)}` : ''}
+      <div class="wm-h4">🛡️ BONDGENOTEN</div>${list(partners(me, 'a'))}
+      <div class="wm-h4">💱 HANDELSPARTNERS (${partners(me, 'h').length}/${MAX_TRADE})</div>${list(partners(me, 'h'))}
+      ${partners(me, 'n').length ? `<div class="wm-h4">📜 NIET-AANVALSVERDRAGEN</div>${list(partners(me, 'n'), (o) => `nog ${napUntil(me, o) - S.turn} mnd`)}` : ''}
+      ${sanctionedBy(me).length ? `<div class="wm-h4">🚫 SANCTIES TEGEN JOU</div>${list(sanctionedBy(me))}` : ''}
+      ${sanctioning(me).length ? `<div class="wm-h4">🚫 JOUW SANCTIES</div>${list(sanctioning(me))}` : ''}
+      <div class="wm-h4">😊 BESTE RELATIES</div>${list(alive2.slice(0, 5))}
+      <div class="wm-h4">😠 SLECHTSTE RELATIES</div>${list(alive2.slice(-5).reverse())}`;
+    sheet.classList.add('on');
+    sheet.querySelector('.wm-x').addEventListener('click', closeSheet);
+    sheet.querySelector('[data-view]').addEventListener('click', () => { viewRel = !viewRel; dirty = true; hint(viewRel ? 'Groen = vriend · rood = vijand · blauw = bondgenoot' : ''); showDiplo(); });
+    sheet.querySelectorAll('[data-go]').forEach((b) => b.addEventListener('click', () => { const o = b.dataset.go, h = nat(o).home; sel = S.areas[h]?.o === o ? h : areasOf(o)[0]; if (sel == null) return; ftab = 'diplo'; fit(sel); showArea(); }));
+  }
   function levelDots(l, max) { return '●'.repeat(l) + '○'.repeat(max - l); }
   function buildHtml(i) {
     const n = nat(S.me);
@@ -492,6 +753,7 @@ export function mount(root, { onExit } = {}) {
       return `<div class="wm-bl"><b>${q.i}</b><div><strong>${q.n} <i>${levelDots(l, 3)}</i></strong>${q.d}</div><button class="wm-b gold" data-bld="${q.k}" ${c <= n.money ? '' : 'disabled'}>${l >= 3 ? 'Maximaal' : `${l ? 'Upgrade' : 'Bouw'} · ${fmtMoney(c)} mld`}</button></div>`; }).join('');
   }
   function showArea() {
+    if (ftab === 'diplo' && S.areas[sel].o === S.me) ftab = 'info';
     const a = AREAS[sel], A = S.areas[sel], own = A.o === S.me, owner = A.o, occ = A.o !== A.og;
     const warWithMe = !own && atWar(S.me, owner), touches = !own && nb[sel].some(({ j }) => S.areas[j].o === S.me);
     const movable = own ? A.t - A.u - 1 : 0, n = nat(S.me);
@@ -501,11 +763,13 @@ export function mount(root, { onExit } = {}) {
       <div class="sub">${owner === a.id ? 'Onafhankelijk' : `${occ ? 'Bezet door' : 'Hoort bij'} ${nationFlag(owner)} ${esc(nationName(owner))}`}${own ? ' · jouw land' : warWithMe ? ' · ⚔️ in oorlog met jou' : ''}${nat(owner)?.home === sel ? ' · hoofdstad' : ''}</div>
       <div class="wm-grid"><div><b>${A.t}</b>🪖 divisies</div><div><b>${fmtPop(a.pop)}</b>👥 inwoners</div><div><b>${fmtMoney(areaIncome(sel))}</b>💰 mld/maand</div></div>
       ${BUILD.some((q) => bl(sel, q.k)) ? `<div class="sub">${BUILD.filter((q) => bl(sel, q.k)).map((q) => `${q.i} ${q.n} ${bl(sel, q.k)}`).join(' · ')}</div>` : ''}
+ ${!own ? `<div class="wm-tabs"><button data-ftab="info" class="${ftab === 'info' ? 'on' : ''}">🪖 Leger</button><button data-ftab="diplo" class="${ftab === 'diplo' ? 'on' : ''}">🤝 Diplomatie</button></div>` : ''}
+      ${!own && ftab === 'diplo' ? diploHtml(owner) : ''}
       ${own ? `<div class="wm-tabs"><button data-tab="leger" class="${tab === 'leger' ? 'on' : ''}">🪖 Leger</button><button data-tab="bouw" class="${tab === 'bouw' ? 'on' : ''}">🏗️ Bouwen</button></div>` : ''}
       ${own && tab === 'bouw' ? buildHtml(sel) : own ? `<div class="wm-row"><button class="wm-b" data-buy="1" ${canBuy >= 1 ? '' : 'disabled'}>+1 divisie (${COST} mld)</button><button class="wm-b" data-buy="5" ${canBuy >= 5 ? '' : 'disabled'}>+5</button><button class="wm-b" data-buy="max" ${canBuy >= 1 ? '' : 'disabled'}>Max (${canBuy})</button></div>
         ${n.mp < 1 && n.money >= MERC ? `<div class="wm-row"><button class="wm-b gold" data-merc>Huurlingen inhuren (${MERC} mld)</button></div>` : ''}
         <div class="wm-row"><button class="wm-b go" data-move ${movable > 0 ? '' : 'disabled'}>➡️ Verplaatsen of aanvallen (${Math.max(0, movable)})</button></div>`
-        : `${touches ? `<div class="wm-row">${warWithMe ? '<button class="wm-b" data-peace>🕊️ Vrede voorstellen</button>' : ''}<button class="wm-b war" data-from>⚔️ Aanvallen vanuit een buurland</button></div>` : `<div class="sub">Grenst niet aan jouw land. Verover eerst een buurland, of ga over zee.</div>`}
+        : ftab === 'diplo' ? '' : `${touches ? `<div class="wm-row">${warWithMe ? '<button class="wm-b" data-peace>🕊️ Vrede voorstellen</button>' : ''}<button class="wm-b war" data-from>⚔️ Aanvallen vanuit een buurland</button></div>` : `<div class="sub">Grenst niet aan jouw land. Verover eerst een buurland, of ga over zee.</div>`}
           ${!touches && warWithMe ? '<div class="wm-row"><button class="wm-b" data-peace>🕊️ Vrede voorstellen</button></div>' : ''}
           ${warWithMe && tl(S.me, 'rak') > 0 ? `<div class="wm-row"><button class="wm-b war" data-rocket ${inRange(S.me, sel) && n.rk !== S.turn && n.money >= ROCKET && A.t > 1 ? '' : 'disabled'}>🚀 Raketaanval (${ROCKET} mld)${n.rk === S.turn ? ' · al gedaan deze maand' : !inRange(S.me, sel) ? ' · te ver weg' : ''}</button></div>` : ''}`}`;
     sheet.classList.add('on');
@@ -515,6 +779,8 @@ export function mount(root, { onExit } = {}) {
     sheet.querySelector('[data-move]')?.addEventListener('click', () => { mode = 'target'; hint('Tik op een buurland: blauw = verplaatsen, rood = aanvallen'); sheet.classList.remove('on'); dirty = true; });
     sheet.querySelector('[data-peace]')?.addEventListener('click', () => proposePeace(owner));
     sheet.querySelectorAll('[data-tab]').forEach((b) => b.addEventListener('click', () => { tab = b.dataset.tab; sound('tap'); showArea(); }));
+    sheet.querySelectorAll('[data-ftab]').forEach((b) => b.addEventListener('click', () => { ftab = b.dataset.ftab; sound('tap'); showArea(); }));
+    sheet.querySelectorAll('[data-dip]').forEach((b) => b.addEventListener('click', () => diploAction(owner, b.dataset.dip)));
     sheet.querySelectorAll('[data-bld]').forEach((b) => b.addEventListener('click', () => { const k = b.dataset.bld, c = buildCost(sel, k); if (c > n.money) return; n.money -= c; A.b[k] = bl(sel, k) + 1; sound('build'); news(`🏗️ ${BUILD.find((q) => q.k === k).n} in ${a.n} is nu niveau ${A.b[k]}`, true); showNews(); after(); }));
     sheet.querySelector('[data-rocket]')?.addEventListener('click', () => { rocket(S.me, sel); sound('boom'); showNews(); after(); });
     sheet.querySelector('[data-from]')?.addEventListener('click', () => {
@@ -555,7 +821,7 @@ export function mount(root, { onExit } = {}) {
     sheet.querySelector('.wm-x').addEventListener('click', closeSheet);
     btn.addEventListener('click', () => {
       if (own) { A.t -= amount; B.t += amount; B.u += amount; sound('tap'); sel = target; after(); return; }
-      if (!war) { dialog(el, { title: `Oorlog met ${nationName(B.o)}?`, text: `Als je aanvalt, ben je in oorlog met ${nationFlag(B.o)} ${nationName(B.o)}. Zij kunnen dan ook jou aanvallen.`, color: '#7a1d17', buttons: [{ label: 'Ja, aanvallen', onClick: go }, { label: 'Nee', alt: true }] }); return; }
+      if (!war) { const al = partners(B.o, 'a'); dialog(el, { title: `Oorlog met ${nationName(B.o)}?`, text: `Als je aanvalt, ben je in oorlog met ${nationFlag(B.o)} ${nationName(B.o)}. Zij kunnen dan ook jou aanvallen.${al.length ? `\nBondgenoten die kunnen meedoen: ${al.slice(0, 6).map((q) => nationName(q)).join(', ')}${al.length > 6 ? ' en meer' : ''}.` : ''}${hasNap(S.me, B.o) || allied(S.me, B.o) ? '\nJe breekt een verdrag: alle landen vertrouwen je minder.' : ''}`, color: '#7a1d17', buttons: [{ label: 'Ja, aanvallen', onClick: go }, { label: 'Nee', alt: true }] }); return; }
       go();
     });
     function go() { const r = attack(sel, target, amount); sound('boom'); if (r.win) sel = target; showNews(); renderTop(); later(() => { if (sel >= 0) showArea(); }, 50); save(); }
@@ -616,6 +882,6 @@ export function mount(root, { onExit } = {}) {
   nextEl.addEventListener('click', endMonth);
   resize(); start();
   raf = requestAnimationFrame(frame);
-  window.__wm = () => ({ S, endMonth, attack, aiTurn, IDX, toScreen, declareWar });
+  window.__wm = () => ({ S, endMonth, attack, aiTurn, IDX, toScreen, declareWar, rel, partners, incMult });
   return { destroy() { alive = false; cancelAnimationFrame(raf); ro.disconnect(); timers.forEach(clearTimeout); if (S) save(); el.remove(); } };
 }
