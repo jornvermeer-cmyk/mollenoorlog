@@ -16,7 +16,7 @@ const MONTHS = ['jan', 'feb', 'mrt', 'apr', 'mei', 'jun', 'jul', 'aug', 'sep', '
 // armies that are much larger or smaller than their economy and population suggest (a rough game value)
 const MIL = { USA: 1.6, RUS: 3, CHN: 1.2, IND: 1.1, PRK: 4, KOR: 1.8, ISR: 2.5, IRN: 2, PAK: 1.8, TUR: 1.6, EGY: 1.5, UKR: 2, SAU: 1.3, FRA: 1.2, GBR: 1.1, VNM: 1.5, TWN: 1.4, GRC: 1.4, POL: 1.3, SYR: 1.6, IRQ: 1.4, DZA: 1.4, MAR: 1.2, ETH: 1.2, MMR: 1.6, THA: 1.2, CUB: 1.6, ERI: 2, BLR: 1.5, AZE: 1.5, ARM: 1.6, SGP: 1.5, JPN: 0.7, DEU: 0.7, CHE: 0.6, CRI: 0.2, ISL: 0.2, MCO: 0.5, LIE: 0.3, VAT: 0.3, AND: 0.3, SMR: 0.3 };
 
-// buildings per country (3 levels) and weapons per nation (5 levels)
+// buildings per country (3 levels) and weapons per nation (5 levels); the computer countries buy them too
 const BUILD = [
   { k: 'handel', i: '🏦', n: 'Handelscentrum', d: '+20% geld uit dit land per niveau' },
   { k: 'haven', i: '⚓', n: 'Haven', d: '+10% geld (handel over zee) en sterker aanvallen over zee vanaf hier', sea: true },
